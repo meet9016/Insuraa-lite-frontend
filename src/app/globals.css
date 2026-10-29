@@ -33,3 +33,16 @@ body {
   background: #94a3b8;
 }
 
+/* Continuous smooth floating bounce for WhatsApp icon */
+@keyframes whatsapp-bounce {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-6px) scale(1.06);
+  }
+}
+
+.animate-whatsapp-float {
+  animation: whatsapp-bounce 2.2s ease-in-out infinite;
+}
