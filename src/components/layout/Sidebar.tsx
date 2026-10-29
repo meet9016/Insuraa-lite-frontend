@@ -4,8 +4,6 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  LayoutDashboard,
-  ShieldCheck,
   Users,
   Settings,
   LogOut,
@@ -21,16 +19,6 @@ export interface SidebarProps {
 }
 
 const navItems = [
-  {
-    name: 'Dashboard',
-    href: '/dashboard',
-    icon: LayoutDashboard,
-  },
-  {
-    name: 'Policies',
-    href: '/policies',
-    icon: ShieldCheck,
-  },
   {
     name: 'Customers',
     href: '/customers',
@@ -66,7 +54,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
       >
         {/* Brand / Logo */}
         <div className="flex h-16 items-center justify-between px-6 border-b border-slate-100">
-          <Link href="/dashboard" className="flex items-center space-x-2.5">
+          <Link href="/customers" className="flex items-center space-x-2.5">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-primary-700 to-primary-500 flex items-center justify-center text-white shadow-md shadow-primary-500/20">
               <Shield className="w-5 h-5" />
             </div>

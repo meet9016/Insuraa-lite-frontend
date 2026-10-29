@@ -64,7 +64,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     localStorage.setItem('insuraa_user', JSON.stringify(loggedInUser));
 
     setUser(loggedInUser);
-    router.push('/dashboard');
+    router.push('/customers');
   };
 
   const register = async (data: RegisterFormData) => {
@@ -76,7 +76,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     localStorage.setItem('insuraa_user', JSON.stringify(registeredUser));
 
     setUser(registeredUser);
-    router.push('/dashboard');
+    router.push('/customers');
   };
 
   const logout = async () => {

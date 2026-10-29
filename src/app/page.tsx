@@ -25,10 +25,10 @@ export default function HomePage() {
           <div className="flex items-center space-x-3">
             {!loading && isAuthenticated ? (
               <Link
-                href="/dashboard"
+                href="/customers"
                 className="inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 transition-colors shadow-sm"
               >
-                <span>Go to Dashboard</span>
+                <span>Go to Customers</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             ) : (
