@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   description: 'Clean, fast, and modern insurance management platform for agents and administrators.',
 };
 
+
+
 export default function RootLayout({
   children,
 }: {
