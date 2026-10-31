@@ -1,22 +1,32 @@
+/**
+ * Layout for logged-in pages: redirects to /login when not authenticated, shows a loader while
+ * the session is restored, and renders the Sidebar, Header and trial banner around the page.
+ * Users who must change their password are sent to /change-password. While the workspace is not
+ * usable yet (being prepared, waiting for capacity, failed), business pages are replaced by the
+ * WorkspaceGate; billing, settings and the password page stay reachable.
+ */
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
 import { Sidebar } from '../../components/layout/Sidebar';
-import { Header } from '../../components/layout/Header';
+import { Header, TrialBanner } from '../../components/layout/Header';
+import { WorkspaceGate, USABLE_WORKSPACE } from '../../components/layout/WorkspaceGate';
 import { Loader2 } from 'lucide-react';
 
+const ALWAYS_OPEN = ['/billing', '/settings', '/change-password'];
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, tenant, mustChangePassword } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   useEffect(() => {
-    if (!loading && !isAuthenticated) {
-      router.push('/login');
-    }
-  }, [loading, isAuthenticated, router]);
+    if (!loading && !isAuthenticated) router.push('/login');
+    else if (!loading && mustChangePassword && pathname !== '/change-password') router.push('/change-password');
+  }, [loading, isAuthenticated, mustChangePassword, pathname, router]);
 
   if (loading) {
     return (
@@ -33,6 +43,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return null;
   }
 
+  const gated = tenant && !USABLE_WORKSPACE.includes(tenant.workspaceStatus) && !ALWAYS_OPEN.some((p) => pathname.startsWith(p));
+
   return (
     <div className="min-h-screen bg-slate-50 flex">
       {/* Sidebar (Desktop static, Mobile drawer) */}
@@ -41,11 +53,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <Header onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)} />
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          {children}
-        </main>
+        <TrialBanner />
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">{gated ? <WorkspaceGate /> : children}</main>
       </div>
     </div>
   );
 }
-

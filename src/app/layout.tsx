@@ -1,3 +1,6 @@
+/**
+ * Root layout for the client panel: page metadata, global CSS and the AuthProvider that wraps every page.
+ */
 import type { Metadata } from 'next';
 import './globals.css';
 import { AuthProvider } from '../context/AuthContext';

@@ -1,3 +1,6 @@
+/**
+ * Text input with label and inline error message, forwarding its ref for react-hook-form.
+ */
 import React, { InputHTMLAttributes, forwardRef } from 'react';
 import { cn } from '../../lib/utils';
 

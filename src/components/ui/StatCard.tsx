@@ -1,3 +1,6 @@
+/**
+ * StatCard: a dashboard tile showing a title, value, icon and optional trend.
+ */
 import React, { ReactNode } from 'react';
 import { Card } from './Card';
 import { cn } from '../../lib/utils';

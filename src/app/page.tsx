@@ -1,3 +1,6 @@
+/**
+ * Public marketing home page ("Next-Generation Insurance Management") with links to sign up, log in or open Customers.
+ */
 'use client';
 
 import React from 'react';

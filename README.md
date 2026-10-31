@@ -119,3 +119,12 @@ npm start
 1. User logs in at `/login` or registers at `/register`.
 2. Access and Refresh tokens are stored in `localStorage` and sent as Bearer tokens via Axios interceptor.
 3. Protected routes automatically verify the user session inside `(dashboard)/layout.tsx` and redirect to `/login` if unauthenticated.
+
+## Configuration files
+
+| File | Purpose |
+| --- | --- |
+| `package.json` | Dependencies and scripts (`npm run dev` serves on port 3003) |
+| `package-lock.json` | Exact dependency versions (managed by npm) |
+| `tsconfig.json` | TypeScript settings, including the `@/*` path alias |
+| `.env.local.example` | `NEXT_PUBLIC_API_URL`: the backend base URL including `/api` (default `http://localhost:5000/api`). Anything prefixed `NEXT_PUBLIC_` is visible in the browser, so never put secrets here |

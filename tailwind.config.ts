@@ -1,3 +1,6 @@
+/**
+ * Tailwind CSS configuration: which source folders are scanned for class names and theme extensions.
+ */
 import type { Config } from 'tailwindcss';
 
 const config: Config = {

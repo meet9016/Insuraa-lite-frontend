@@ -1,3 +1,6 @@
+/**
+ * Small helpers: cn() for Tailwind class merging, formatCurrency() (INR) and formatDate().
+ */
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 

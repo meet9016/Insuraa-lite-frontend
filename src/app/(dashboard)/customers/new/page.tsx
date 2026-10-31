@@ -1,3 +1,8 @@
+/**
+ * New customer page: validated form (contact details, gender, date of birth, address, status, notes)
+ * that creates a customer in the current workspace (POST /v1/app/customers) and returns to the list.
+ * Shows the backend's message when the plan's customer limit is reached.
+ */
 'use client';
 
 import React, { useState } from 'react';
@@ -6,7 +11,7 @@ import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Users, ArrowLeft, AlertCircle } from 'lucide-react';
-import api from '../../../../lib/api';
+import api, { getErrorMessage } from '../../../../lib/api';
 import { customerSchema, CustomerFormData } from '../../../../lib/validation';
 import { Card, CardHeader, CardTitle, CardContent } from '../../../../components/ui/Card';
 import { Input } from '../../../../components/ui/Input';
@@ -53,15 +58,12 @@ export default function NewCustomerPage() {
         notes: data.notes,
       };
 
-      const res = await api.post('/v1/customers', payload);
+      const res = await api.post('/v1/app/customers', payload);
       if (res.data.success) {
         router.push('/customers');
       }
     } catch (err: unknown) {
-      const error = err as { response?: { data?: { message?: string } } };
-      setServerError(
-        error.response?.data?.message || 'Failed to create customer profile. Please check inputs.'
-      );
+      setServerError(getErrorMessage(err, 'Failed to create customer profile. Please check inputs.'));
     }
   };
 
