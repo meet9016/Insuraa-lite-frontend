@@ -1,3 +1,6 @@
+/**
+ * Badge and StatusBadge: small coloured labels, with StatusBadge mapping customer/policy statuses to colours.
+ */
 import React from 'react';
 import { cn } from '../../lib/utils';
 

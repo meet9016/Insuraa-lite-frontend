@@ -1,3 +1,9 @@
+/**
+ * Left navigation for logged-in pages (Customers, Policies, Claims, Staff, Team, Billing, Settings)
+ * with logout, collapsible on mobile. Items are shown only when the user's permissions in THIS
+ * workspace allow them (visibility only; the backend enforces every permission).
+ * Shows the user's name and their role in the current workspace.
+ */
 'use client';
 
 import React from 'react';
@@ -5,6 +11,11 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Users,
+  UserCog,
+  FileText,
+  ClipboardList,
+  IdCard,
+  CreditCard,
   Settings,
   LogOut,
   ChevronRight,
@@ -12,28 +23,26 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/utils';
+import { Permission } from '../../types';
 
 export interface SidebarProps {
   isOpen: boolean;
   onClose?: () => void;
 }
 
-const navItems = [
-  {
-    name: 'Customers',
-    href: '/customers',
-    icon: Users,
-  },
-  {
-    name: 'Settings',
-    href: '/settings',
-    icon: Settings,
-  },
+const navItems: { name: string; href: string; icon: typeof Users; permission?: Permission }[] = [
+  { name: 'Customers', href: '/customers', icon: Users, permission: 'customers.read' },
+  { name: 'Policies', href: '/policies', icon: FileText, permission: 'policies.read' },
+  { name: 'Claims', href: '/claims', icon: ClipboardList, permission: 'claims.read' },
+  { name: 'Staff', href: '/staff', icon: IdCard, permission: 'staff.read' },
+  { name: 'Team', href: '/team', icon: UserCog, permission: 'team.read' },
+  { name: 'Billing', href: '/billing', icon: CreditCard },
+  { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const pathname = usePathname();
-  const { user, logout } = useAuth();
+  const { user, role, logout, can } = useAuth();
 
   return (
     <>
@@ -72,7 +81,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           <p className="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">
             Main Menu
           </p>
-          {navItems.map((item) => {
+          {navItems.filter((item) => !item.permission || can(item.permission)).map((item) => {
             const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
             const Icon = item.icon;
 
@@ -112,7 +121,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-slate-900 truncate">{user?.name || 'User'}</p>
-                <p className="text-[11px] text-slate-500 truncate">{user?.role || 'Agent'}</p>
+                <p className="text-[11px] text-slate-500 truncate capitalize">{role || 'member'}</p>
               </div>
             </div>
           </div>

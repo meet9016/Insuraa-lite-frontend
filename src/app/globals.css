@@ -1,3 +1,6 @@
+/**
+ * Global styles: Tailwind base/components/utilities and the page background/foreground colour variables.
+ */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

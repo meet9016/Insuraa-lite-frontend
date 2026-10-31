@@ -1,3 +1,15 @@
+/**
+ * Company registration (7-day free trial), in three steps:
+ *   1. Details: name, email, password, company, mobile, optional GST, address with pincode. The
+ *      pincode fills city/state (GET /v1/auth/register/pincode/:pin; still editable).
+ *      POST /v1/auth/register/start sends a confirmation link by email and a 6-digit code by SMS.
+ *   2. Verify: enter the SMS code here; open the email link (in any tab or device). Resend either.
+ *      This page checks the email status every few seconds.
+ *   3. Create: POST /v1/auth/register/complete creates the company and its Admin and signs in; the
+ *      dashboard then shows "workspace being prepared" until provisioning finishes and the trial starts.
+ * The registration token is kept in this tab's sessionStorage only (so a reload continues step 2).
+ * The backend checks everything again; this page decides nothing about access or limits.
+ */
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -24,6 +36,15 @@ import { useAuth } from '../../../context/AuthContext';
 import logoImg from '@/images/logo.png';
 import banner1Img from '@/images/banner-1.png';
 import banner2Img from '@/images/banner-2.png';
+
+const REGISTRATION_KEY = 'insuraa_registration';
+
+interface Pending {
+  registrationToken: string;
+  email: string;
+  phone: string;
+  expiresAt: string;
+}
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -132,6 +153,53 @@ export default function RegisterPage() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const verifyPhone = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pending) return;
+    setBusy(true);
+    setServerError(null);
+    try {
+      const res = await api.post('/v1/auth/register/verify-phone', { registrationToken: pending.registrationToken, otp });
+      setStatus({ emailVerified: res.data.data.emailVerified, phoneVerified: true });
+      setOtp('');
+    } catch (err) {
+      setServerError(getErrorMessage(err, 'That code is not correct.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resend = async (channel: 'email' | 'sms') => {
+    if (!pending) return;
+    setServerError(null);
+    try {
+      await api.post('/v1/auth/register/resend', { registrationToken: pending.registrationToken, channel });
+      setNotice(channel === 'email' ? 'A new confirmation link was emailed. Earlier links no longer work.' : 'A new code was sent by SMS.');
+    } catch (err) {
+      setServerError(getErrorMessage(err, 'Could not send it again.'));
+    }
+  };
+
+  const complete = async () => {
+    if (!pending) return;
+    setBusy(true);
+    setServerError(null);
+    try {
+      await completeRegistration(pending.registrationToken);
+      window.sessionStorage.removeItem(REGISTRATION_KEY);
+    } catch (err) {
+      setServerError(getErrorMessage(err, 'Could not create your company.'));
+      setBusy(false);
+    }
+  };
+
+  const startOver = () => {
+    window.sessionStorage.removeItem(REGISTRATION_KEY);
+    setPending(null);
+    setStatus({ emailVerified: false, phoneVerified: false });
+    setNotice(null);
   };
 
   return (

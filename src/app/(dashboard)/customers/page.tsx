@@ -1,9 +1,15 @@
+/**
+ * Customers list for the current workspace (GET /v1/app/customers): search, status filter and table.
+ * The backend only returns this workspace's customers. "Add" and "Delete" follow the
+ * customers.create / customers.delete permissions in this workspace (enforced by the backend).
+ */
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { Users, Plus, Search, Mail, Phone, MapPin, Trash2, RefreshCw } from 'lucide-react';
-import api from '../../../lib/api';
+import api, { getErrorMessage } from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
 import { Customer } from '../../../types';
 import { Card, CardContent } from '../../../components/ui/Card';
 import { Button } from '../../../components/ui/Button';
@@ -11,24 +17,30 @@ import { StatusBadge } from '../../../components/ui/Badge';
 import { formatDate } from '../../../lib/utils';
 
 export default function CustomersPage() {
+  const { can } = useAuth();
+  const canAdd = can('customers.create');
+  const canDelete = can('customers.delete');
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
   const fetchCustomers = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const params: Record<string, string> = {};
       if (search) params.search = search;
       if (statusFilter) params.status = statusFilter;
 
-      const res = await api.get('/v1/customers', { params });
+      const res = await api.get('/v1/app/customers', { params: { ...params, limit: 100 } });
       if (res.data.success) {
         setCustomers(res.data.data);
       }
     } catch (err) {
-      console.error('Failed to load customers:', err);
+      setCustomers([]);
+      setLoadError(getErrorMessage(err, 'Could not load customers.'));
     } finally {
       setLoading(false);
     }
@@ -41,11 +53,10 @@ export default function CustomersPage() {
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this customer?')) return;
     try {
-      await api.delete(`/v1/customers/${id}`);
+      await api.delete(`/v1/app/customers/${id}`);
       setCustomers((prev) => prev.filter((c) => c._id !== id));
     } catch (err) {
-      console.error('Failed to delete customer:', err);
-      alert('Could not delete customer.');
+      alert(getErrorMessage(err, 'Could not delete customer.'));
     }
   };
 
@@ -63,12 +74,14 @@ export default function CustomersPage() {
           </p>
         </div>
 
-        <Link href="/customers/new">
-          <Button variant="primary" size="md" className="space-x-1.5 shadow-sm">
-            <Plus className="w-4 h-4" />
-            <span>Add New Customer</span>
-          </Button>
-        </Link>
+        {canAdd && (
+          <Link href="/customers/new">
+            <Button variant="primary" size="md" className="space-x-1.5 shadow-sm">
+              <Plus className="w-4 h-4" />
+              <span>Add New Customer</span>
+            </Button>
+          </Link>
+        )}
       </div>
 
       {/* Filter and Search Bar */}
@@ -131,6 +144,12 @@ export default function CustomersPage() {
                       Loading customer directory...
                     </td>
                   </tr>
+                ) : loadError ? (
+                  <tr>
+                    <td colSpan={7} className="py-12 text-center text-rose-600" data-testid="customers-error">
+                      {loadError}
+                    </td>
+                  </tr>
                 ) : customers.length > 0 ? (
                   customers.map((c) => (
                     <tr key={c._id} className="hover:bg-slate-50/50 transition-colors">
@@ -178,13 +197,15 @@ export default function CustomersPage() {
                         {formatDate(c.createdAt)}
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        <button
-                          onClick={() => handleDelete(c._id)}
-                          className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors"
-                          title="Delete Customer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {canDelete && (
+                          <button
+                            onClick={() => handleDelete(c._id)}
+                            className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors"
+                            title="Delete Customer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))

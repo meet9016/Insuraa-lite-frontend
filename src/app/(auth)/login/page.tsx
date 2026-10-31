@@ -1,3 +1,11 @@
+/**
+ * Login page for client admins and staff.
+ *
+ * Step 1: email + password (AuthContext.login). Users with one workspace go straight in.
+ * Step 2, only for people who work for several clients: a workspace picker that calls
+ * AuthContext.selectTenant with the short-lived selection token from step 1. A new browser tab of a
+ * signed-in user lands here with that picker already filled (from the refresh cookie).
+ */
 'use client';
 
 import React, { useState, useEffect } from 'react';

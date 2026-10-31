@@ -1,121 +1,90 @@
-# Insuraa Lite — Frontend Application
+# Insuraa Lite — Client App
 
-Modern, lightweight, and responsive frontend for **Insuraa Lite** (Insurance Management System), built with **Next.js 15 (App Router)**, **TypeScript**, **Tailwind CSS**, and **React Hook Form + Zod**.
+The app each client company uses: its owner, admins and staff manage customers, policies and claims.
+Built with **Next.js 15 (App Router)**, **TypeScript**, **Tailwind CSS**, **React Hook Form + Zod** and **Axios**.
 
----
+It talks only to the backend API (`Insuraa-lite-backend`); the browser never connects to a database.
+The backend decides everything about access: which company a person may enter, whether the company's
+trial is running, and what each role may do. This app only shows the result.
 
-## 🛠 Tech Stack
+## Getting started
 
-- **Framework**: Next.js 15 (App Router)
-- **Language**: TypeScript (strict mode)
-- **Styling**: Tailwind CSS + PostCSS + Autoprefixer
-- **UI Components & Icons**: Modular UI primitives + Lucide React
-- **State & Auth**: React Context API (`AuthContext`), persistent sessions via JWT token storage & HTTP-only cookies
-- **API Client**: Axios instance with automatic token interceptors and 401 redirect handling
-- **Form Management**: React Hook Form
-- **Form Validation**: Zod with `@hookform/resolvers/zod`
+Prerequisites: Node.js 18+, the backend running on `http://localhost:5000`.
 
----
-
-## 📁 Project Structure
-
-```
-Insuraa-lite-frontend/
-├── src/
-│   ├── app/
-│   │   ├── (auth)/
-│   │   │   ├── login/page.tsx        # Agent & Admin sign-in page
-│   │   │   └── register/page.tsx     # Agent onboarding page
-│   │   ├── (dashboard)/
-│   │   │   ├── layout.tsx            # Protected dashboard layout with responsive shell
-│   │   │   ├── dashboard/page.tsx    # Analytics, KPIs, policy categories, recent items
-│   │   │   ├── policies/
-│   │   │   │   ├── page.tsx          # Policies table with search, filter, and delete
-│   │   │   │   └── new/page.tsx      # Create Policy form with live customer selection
-│   │   │   ├── customers/
-│   │   │   │   ├── page.tsx          # Customers/Leads directory table & search
-│   │   │   │   └── new/page.tsx      # Create Customer form
-│   │   │   └── settings/page.tsx     # User profile and password management
-│   │   ├── globals.css               # Tailwind CSS directives & global resets
-│   │   ├── layout.tsx                # Root layout with AuthProvider
-│   │   └── page.tsx                  # Public landing / welcome page
-│   ├── components/
-│   │   ├── layout/
-│   │   │   ├── Header.tsx            # Sticky header with notifications, search, user pill
-│   │   │   └── Sidebar.tsx           # Collapsible responsive drawer & navigation links
-│   │   └── ui/
-│   │       ├── Badge.tsx             # StatusBadge for policies and customers
-│   │       ├── Button.tsx            # Reusable button with variants and loading state
-│   │       ├── Card.tsx              # Card, CardHeader, CardTitle, CardContent
-│   │       ├── Input.tsx             # Form text/date/number input with validation errors
-│   │       ├── Select.tsx            # Select dropdown with validation errors
-│   │       └── StatCard.tsx          # KPI metric cards with trends
-│   ├── context/
-│   │   └── AuthContext.tsx           # Authentication state, login, logout, user profile
-│   ├── lib/
-│   │   ├── api.ts                    # Axios client with request & response interceptors
-│   │   ├── utils.ts                  # cn, formatCurrency, formatDate
-│   │   └── validation.ts             # Zod validation schemas
-│   └── types/
-│       └── index.ts                  # Shared TypeScript interfaces & types
-├── .env.local.example
-├── .gitignore
-├── next.config.ts
-├── package.json
-├── postcss.config.mjs
-├── tailwind.config.ts
-├── tsconfig.json
-└── README.md
-```
-
----
-
-## 🚀 Getting Started
-
-### 1. Prerequisites
-- Node.js >= 18.x
-- Backend API running on `http://localhost:5000`
-
-### 2. Install Dependencies
 ```bash
 npm install
-```
-
-### 3. Environment Variables
-Create `.env.local`:
-```bash
 cp .env.local.example .env.local
+npm run dev          # http://localhost:3003
 ```
 
-Default configuration:
+`.env.local`:
+
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:5000/api
 NEXT_PUBLIC_APP_NAME=Insuraa Lite
 ```
 
-### 4. Run Development Server
-```bash
-npm run dev
+Anything prefixed `NEXT_PUBLIC_` is visible in the browser, so never put secrets there.
+
+Production build: `npm run build && npm start` (port 3003).
+
+## Pages
+
+| Route | What it is |
+| --- | --- |
+| `/` | Landing page |
+| `/register` | Start a free trial: company details (address with pincode lookup, optional GST) → confirm the email link + SMS code → the company is created and its workspace prepared |
+| `/register/verify-email` | Opened from the confirmation email |
+| `/login` | Sign in; people in several companies pick one |
+| `/invite` | Accept an invitation to a company |
+| `/forgot-password`, `/reset-password` | Password reset by email |
+| `/account-paused` | Shown when the company is blocked (trial ended, suspended or closed), with the backend's message |
+| `/customers`, `/policies`, `/claims` (+ `/new`, `/[id]`) | Daily work, stored in the company's own database |
+| `/staff`, `/team` | Staff profiles; invite members and set roles |
+| `/billing` | Plan and payment history (read-only; online payment comes later) |
+| `/settings`, `/change-password` | Profile, password, signed-in devices |
+
+## Trial and access
+
+- The 7-day trial starts when the company's workspace is ready. The header shows the days left and
+  the allowances (50 policies, 50 AI credits) while it runs.
+- When the trial ends, every user of that company is blocked, and the app shows `/account-paused`.
+  People who also work for another company stay signed in on the device and can open that company
+  ("Open another company or sign in").
+
+## Sessions
+
+- The 15-minute access token and the company this tab shows are kept in `sessionStorage` (per tab).
+  Two tabs can show two different companies; every request sends `X-Tenant-Id`, which the backend
+  checks against the token.
+- The refresh token is an httpOnly cookie set by the backend (not readable by JavaScript). The Axios
+  interceptor in `src/lib/api.ts` refreshes an expired token once and handles the backend's
+  error codes (sign-in again, account paused, tab showing another company).
+
+## Project structure
+
+```
+src/
+  app/
+    (auth)/          login, register (+ verify-email), invite, forgot/reset password, account-paused
+    (dashboard)/     customers, policies, claims, staff, team, billing, settings, change-password
+    layout.tsx       root layout with AuthProvider
+    page.tsx         landing page
+  components/
+    layout/          Header (with trial banner), Sidebar
+    settings/        settings sections
+    ui/              Button, Card, Input, Select, Badge, StatCard, ...
+  context/AuthContext.tsx   session, login, registration, workspace switching
+  lib/api.ts         Axios client, token storage, refresh and error handling
+  lib/validation.ts  Zod schemas
+  types/index.ts     shared types
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+## Configuration files
 
-### 5. Build for Production
-```bash
-npm run build
-npm start
-```
-
----
-
-## 📱 Responsive Design
-- **Desktop**: Persistent navigation sidebar with full data tables and metric grid.
-- **Tablet**: Collapsible drawer and adaptive 2-column KPI grid.
-- **Mobile**: Touch-friendly hamburger drawer, horizontally scrollable data tables, and card layouts.
-
----
-
-## 🔐 Authentication & Session Flow
-1. User logs in at `/login` or registers at `/register`.
-2. Access and Refresh tokens are stored in `localStorage` and sent as Bearer tokens via Axios interceptor.
-3. Protected routes automatically verify the user session inside `(dashboard)/layout.tsx` and redirect to `/login` if unauthenticated.
+| File | Purpose |
+| --- | --- |
+| `package.json` | Dependencies and scripts (`npm run dev` serves on port 3003) |
+| `package-lock.json` | Exact dependency versions (managed by npm) |
+| `tsconfig.json` | TypeScript settings, including the `@/*` path alias |
+| `.env.local.example` | `NEXT_PUBLIC_API_URL`: the backend base URL including `/api` |

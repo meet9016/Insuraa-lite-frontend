@@ -1,3 +1,6 @@
+/**
+ * Select dropdown with label, options list and inline error message, forwarding its ref.
+ */
 import React, { SelectHTMLAttributes, forwardRef } from 'react';
 import { cn } from '../../lib/utils';
 

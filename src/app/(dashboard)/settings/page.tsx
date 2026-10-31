@@ -1,3 +1,8 @@
+/**
+ * Account settings: edit profile (name, phone), change password, and show environment info
+ * (workspace, role, API endpoint), and the user's signed-in devices. After a password change it
+ * stores the new access token the backend returns, because the old one stops working.
+ */
 'use client';
 
 import React, { useState } from 'react';
@@ -6,20 +11,21 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Settings, User, Lock, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import api from '../../../lib/api';
+import api, { getErrorMessage } from '../../../lib/api';
 import { Card, CardHeader, CardTitle, CardContent } from '../../../components/ui/Card';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
+import { DevicesCard } from '../../../components/settings/DevicesCard';
 
 const passwordFormSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),
-  newPassword: z.string().min(6, 'New password must be at least 6 characters'),
+  newPassword: z.string().min(8, 'New password must be at least 8 characters'),
 });
 
 type PasswordFormData = z.infer<typeof passwordFormSchema>;
 
 export default function SettingsPage() {
-  const { user, refreshUser } = useAuth();
+  const { user, tenant, role, refreshUser, applyTokens } = useAuth();
   const [profileSuccess, setProfileSuccess] = useState(false);
   const [passwordSuccess, setPasswordSuccess] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -58,15 +64,14 @@ export default function SettingsPage() {
     try {
       setPasswordError(null);
       setPasswordSuccess(false);
-      await api.post('/v1/auth/change-password', data);
+      const res = await api.post('/v1/auth/change-password', data);
+      // The backend ends every other session; keep this one with the new tokens it returns.
+      applyTokens(res.data.data.tokens);
       setPasswordSuccess(true);
       resetPasswordForm();
       setTimeout(() => setPasswordSuccess(false), 3000);
     } catch (err: unknown) {
-      const error = err as { response?: { data?: { message?: string } } };
-      setPasswordError(
-        error.response?.data?.message || 'Failed to change password. Verify your current password.'
-      );
+      setPasswordError(getErrorMessage(err, 'Failed to change password. Verify your current password.'));
     }
   };
 
@@ -165,7 +170,7 @@ export default function SettingsPage() {
               <Input
                 label="New Password"
                 type="password"
-                placeholder="At least 6 characters"
+                placeholder="At least 8 characters"
                 error={passwordErrors.newPassword?.message}
                 {...registerPassword('newPassword')}
               />
@@ -200,8 +205,8 @@ export default function SettingsPage() {
             <p className="font-semibold text-slate-800">v1.0.0-lite</p>
           </div>
           <div>
-            <p className="text-slate-400">User Role</p>
-            <p className="font-semibold text-slate-800">{user?.role || 'AGENT'}</p>
+            <p className="text-slate-400">Workspace / Role</p>
+            <p className="font-semibold text-slate-800 capitalize">{tenant?.name} · {role}</p>
           </div>
           <div>
             <p className="text-slate-400">API Endpoint</p>
@@ -211,7 +216,8 @@ export default function SettingsPage() {
           </div>
         </div>
       </Card>
+
+      <DevicesCard />
     </div>
   );
 }
-
