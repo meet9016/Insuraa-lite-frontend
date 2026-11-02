@@ -1,51 +1,333 @@
 /**
- * Global styles: Tailwind base/components/utilities and the page background/foreground colour variables.
+ * Global styles: Tailwind layers and the Insuraa design tokens, light and dark.
+ *
+ * Palette: every colour name the pages use (slate, white, primary, emerald, rose, amber, sky, blue,
+ * violet, tile-1..4) is a CSS variable holding RGB channels (tailwind.config.ts reads them as
+ * rgb(var(--c-...) / <alpha>)). The light set is a warm neutral canvas with a teal accent; the dark
+ * set ([data-theme="dark"] on <html>) re-steps the same names, so every page follows the theme
+ * without page-level dark classes. slate-50 is the canvas, white is a card, slate-900 is ink.
+ * The theme is chosen in the header (light / dark / system) and applied before first paint
+ * (src/app/layout.tsx).
+ *
+ * Component classes: .ins-card (soft card: hairline ring + shadow), .ins-glass (same, used by
+ * older screens), .ins-pill (small rounded label), .ins-fade-in (entry motion), .ins-kpi (pastel
+ * KPI tile).
  */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --c-slate-50: 247 246 242;
+  --c-slate-100: 240 239 234;
+  --c-slate-200: 229 228 222;
+  --c-slate-300: 212 211 204;
+  --c-slate-400: 142 148 146;
+  --c-slate-500: 95 102 101;
+  --c-slate-600: 75 82 81;
+  --c-slate-700: 53 59 58;
+  --c-slate-800: 36 41 40;
+  --c-slate-900: 22 26 25;
+  --c-slate-950: 14 17 16;
+  --c-primary-50: 232 243 242;
+  --c-primary-100: 208 232 230;
+  --c-primary-200: 168 213 209;
+  --c-primary-300: 113 187 180;
+  --c-primary-400: 59 158 150;
+  --c-primary-500: 19 135 127;
+  --c-primary-600: 11 122 115;
+  --c-primary-700: 8 102 95;
+  --c-primary-800: 10 82 77;
+  --c-primary-900: 12 68 64;
+  --c-primary-950: 5 41 39;
+  --c-emerald-50: 236 253 245;
+  --c-emerald-100: 209 250 229;
+  --c-emerald-200: 167 243 208;
+  --c-emerald-300: 110 231 183;
+  --c-emerald-400: 52 211 153;
+  --c-emerald-500: 16 185 129;
+  --c-emerald-600: 5 150 105;
+  --c-emerald-700: 4 120 87;
+  --c-emerald-800: 6 95 70;
+  --c-emerald-900: 6 78 59;
+  --c-emerald-950: 2 44 34;
+  --c-rose-50: 255 241 242;
+  --c-rose-100: 255 228 230;
+  --c-rose-200: 254 205 211;
+  --c-rose-300: 253 164 175;
+  --c-rose-400: 251 113 133;
+  --c-rose-500: 244 63 94;
+  --c-rose-600: 225 29 72;
+  --c-rose-700: 190 18 60;
+  --c-rose-800: 159 18 57;
+  --c-rose-900: 136 19 55;
+  --c-rose-950: 76 5 25;
+  --c-amber-50: 255 251 235;
+  --c-amber-100: 254 243 199;
+  --c-amber-200: 253 230 138;
+  --c-amber-300: 252 211 77;
+  --c-amber-400: 251 191 36;
+  --c-amber-500: 245 158 11;
+  --c-amber-600: 217 119 6;
+  --c-amber-700: 180 83 9;
+  --c-amber-800: 146 64 14;
+  --c-amber-900: 120 53 15;
+  --c-amber-950: 69 26 3;
+  --c-sky-50: 240 249 255;
+  --c-sky-100: 224 242 254;
+  --c-sky-200: 186 230 253;
+  --c-sky-300: 125 211 252;
+  --c-sky-400: 56 189 248;
+  --c-sky-500: 14 165 233;
+  --c-sky-600: 2 132 199;
+  --c-sky-700: 3 105 161;
+  --c-sky-800: 7 89 133;
+  --c-sky-900: 12 74 110;
+  --c-sky-950: 8 47 73;
+  --c-blue-50: 239 246 255;
+  --c-blue-100: 219 234 254;
+  --c-blue-200: 191 219 254;
+  --c-blue-300: 147 197 253;
+  --c-blue-400: 96 165 250;
+  --c-blue-500: 59 130 246;
+  --c-blue-600: 37 99 235;
+  --c-blue-700: 29 78 216;
+  --c-blue-800: 30 64 175;
+  --c-blue-900: 30 58 138;
+  --c-blue-950: 23 37 84;
+  --c-violet-50: 245 243 255;
+  --c-violet-100: 237 233 254;
+  --c-violet-200: 221 214 254;
+  --c-violet-300: 196 181 253;
+  --c-violet-400: 167 139 250;
+  --c-violet-500: 139 92 246;
+  --c-violet-600: 124 58 237;
+  --c-violet-700: 109 40 217;
+  --c-violet-800: 91 33 182;
+  --c-violet-900: 76 29 149;
+  --c-violet-950: 46 16 101;
+  --c-white: 253 253 251;
+  --c-tile-1: 255 226 209;
+  --c-tile-2: 216 236 238;
+  --c-tile-3: 251 234 168;
+  --c-tile-4: 233 232 227;
+  --line: rgb(var(--c-slate-900) / 0.08);
+  --line-2: rgb(var(--c-slate-900) / 0.15);
+  --shadow: 0 1px 2px rgb(22 26 25 / 0.04), 0 10px 26px -18px rgb(22 26 25 / 0.22);
+  --shadow-lg: 0 2px 6px rgb(22 26 25 / 0.07), 0 28px 60px -24px rgb(22 26 25 / 0.32);
+  --tile-ink: 22 26 25;
+
+  /* Older --ins-* names, kept for the screens that use them. */
+  --ins-canvas: rgb(var(--c-slate-50));
+  --ins-canvas-tint: rgb(var(--c-slate-100));
+  --ins-surface: rgb(var(--c-white));
+  --ins-surface-solid: rgb(var(--c-white));
+  --ins-surface-sunken: rgb(var(--c-slate-100));
+  --ins-ink: rgb(var(--c-slate-900));
+  --ins-muted: rgb(var(--c-slate-500));
+  --ins-faint: rgb(var(--c-slate-400));
+  --ins-line: var(--line);
+  --ins-line-strong: var(--line-2);
+  --ins-accent: rgb(var(--c-primary-600));
+  --ins-accent-strong: rgb(var(--c-primary-700));
+  --ins-accent-soft: rgb(var(--c-primary-50));
+  --ins-on-accent: rgb(var(--c-white));
+  --ins-info: rgb(var(--c-sky-700));
+  --ins-info-soft: rgb(var(--c-sky-50));
+  --ins-warn: rgb(var(--c-amber-700));
+  --ins-warn-soft: rgb(var(--c-amber-50));
+  --ins-danger: rgb(var(--c-rose-700));
+  --ins-danger-soft: rgb(var(--c-rose-50));
+  --ins-radius-card: 20px;
+  --ins-radius-tile: 14px;
+  --ins-shadow: var(--shadow);
+  --ins-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --c-slate-50: 17 21 20;
+  --c-slate-100: 27 32 31;
+  --c-slate-200: 38 44 43;
+  --c-slate-300: 52 59 58;
+  --c-slate-400: 108 117 115;
+  --c-slate-500: 159 168 166;
+  --c-slate-600: 181 189 187;
+  --c-slate-700: 209 214 213;
+  --c-slate-800: 226 230 229;
+  --c-slate-900: 238 241 240;
+  --c-slate-950: 247 249 248;
+  --c-primary-50: 19 44 42;
+  --c-primary-100: 23 57 54;
+  --c-primary-200: 30 77 72;
+  --c-primary-300: 42 111 104;
+  --c-primary-400: 51 161 150;
+  --c-primary-500: 60 194 181;
+  --c-primary-600: 60 194 181;
+  --c-primary-700: 111 214 203;
+  --c-primary-800: 143 224 215;
+  --c-primary-900: 181 236 230;
+  --c-primary-950: 216 246 242;
+  --c-emerald-50: 18 36 27;
+  --c-emerald-100: 23 49 38;
+  --c-emerald-200: 31 71 52;
+  --c-emerald-300: 47 108 78;
+  --c-emerald-400: 79 167 122;
+  --c-emerald-500: 95 191 139;
+  --c-emerald-600: 111 203 149;
+  --c-emerald-700: 143 220 177;
+  --c-emerald-800: 176 232 200;
+  --c-emerald-900: 208 243 223;
+  --c-emerald-950: 232 250 240;
+  --c-rose-50: 42 25 25;
+  --c-rose-100: 56 30 30;
+  --c-rose-200: 82 42 42;
+  --c-rose-300: 120 57 57;
+  --c-rose-400: 208 104 93;
+  --c-rose-500: 229 122 111;
+  --c-rose-600: 243 138 126;
+  --c-rose-700: 247 167 158;
+  --c-rose-800: 250 196 189;
+  --c-rose-900: 253 224 220;
+  --c-rose-950: 255 240 238;
+  --c-amber-50: 42 35 19;
+  --c-amber-100: 55 45 22;
+  --c-amber-200: 77 64 28;
+  --c-amber-300: 120 96 39;
+  --c-amber-400: 201 154 69;
+  --c-amber-500: 220 174 85;
+  --c-amber-600: 232 184 94;
+  --c-amber-700: 240 203 133;
+  --c-amber-800: 246 220 171;
+  --c-amber-900: 251 237 210;
+  --c-amber-950: 253 246 232;
+  --c-sky-50: 20 34 46;
+  --c-sky-100: 25 43 59;
+  --c-sky-200: 35 63 88;
+  --c-sky-300: 50 90 126;
+  --c-sky-400: 111 159 204;
+  --c-sky-500: 130 173 219;
+  --c-sky-600: 143 185 224;
+  --c-sky-700: 171 203 234;
+  --c-sky-800: 198 220 241;
+  --c-sky-900: 224 237 248;
+  --c-sky-950: 240 246 252;
+  --c-blue-50: 21 31 51;
+  --c-blue-100: 26 39 65;
+  --c-blue-200: 36 56 96;
+  --c-blue-300: 52 80 138;
+  --c-blue-400: 112 150 221;
+  --c-blue-500: 132 166 230;
+  --c-blue-600: 147 179 236;
+  --c-blue-700: 176 200 242;
+  --c-blue-800: 203 219 247;
+  --c-blue-900: 227 236 251;
+  --c-blue-950: 241 245 253;
+  --c-violet-50: 35 27 50;
+  --c-violet-100: 44 34 63;
+  --c-violet-200: 63 49 91;
+  --c-violet-300: 90 71 132;
+  --c-violet-400: 154 133 214;
+  --c-violet-500: 172 154 224;
+  --c-violet-600: 185 169 232;
+  --c-violet-700: 203 191 240;
+  --c-violet-800: 221 212 246;
+  --c-violet-900: 238 233 251;
+  --c-violet-950: 247 244 253;
+  --c-white: 25 30 29;
+  --c-tile-1: 58 42 33;
+  --c-tile-2: 27 47 48;
+  --c-tile-3: 53 48 25;
+  --c-tile-4: 35 40 39;
+  --line: rgb(var(--c-slate-900) / 0.08);
+  --line-2: rgb(var(--c-slate-900) / 0.16);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 30px -16px rgb(0 0 0 / 0.6);
+  --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.4), 0 30px 70px -24px rgb(0 0 0 / 0.8);
+  --tile-ink: 238 241 240;
+  color-scheme: dark;
+}
+
+html {
+  background: rgb(var(--c-slate-50));
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  color: rgb(var(--c-slate-900));
+  background: rgb(var(--c-slate-50));
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   min-height: 100vh;
 }
 
-/* Custom scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+::selection {
+  background: rgb(var(--c-primary-200));
 }
 
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
 ::-webkit-scrollbar-track {
   background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: rgb(var(--c-slate-300));
   border-radius: 9999px;
+  border: 2px solid rgb(var(--c-slate-50));
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: rgb(var(--c-slate-400));
 }
 
-/* Continuous smooth floating bounce for WhatsApp icon */
-@keyframes whatsapp-bounce {
-  0%, 100% {
-    transform: translateY(0) scale(1);
+@layer components {
+  .ins-card,
+  .ins-glass {
+    background: rgb(var(--c-white));
+    border-radius: var(--ins-radius-card);
+    box-shadow: inset 0 0 0 1px var(--line), var(--shadow);
   }
-  50% {
-    transform: translateY(-6px) scale(1.06);
+  .ins-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: 9999px;
+    padding: 0.2rem 0.65rem;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .ins-kpi {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 128px;
+    overflow: hidden;
+    border-radius: var(--ins-radius-card);
+    padding: 16px 18px 14px;
+    color: rgb(var(--tile-ink));
+  }
+  .ins-fade-in {
+    animation: ins-fade-in 0.45s var(--ins-ease) both;
   }
 }
 
-.animate-whatsapp-float {
-  animation: whatsapp-bounce 2.2s ease-in-out infinite;
+@keyframes ins-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ins-fade-in {
+    animation: none;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
 }

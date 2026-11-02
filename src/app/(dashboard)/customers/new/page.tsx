@@ -46,7 +46,7 @@ export default function NewCustomerPage() {
       setServerError(null);
       const payload = {
         name: data.name,
-        email: data.email,
+        ...(data.email.trim() ? { email: data.email.trim() } : {}),
         phone: data.phone,
         gender: data.gender,
         dateOfBirth: data.dateOfBirth || undefined,
@@ -105,7 +105,7 @@ export default function NewCustomerPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
-                label="Email Address"
+                label="Email Address (optional)"
                 type="email"
                 placeholder="ramesh@example.com"
                 error={errors.email?.message}

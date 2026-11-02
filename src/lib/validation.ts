@@ -40,7 +40,7 @@ export type RegisterFormData = z.infer<typeof registerSchema>;
 
 export const customerSchema = z.object({
   name: z.string().min(2, 'Customer name is required'),
-  email: z.string().email('Valid email is required'),
+  email: z.union([z.string().trim().email('Enter a valid email or leave it empty'), z.literal('')]),
   phone: z.string().min(10, 'Valid phone number is required'),
   gender: z.enum(['Male', 'Female', 'Other']).optional(),
   dateOfBirth: z.string().optional(),

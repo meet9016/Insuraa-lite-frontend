@@ -107,7 +107,7 @@ export default function TeamPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center space-x-2">
+          <h1 className="text-[26px] sm:text-[28px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5">
             <UserCog className="w-6 h-6 text-primary-600" />
             <span>Team</span>
           </h1>
@@ -136,8 +136,8 @@ export default function TeamPage() {
       )}
 
       <Card className="p-0 overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-100">
+        <table className="w-full text-left text-[13px]">
+          <thead className="bg-slate-100/70 text-slate-500 font-semibold text-[11.5px] border-b border-slate-900/[0.06]">
             <tr>
               <th className="py-3 px-4">Member</th>
               <th className="py-3 px-4">Role</th>
@@ -145,7 +145,7 @@ export default function TeamPage() {
               <th className="py-3 px-4 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-900/[0.06]">
             {loading ? (
               <tr><td colSpan={4} className="py-10 text-center text-slate-400">Loading team...</td></tr>
             ) : members.length === 0 ? (
@@ -198,8 +198,8 @@ export default function TeamPage() {
 
       <Card className="p-0 overflow-x-auto">
         <div className="px-4 py-3 border-b border-slate-100 text-sm font-semibold text-slate-800 flex items-center space-x-2"><Mail className="w-4 h-4 text-slate-400" /><span>Invitations</span></div>
-        <table className="w-full text-left text-xs">
-          <tbody className="divide-y divide-slate-100">
+        <table className="w-full text-left text-[13px]">
+          <tbody className="divide-y divide-slate-900/[0.06]">
             {pending.length === 0 ? (
               <tr><td className="py-6 px-4 text-slate-400">No pending invitations.</td></tr>
             ) : (

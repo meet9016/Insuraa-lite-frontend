@@ -110,7 +110,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [loadMe]);
 
   /** After any call that returns a token for a workspace: bind this tab to it and open the app. */
-  const enter = async (data: EnterData, path = '/customers') => {
+  const enter = async (data: EnterData, path = '/dashboard') => {
     saveTabSession(data.tokens.accessToken, data.tenant.id);
     setPendingSelection(null);
     await loadMe();
@@ -137,7 +137,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     saveTabSession(res.data.data.tokens.accessToken, res.data.data.tenant.id);
     window.sessionStorage.removeItem(SESSION_KEY);
     // Full reload of THIS tab so no page keeps the previous workspace's data in memory.
-    window.location.href = '/customers';
+    window.location.href = '/dashboard';
   };
 
   const completeRegistration = async (registrationToken: string) => {

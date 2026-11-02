@@ -79,7 +79,7 @@ export default function StaffPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center space-x-2">
+          <h1 className="text-[26px] sm:text-[28px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5">
             <IdCard className="w-6 h-6 text-primary-600" />
             <span>Staff</span>
           </h1>
@@ -112,8 +112,8 @@ export default function StaffPage() {
       )}
 
       <Card className="p-0 overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-100">
+        <table className="w-full text-left text-[13px]">
+          <thead className="bg-slate-100/70 text-slate-500 font-semibold text-[11.5px] border-b border-slate-900/[0.06]">
             <tr>
               <th className="py-3 px-4">Name</th>
               <th className="py-3 px-4">Role</th>
@@ -125,7 +125,7 @@ export default function StaffPage() {
               <th className="py-3 px-4" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-900/[0.06]">
             {loading ? (
               <tr><td colSpan={8} className="py-10 text-center text-slate-400">Loading staff...</td></tr>
             ) : staff.length === 0 ? (

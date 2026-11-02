@@ -65,7 +65,7 @@ export default function CustomersPage() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center space-x-2">
+          <h1 className="text-[26px] sm:text-[28px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5">
             <Users className="w-6 h-6 text-primary-600" />
             <span>Customers & Clients</span>
           </h1>
@@ -125,8 +125,8 @@ export default function CustomersPage() {
       <Card>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-100">
+            <table className="w-full text-left text-[13px]">
+              <thead className="bg-slate-100/70 text-slate-500 font-semibold text-[11.5px] border-b border-slate-900/[0.06]">
                 <tr>
                   <th className="py-3.5 px-4">Name</th>
                   <th className="py-3.5 px-4">Email</th>
@@ -137,7 +137,7 @@ export default function CustomersPage() {
                   <th className="py-3.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-900/[0.06]">
                 {loading ? (
                   <tr>
                     <td colSpan={7} className="py-12 text-center text-slate-400">
@@ -152,7 +152,7 @@ export default function CustomersPage() {
                   </tr>
                 ) : customers.length > 0 ? (
                   customers.map((c) => (
-                    <tr key={c._id} className="hover:bg-slate-50/50 transition-colors">
+                    <tr key={c._id} className="hover:bg-slate-100/60 transition-colors">
                       <td className="py-3.5 px-4">
                         <div className="flex items-center space-x-3">
                           <div className="w-7 h-7 rounded-full bg-primary-100 text-primary-700 font-bold text-xs flex items-center justify-center">
@@ -169,7 +169,7 @@ export default function CustomersPage() {
                       <td className="py-3.5 px-4 text-slate-600">
                         <span className="inline-flex items-center space-x-1">
                           <Mail className="w-3.5 h-3.5 text-slate-400" />
-                          <span>{c.email}</span>
+                          <span>{c.email || '—'}</span>
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-slate-600">

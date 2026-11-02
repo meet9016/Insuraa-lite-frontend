@@ -30,7 +30,7 @@ export default function ChangePasswordPage() {
       const res = await api.post('/v1/auth/change-password', { currentPassword: current, newPassword: next });
       applyTokens(res.data.data.tokens);
       await refreshSession();
-      router.push('/customers');
+      router.push('/dashboard');
     } catch (err) {
       setError(getErrorMessage(err, 'Could not change the password.'));
       setBusy(false);

@@ -55,7 +55,7 @@ export default function BillingPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center space-x-2">
+        <h1 className="text-[26px] sm:text-[28px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5">
           <CreditCard className="w-6 h-6 text-primary-600" />
           <span>Billing</span>
         </h1>

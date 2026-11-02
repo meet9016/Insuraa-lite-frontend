@@ -16,6 +16,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '../../../components/ui
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
 import { DevicesCard } from '../../../components/settings/DevicesCard';
+import { InsurersCard } from '../../../components/settings/InsurersCard';
 
 const passwordFormSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),
@@ -78,7 +79,7 @@ export default function SettingsPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center space-x-2">
+        <h1 className="text-[26px] sm:text-[28px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5">
           <Settings className="w-6 h-6 text-primary-600" />
           <span>Account Settings</span>
         </h1>
@@ -218,6 +219,8 @@ export default function SettingsPage() {
       </Card>
 
       <DevicesCard />
+
+      <InsurersCard />
     </div>
   );
 }

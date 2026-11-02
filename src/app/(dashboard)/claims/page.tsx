@@ -59,7 +59,7 @@ function ClaimsList() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center space-x-2">
+          <h1 className="text-[26px] sm:text-[28px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5">
             <ClipboardList className="w-6 h-6 text-primary-600" />
             <span>Claims</span>
           </h1>
@@ -85,8 +85,8 @@ function ClaimsList() {
       </Card>
 
       <Card className="p-0 overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-100">
+        <table className="w-full text-left text-[13px]">
+          <thead className="bg-slate-100/70 text-slate-500 font-semibold text-[11.5px] border-b border-slate-900/[0.06]">
             <tr>
               <th className="py-3 px-4">Claim</th>
               <th className="py-3 px-4">Customer</th>
@@ -96,7 +96,7 @@ function ClaimsList() {
               <th className="py-3 px-4">Status</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-900/[0.06]">
             {loading ? (
               <tr><td colSpan={6} className="py-10 text-center text-slate-400">Loading claims...</td></tr>
             ) : error ? (
@@ -105,7 +105,7 @@ function ClaimsList() {
               <tr><td colSpan={6} className="py-10 text-center text-slate-400">No claims found.</td></tr>
             ) : (
               rows.map((c) => (
-                <tr key={c._id} className="hover:bg-slate-50/50">
+                <tr key={c._id} className="hover:bg-slate-100/60">
                   <td className="py-3 px-4"><Link href={`/claims/${c._id}`} className="font-semibold text-primary-700 hover:underline">{c.claimNumber}</Link></td>
                   <td className="py-3 px-4">{c.customer?.name ?? '—'}</td>
                   <td className="py-3 px-4">{c.policy?.policyNumber ?? '—'}</td>

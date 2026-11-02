@@ -126,7 +126,8 @@ export type CustomerStatus = 'Lead' | 'Active' | 'Inactive';
 export interface Customer {
   _id: string;
   name: string;
-  email: string;
+  /** Optional (policy PDFs often mask it). */
+  email?: string;
   phone: string;
   dateOfBirth?: string;
   gender?: 'Male' | 'Female' | 'Other';
@@ -184,8 +185,74 @@ export interface Policy {
   notes?: string;
   claimCount?: number;
   history?: HistoryEntry[];
+  // FRD 8.2 policy form fields (optional; older policies don't have them)
+  insuranceCompanyId?: string | null;
+  companyPlanId?: string | null;
+  planType?: 'Fresh' | 'Renewal' | 'Port' | null;
+  policyTermYears?: number | null;
+  premiumTermYears?: number | null;
+  loginDate?: string | null;
+  premiumEndDate?: string | null;
+  maturityAmountPaise?: number | null;
+  netPremiumPaise?: number | null;
+  odPremiumPaise?: number | null;
+  tpPremiumPaise?: number | null;
+  addonPremiumPaise?: number | null;
+  gstPaise?: number | null;
+  gstPercent?: number | null;
+  stampDutyPaise?: number | null;
+  /** Net premium = basePremiumPaise (the plan's own premium) + addonPremiumPaise. */
+  basePremiumPaise?: number | null;
+  /** The payment method as printed (e.g. "IPG"). */
+  customerPaymentPrinted?: string | null;
+  issueDate?: string | null;
+  insuredPersons?: { name: string; gender?: 'Male' | 'Female' | 'Other' | null; dateOfBirth?: string | null; age?: number | null; relationship?: string | null }[];
+  addons?: { name: string; premiumPaise?: number | null }[];
+  nominee?: { name?: string | null; relationship?: string | null } | null;
+  intermediary?: { name?: string | null; code?: string | null; phone?: string | null } | null;
+  tpaName?: string | null;
+  referenceBy?: string | null;
+  commissionPercent?: number | null;
+  customerPaymentMode?: 'Cash' | 'Online' | 'Cheque' | 'ECS' | null;
+  details?: Record<string, string | number> | null;
+  documents?: PolicyDocument[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PolicyDocument {
+  documentId: string;
+  fileName: string;
+  sizeBytes: number;
+  pages: number | null;
+  uploadedAt: string;
+}
+
+/** The company's own insurance companies and their plans (Settings, policy form). */
+export interface InsuranceCompany {
+  id: string;
+  name: string;
+  plans: { id: string; name: string }[];
+}
+
+/** Status of one policy-form field prefilled from a PDF. */
+export type FieldStatus = 'FOUND' | 'NOT_FOUND' | 'NOT_APPLICABLE' | 'MASKED' | 'NEEDS_REVIEW';
+export interface FieldInfo {
+  status: FieldStatus;
+  page?: number;
+  original?: string;
+  note?: string;
+}
+export interface PolicyPrefill {
+  prefill: Record<string, unknown> & { details?: Record<string, string | number> };
+  fields: Record<string, FieldInfo>;
+  matches: {
+    customers: { id: string; name: string; email: string; phone: string; reasons: string[] }[];
+    /** One clear existing-customer match, used without asking. */
+    autoCustomerId?: string | null;
+    insurer: { extractedName: string | null; matchedId: string | null; candidates: { id: string; name: string }[] };
+    plan: { extractedName: string | null; matchedId: string | null; candidates: { id: string; name: string }[] };
+  };
 }
 
 export type ClaimStatus = 'Submitted' | 'UnderReview' | 'Approved' | 'Rejected' | 'Settled' | 'Closed';
@@ -265,3 +332,69 @@ export interface ApiResponse<T = unknown> {
   errors?: Array<{ field: string; message: string }>;
 }
 
+
+// ---- AI policy extraction (Upload Policy) ----
+export type ExtractionStatus = 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+export type ExtractionStage = 'QUEUED' | 'CHECKING_PDF' | 'LIMITING_PAGES' | 'READING_TEXT' | 'AI_READING' | 'VALIDATING' | 'DONE';
+
+export interface ExtractionConfig {
+  available: boolean;
+  unavailableReason: string | null;
+  maxPages: number;
+  maxFileSizeMb: number;
+  insuranceTypes: string[];
+  model: string;
+  aiCredits: { assigned: number | null; used: number; remaining: number | null };
+  resultRetentionMinutes: number;
+}
+
+export interface ExtractionJob {
+  id: string;
+  status: ExtractionStatus;
+  stage: ExtractionStage;
+  /** Detected from the PDF by the AI (null until read, or when it can't be told). */
+  insuranceType: string | null;
+  file: { name: string; sizeBytes: number };
+  pages: { original: number | null; processed: number | null; excluded: number | null; maxPages: number };
+  method: 'text' | 'ai-vision' | null;
+  result: { ai_data: Record<string, unknown>; sourcePages: Record<string, number> | null; missingFields: string[]; warnings: string[] } | null;
+  error: { code: string; message: string } | null;
+  credit: { charged: boolean; refunded: boolean };
+  /** Set once a policy was saved from this PDF. */
+  savedPolicyId: string | null;
+  documentAvailable: boolean;
+  /** The policy form prefilled from this PDF (completed and not yet saved). */
+  form?: PolicyPrefill | null;
+  cancelRequested: boolean;
+  createdAt: string;
+  updatedAt: string;
+  finishedAt: string | null;
+  resultExpiresAt: string | null;
+}
+
+/** One policy row in the dashboard summary. */
+export interface PolicySummaryRow {
+  _id: string;
+  policyNumber: string;
+  type: PolicyType;
+  insurer: string;
+  planName?: string | null;
+  premiumPaise: number;
+  startDate: string;
+  endDate: string;
+  createdAt: string;
+  status: PolicyStatus;
+  effectiveStatus: PolicyStatus;
+  customer: { _id: string; name: string; phone?: string } | null;
+}
+
+/** GET /v1/app/policies/summary: the dashboard overview. Amounts are paise. */
+export interface PolicySummary {
+  totals: { policies: number; premiumPaise: number };
+  byStatus: Partial<Record<PolicyStatus, { count: number; premiumPaise: number }>>;
+  byType: { type: PolicyType; count: number; premiumPaise: number }[];
+  /** Last 6 months, oldest first; month is "YYYY-MM" (India time). */
+  monthly: { month: string; count: number; premiumPaise: number }[];
+  renewalsDue: { count: number; policies: PolicySummaryRow[] };
+  recent: PolicySummaryRow[];
+}
