@@ -41,6 +41,8 @@ const config: Config = {
         warn: { DEFAULT: 'var(--ins-warn)', soft: 'var(--ins-warn-soft)' },
         danger: { DEFAULT: 'var(--ins-danger)', soft: 'var(--ins-danger-soft)' },
       },
+      // 13px instead of Tailwind's 12px: the smallest common text size stays easy to read.
+      fontSize: { xs: ['0.8125rem', { lineHeight: '1.25rem' }] },
       borderRadius: { card: 'var(--ins-radius-card)', tile: 'var(--ins-radius-tile)' },
       boxShadow: { card: 'inset 0 0 0 1px var(--line), var(--shadow)', lift: 'inset 0 0 0 1px var(--line), var(--shadow-lg)', ring: 'inset 0 0 0 1px var(--line)' },
       fontFamily: { sans: ['var(--font-sans)', 'ui-sans-serif', 'system-ui', 'sans-serif'] },

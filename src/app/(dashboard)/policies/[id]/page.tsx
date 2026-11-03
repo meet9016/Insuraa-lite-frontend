@@ -80,13 +80,13 @@ const CardTitle = ({ icon: Icon, title, right }: { icon: React.ElementType; titl
 );
 const Item = ({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) => (
   <div className="min-w-0">
-    <p className="text-[11px] uppercase tracking-wider text-slate-400">{label}</p>
+    <p className="text-[12px] uppercase tracking-wider text-slate-400">{label}</p>
     <p className={cn('text-sm text-slate-900 break-words', mono && 'font-mono')}>{value === null || value === undefined || value === '' ? <span className="text-slate-300">—</span> : value}</p>
   </div>
 );
 const Tile = ({ label, value }: { label: string; value: React.ReactNode }) => (
   <div className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2">
-    <p className="text-[10px] uppercase tracking-wider text-slate-400">{label}</p>
+    <p className="text-[12px] uppercase tracking-wider text-slate-400">{label}</p>
     <p className="text-sm font-semibold text-slate-900">{value ?? '—'}</p>
   </div>
 );
@@ -205,7 +205,7 @@ export default function PolicyDetailPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
+    <div className="space-y-5">
       <Link href="/policies" className="inline-flex items-center text-xs text-slate-500 hover:text-slate-800"><ArrowLeft className="w-4 h-4 mr-1" /> Policies</Link>
       {error && <div className="p-3 text-xs rounded-lg bg-rose-50 border border-rose-200 text-rose-700" role="alert">{error}</div>}
       {justSaved && <div className="p-3 text-sm rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-2" role="status"><CheckCircle2 className="w-4 h-4" />Policy saved from the PDF. The PDF is attached below.</div>}
@@ -216,7 +216,7 @@ export default function PolicyDetailPage() {
           <div className="flex items-start gap-4 flex-1 min-w-0">
             <div className="w-14 h-14 shrink-0 rounded-xl bg-primary-50 text-primary-700 flex items-center justify-center text-lg font-bold">{initials(policy.insurer) || 'P'}</div>
             <div className="min-w-0 space-y-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" />Policy passport</p>
+              <p className="text-[12px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" />Policy passport</p>
               <h1 className="text-[24px] sm:text-[26px] font-semibold tracking-tight text-slate-900 flex items-center gap-2 flex-wrap">
                 <span className="font-mono">{policy.policyNumber}</span>
                 <button type="button" aria-label="Copy policy number" onClick={copyNumber} className="text-slate-400 hover:text-primary-700"><Copy className="w-4 h-4" /></button>
@@ -233,7 +233,7 @@ export default function PolicyDetailPage() {
             </div>
           </div>
           <div className="lg:text-right lg:border-l lg:border-slate-100 lg:pl-6">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Gross premium</p>
+            <p className="text-[12px] font-semibold uppercase tracking-wider text-slate-400">Gross premium</p>
             <p className="text-3xl font-bold text-slate-900">{formatCurrency(fromPaise(gross))}</p>
             <p className="text-xs text-slate-500">Sum insured {compactInr(fromPaise(policy.sumInsuredPaise))} · {policy.premiumFrequency === 'Single' ? 'Single premium' : policy.premiumFrequency}</p>
           </div>
@@ -375,7 +375,7 @@ export default function PolicyDetailPage() {
           <CardTitle icon={User} title="Customer" />
           <div className="space-y-3">
             <Item label="Insured name" value={customerName} />
-            <Item label="Customer mobile" value={phone ? <>{phone}{maskedPhone && <span className="ml-1 text-[10px] font-semibold text-amber-700">MASKED</span>}</> : null} />
+            <Item label="Customer mobile" value={phone ? <>{phone}{maskedPhone && <span className="ml-1 text-[12px] font-semibold text-amber-700">MASKED</span>}</> : null} />
             <Item label="Customer email" value={policy.customer?.email} />
             <Item label="Nominee" value={policy.nominee?.name ? `${policy.nominee.name}${policy.nominee.relationship ? ` (${policy.nominee.relationship})` : ''}` : null} />
             <Link href={`/policies?customerId=${policy.customerId}`} className="text-xs text-primary-700 hover:underline">All policies of this customer</Link>

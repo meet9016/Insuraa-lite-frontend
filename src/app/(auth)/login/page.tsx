@@ -101,7 +101,7 @@ export default function LoginPage() {
                   <span className="w-9 h-9 rounded-lg bg-primary-50 text-primary-600 flex items-center justify-center"><Building2 className="w-4 h-4" /></span>
                   <span>
                     <span className="block text-sm font-semibold text-slate-900">{w.name}</span>
-                    <span className="block text-[11px] text-slate-500 capitalize">{w.role}{w.lifecycleState === 'PROVISIONING' ? ' · being prepared' : w.lifecycleState === 'TRIAL_EXPIRING' ? ' · trial ends soon' : ''}</span>
+                    <span className="block text-[12px] text-slate-500 capitalize">{w.role}{w.lifecycleState === 'PROVISIONING' ? ' · being prepared' : w.lifecycleState === 'TRIAL_EXPIRING' ? ' · trial ends soon' : ''}</span>
                   </span>
                 </span>
                 <ChevronRight className={entering === w.tenantId ? 'w-4 h-4 text-primary-600 animate-pulse' : 'w-4 h-4 text-slate-400'} />

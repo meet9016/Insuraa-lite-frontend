@@ -51,7 +51,7 @@ const Panel = ({ title, note, action, children, className }: { title: string; no
     <div className="flex items-start justify-between gap-3 mb-4">
       <div className="min-w-0">
         <h2 className="text-[15px] font-semibold text-slate-900">{title}</h2>
-        {note && <p className="text-[12.5px] text-slate-500 mt-0.5">{note}</p>}
+        {note && <p className="text-[13px] text-slate-500 mt-0.5">{note}</p>}
       </div>
       {action}
     </div>
@@ -87,13 +87,13 @@ const MonthlyBars = ({ data, metric }: { data: PolicySummary['monthly']; metric:
     <div>
       <div className="flex items-baseline gap-2 mb-3">
         <span className="text-2xl font-semibold tracking-tight tabular-nums text-slate-900">{fmt(values[shown] ?? 0)}</span>
-        <span className="text-[12.5px] font-medium text-slate-500">{data[shown] ? new Date(`${data[shown].month}-15T00:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : ''}</span>
+        <span className="text-[13px] font-medium text-slate-500">{data[shown] ? new Date(`${data[shown].month}-15T00:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : ''}</span>
       </div>
       <div className="relative h-44" onMouseLeave={() => setHover(null)}>
         {/* recessive gridlines: top (max) and middle */}
         <div className="absolute inset-x-0 top-0 border-t border-dashed border-slate-900/[0.08]" />
         <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-slate-900/[0.08]" />
-        <span className="absolute right-0 -top-2.5 bg-white pl-1 text-[10.5px] font-semibold text-slate-400 tabular-nums">{metric === 'count' ? max : inr(max)}</span>
+        <span className="absolute right-0 -top-2.5 bg-white pl-1 text-[12px] font-semibold text-slate-400 tabular-nums">{metric === 'count' ? max : inr(max)}</span>
         <div className="absolute inset-0 flex items-end gap-2 sm:gap-3 border-b border-slate-900/[0.12]">
           {data.map((d, i) => {
             const v = values[i]!;
@@ -113,7 +113,7 @@ const MonthlyBars = ({ data, metric }: { data: PolicySummary['monthly']; metric:
                   style={{ height: `${pct}%` }}
                 />
                 {hover === i && (
-                  <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[11px] font-semibold text-slate-50 shadow-lift z-10" style={{ bottom: `calc(${pct}% + 6px)` }}>
+                  <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[12px] font-semibold text-slate-50 shadow-lift z-10" style={{ bottom: `calc(${pct}% + 6px)` }}>
                     {fmt(v)}
                   </span>
                 )}
@@ -124,7 +124,7 @@ const MonthlyBars = ({ data, metric }: { data: PolicySummary['monthly']; metric:
       </div>
       <div className="flex gap-2 sm:gap-3 mt-2">
         {data.map((d, i) => (
-          <span key={d.month} className={cn('flex-1 text-center text-[11.5px] font-semibold', shown === i ? 'text-slate-900' : 'text-slate-500')}>
+          <span key={d.month} className={cn('flex-1 text-center text-[13px] font-semibold', shown === i ? 'text-slate-900' : 'text-slate-500')}>
             {monthLabel(d.month)}
           </span>
         ))}
@@ -150,7 +150,7 @@ const AllowanceRow = ({ icon: Icon, label, allowance, hint }: { icon: typeof Fil
           <div className={pct >= 90 ? 'h-full rounded-full bg-rose-500' : 'h-full rounded-full bg-primary-600'} style={{ width: `${pct}%` }} />
         </div>
       )}
-      <p className="text-[11.5px] text-slate-500">
+      <p className="text-[13px] text-slate-500">
         {unlimited ? `${used} used. ` : `${used} of ${allowance!.assigned} used. `}
         {hint}
       </p>
@@ -292,7 +292,7 @@ export default function DashboardPage() {
                 </span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-[13.5px] font-semibold text-slate-900">{s.title}</span>
-                  <span className="block text-[12.5px] text-slate-500 mt-0.5">{s.text}</span>
+                  <span className="block text-[13px] text-slate-500 mt-0.5">{s.text}</span>
                 </span>
                 <ArrowRight className="w-4 h-4 text-slate-400 mt-1 transition-transform group-hover:translate-x-0.5" />
               </Link>
@@ -345,7 +345,7 @@ export default function DashboardPage() {
               {(['Draft', 'Lapsed', 'Expired'] as const).map((s) => (
                 <Link key={s} href={`/policies?status=${s}`} className="rounded-xl py-2 hover:bg-slate-100">
                   <span className="block text-lg font-semibold tabular-nums text-slate-900">{summary.byStatus[s]?.count ?? 0}</span>
-                  <span className="block text-[11.5px] font-semibold text-slate-500">{s}</span>
+                  <span className="block text-[13px] font-semibold text-slate-500">{s}</span>
                 </Link>
               ))}
             </div>
@@ -370,7 +370,7 @@ export default function DashboardPage() {
                       right={
                         <span className="text-right shrink-0 leading-tight">
                           <span className={cn('ins-pill', d <= 7 ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800')}>{d === 0 ? 'Today' : `${d} ${d === 1 ? 'day' : 'days'}`}</span>
-                          <span className="block text-[11.5px] text-slate-500 mt-1">{formatDate(p.endDate)}</span>
+                          <span className="block text-[13px] text-slate-500 mt-1">{formatDate(p.endDate)}</span>
                         </span>
                       }
                     />
@@ -384,7 +384,7 @@ export default function DashboardPage() {
             title="Latest policies"
             note="Most recently added"
             action={
-              <Link href="/policies" className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary-700 hover:underline">
+              <Link href="/policies" className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary-700 hover:underline">
                 View all <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             }
@@ -414,7 +414,7 @@ export default function DashboardPage() {
           title="Your plan"
           note="Allowances set by your plan"
           action={
-            <Link href="/billing" className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary-700 hover:underline">
+            <Link href="/billing" className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary-700 hover:underline">
               Billing <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           }

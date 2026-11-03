@@ -116,7 +116,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               <Shield className="w-[18px] h-[18px]" />
             </span>
             <span className="text-[19px] font-bold tracking-tight text-slate-900">
-              Insuraa<span className="ml-1 align-middle text-[10.5px] font-bold text-primary-700 bg-primary-50 px-1.5 py-0.5 rounded-full">Lite</span>
+              Insuraa<span className="ml-1 align-middle text-[12px] font-bold text-primary-700 bg-primary-50 px-1.5 py-0.5 rounded-full">Lite</span>
             </span>
           </Link>
           <button type="button" onClick={onClose} aria-label="Close menu" className="lg:hidden rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">
@@ -176,7 +176,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             <span className="w-9 h-9 rounded-full bg-tile-2 text-slate-900 font-bold text-[13px] flex items-center justify-center shrink-0">{user?.name ? user.name.charAt(0).toUpperCase() : 'U'}</span>
             <span className="min-w-0 flex-1">
               <span className="block text-[13px] font-semibold text-slate-900 truncate">{user?.name || 'User'}</span>
-              <span className="block text-[11.5px] text-slate-500 truncate capitalize">{role || 'member'}</span>
+              <span className="block text-[13px] text-slate-500 truncate capitalize">{role || 'member'}</span>
             </span>
             <button onClick={() => logout()} title="Sign out" aria-label="Sign out" className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-700 transition-colors">
               <LogOut className="w-4 h-4" />

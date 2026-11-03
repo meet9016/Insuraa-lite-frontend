@@ -113,7 +113,7 @@ export default function StaffPage() {
 
       <Card className="p-0 overflow-x-auto">
         <table className="w-full text-left text-[13px]">
-          <thead className="bg-slate-100/70 text-slate-500 font-semibold text-[11.5px] border-b border-slate-900/[0.06]">
+          <thead className="bg-slate-100/70 text-slate-500 font-semibold text-[13px] border-b border-slate-900/[0.06]">
             <tr>
               <th className="py-3 px-4">Name</th>
               <th className="py-3 px-4">Role</th>

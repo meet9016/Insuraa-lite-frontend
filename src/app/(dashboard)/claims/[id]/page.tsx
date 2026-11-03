@@ -80,11 +80,11 @@ export default function ClaimDetailPage() {
 
   const allowed = NEXT[claim.status].filter((s) => (DECISIONS.includes(s) ? can('claims.decide') : can('claims.update')));
   const row = (label: string, value: React.ReactNode) => (
-    <div><p className="text-[11px] uppercase tracking-wider text-slate-400">{label}</p><p className="text-sm text-slate-900">{value}</p></div>
+    <div><p className="text-[12px] uppercase tracking-wider text-slate-400">{label}</p><p className="text-sm text-slate-900">{value}</p></div>
   );
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="space-y-6">
       <Link href="/claims" className="inline-flex items-center text-xs text-slate-500 hover:text-slate-800"><ArrowLeft className="w-4 h-4 mr-1" /> Claims</Link>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <h1 className="text-2xl font-bold text-slate-900 flex items-center space-x-2"><ClipboardList className="w-6 h-6 text-primary-600" /><span>{claim.claimNumber}</span><Badge variant={variant(claim.status)}>{claim.status}</Badge></h1>

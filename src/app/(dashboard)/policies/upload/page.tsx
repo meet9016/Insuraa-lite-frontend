@@ -198,7 +198,7 @@ function UploadPolicy() {
   const opened = items.find((i) => i.key === open && i.job?.form);
 
   return (
-    <div className={cn('mx-auto space-y-6', opened?.job?.form ? 'max-w-[1600px]' : 'max-w-5xl')}>
+    <div className="space-y-6">
       <header>
         <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">My Policies</p>
         <h1 className="text-2xl font-bold text-slate-900 mt-1 flex items-center gap-2"><Sparkles className="w-6 h-6 text-primary-600" />Upload Policy</h1>

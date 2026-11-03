@@ -131,13 +131,13 @@ export default function TeamPage() {
               <span>Send invitation</span>
             </Button>
           </form>
-          <p className="text-[11px] text-slate-400 mt-2">The person receives an email link. They choose their own password (or sign in with their existing Insuraa account) and accept.</p>
+          <p className="text-[12px] text-slate-400 mt-2">The person receives an email link. They choose their own password (or sign in with their existing Insuraa account) and accept.</p>
         </Card>
       )}
 
       <Card className="p-0 overflow-x-auto">
         <table className="w-full text-left text-[13px]">
-          <thead className="bg-slate-100/70 text-slate-500 font-semibold text-[11.5px] border-b border-slate-900/[0.06]">
+          <thead className="bg-slate-100/70 text-slate-500 font-semibold text-[13px] border-b border-slate-900/[0.06]">
             <tr>
               <th className="py-3 px-4">Member</th>
               <th className="py-3 px-4">Role</th>
@@ -168,7 +168,7 @@ export default function TeamPage() {
                       ) : (
                         <Badge variant={m.role === 'owner' ? 'info' : 'neutral'}>{m.role}</Badge>
                       )}
-                      {(m.permissionGrants?.length > 0 || m.permissionDenials?.length > 0) && <span className="ml-2 text-[10px] text-amber-600">custom permissions</span>}
+                      {(m.permissionGrants?.length > 0 || m.permissionDenials?.length > 0) && <span className="ml-2 text-[12px] text-amber-600">custom permissions</span>}
                     </td>
                     <td className="py-3 px-4 text-slate-500">{formatDate(m.joinedAt)}</td>
                     <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
@@ -258,7 +258,7 @@ function PermissionEditor({ member, ownPermissions, onClose, onSave }: { member:
           const on = (effective.has(p) && !denials.includes(p)) || grants.includes(p);
           const allowed = ownPermissions.includes(p) || on;
           return (
-            <label key={p} className={`flex items-center space-x-2 text-xs ${allowed ? 'text-slate-700' : 'text-slate-300'}`}>
+            <label key={p} className={`flex items-center space-x-2 text-xs ${allowed ? 'text-slate-700' : 'text-slate-400'}`}>
               <input type="checkbox" checked={on} disabled={!allowed} onChange={() => toggle(p)} />
               <span>{p}</span>
             </label>

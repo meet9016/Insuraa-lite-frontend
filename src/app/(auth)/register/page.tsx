@@ -173,7 +173,7 @@ export default function RegisterPage() {
           </div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">Start your free trial</h2>
           <p className="text-xs text-slate-500">7 days free · 50 policies · 50 AI credits. Your company gets its own private database.</p>
-          <p className="text-[11px] font-semibold text-primary-700" data-testid="register-step">
+          <p className="text-[12px] font-semibold text-primary-700" data-testid="register-step">
             Step {pending ? (status.emailVerified && status.phoneVerified ? 3 : 2) : 1} of 3: {pending ? (status.emailVerified && status.phoneVerified ? 'Create your company' : 'Verify email and mobile') : 'Your details'}
           </p>
         </div>
@@ -194,7 +194,7 @@ export default function RegisterPage() {
               <Input label="Email" type="email" placeholder="you@company.in" error={errors.email?.message} {...register('email')} />
               <Input label="Mobile Number" type="tel" placeholder="9876543210" error={errors.phone?.message} {...register('phone')} />
               <Input label="Password" type="password" placeholder="At least 8 characters" error={errors.password?.message} {...register('password')} />
-              <p className="text-[11px] text-slate-500 -mt-2">Already have an Insuraa account with this email? Your existing password stays the same; confirm the email to add the company to your account.</p>
+              <p className="text-[12px] text-slate-500 -mt-2">Already have an Insuraa account with this email? Your existing password stays the same; confirm the email to add the company to your account.</p>
               <Input label="GST Number (optional)" placeholder="27ABCDE1234F1Z5" error={errors.gstNumber?.message} {...register('gstNumber')} />
             </div>
             <Input label="Company Address" placeholder="Building, street" error={errors.address?.line1?.message} {...register('address.line1')} />
@@ -243,7 +243,7 @@ export default function RegisterPage() {
             <Button variant="primary" size="md" className="w-full" disabled={!status.emailVerified || !status.phoneVerified} isLoading={busy && status.phoneVerified} onClick={complete}>
               {status.emailVerified && status.phoneVerified ? 'Create my company' : 'Verify both to continue'}
             </Button>
-            <div className="flex justify-between text-[11px] text-slate-400">
+            <div className="flex justify-between text-[12px] text-slate-400">
               <span className="flex items-center gap-1"><RefreshCw className="w-3 h-3" /> Expires {new Date(pending.expiresAt).toLocaleString('en-IN')}</span>
               <button type="button" className="underline" onClick={startOver}>Start again</button>
             </div>

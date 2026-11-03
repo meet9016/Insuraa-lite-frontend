@@ -110,10 +110,10 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                   >
                     <span>
                       <span className="block text-sm font-semibold text-slate-900">{w.name}</span>
-                      <span className="block text-[11.5px] text-slate-500 capitalize">{w.role}</span>
+                      <span className="block text-[13px] text-slate-500 capitalize">{w.role}</span>
                     </span>
                     {w.tenantId === tenant?.id && <Check className="w-4 h-4 text-primary-600" />}
-                    {switching === w.tenantId && <span className="text-[11px] text-slate-400">Opening…</span>}
+                    {switching === w.tenantId && <span className="text-[12px] text-slate-400">Opening…</span>}
                   </button>
                 ))}
               </div>
@@ -139,7 +139,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
               aria-label="Search policies"
               className="flex-1 min-w-0 bg-transparent text-[13.5px] font-medium text-slate-900 placeholder:text-slate-500 outline-none"
             />
-            <kbd className="hidden lg:inline rounded-md bg-slate-100 px-1.5 py-0.5 text-[10.5px] font-semibold text-slate-500">Enter</kbd>
+            <kbd className="hidden lg:inline rounded-md bg-slate-100 px-1.5 py-0.5 text-[12px] font-semibold text-slate-500">Enter</kbd>
           </form>
         )}
 
@@ -156,7 +156,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
           <span className="w-10 h-10 rounded-full bg-tile-1 text-slate-900 font-bold text-[13px] flex items-center justify-center">{user?.name ? user.name.charAt(0).toUpperCase() : 'U'}</span>
           <span className="hidden xl:block leading-tight">
             <span className="block text-[13px] font-semibold text-slate-900">{user?.name}</span>
-            <span className="block text-[11.5px] text-slate-500 capitalize">{role}</span>
+            <span className="block text-[13px] text-slate-500 capitalize">{role}</span>
           </span>
         </div>
       </div>
@@ -178,7 +178,7 @@ export const TrialBanner: React.FC = () => {
       <div className="px-3 sm:px-5 lg:px-8">
         <div
           data-testid="trial-banner"
-          className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl px-4 py-2.5 text-[12.5px] font-medium shadow-ring ${urgent ? 'bg-amber-50 text-amber-800' : 'bg-primary-50 text-primary-800'}`}
+          className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl px-4 py-2.5 text-[13px] font-medium shadow-ring ${urgent ? 'bg-amber-50 text-amber-800' : 'bg-primary-50 text-primary-800'}`}
         >
           <span className="flex items-center gap-1.5">
             {urgent ? <AlertTriangle className="w-4 h-4" /> : <Clock className="w-4 h-4" />}

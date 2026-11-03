@@ -23,7 +23,7 @@ export const Badge: React.FC<BadgeProps> = ({ children, variant = 'neutral', cla
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 pl-2 pr-2.5 py-0.5 rounded-full text-[11.5px] font-semibold border whitespace-nowrap',
+        'inline-flex items-center gap-1.5 pl-2 pr-2.5 py-0.5 rounded-full text-[12.5px] font-semibold border whitespace-nowrap',
         variants[variant],
         className
       )}

@@ -120,7 +120,7 @@ function Policies() {
 
       <Card className="p-0 overflow-x-auto">
         <table className="w-full text-left text-[13px] whitespace-nowrap">
-          <thead className="bg-slate-100/70 text-slate-500 font-semibold text-[11.5px] border-b border-slate-900/[0.06]">
+          <thead className="bg-slate-100/70 text-slate-500 font-semibold text-[13px] border-b border-slate-900/[0.06]">
             <tr>
               <th className="py-3 px-4">Policy no.</th>
               <th className="py-3 px-4">Insured name</th>
@@ -152,7 +152,7 @@ function Policies() {
                   <td className="py-3 px-4"><Link href={`/policies/${p._id}`} className="font-mono font-semibold text-primary-700 bg-primary-50 border border-primary-100 rounded px-2 py-0.5 hover:underline">{p.policyNumber}</Link></td>
                   <td className="py-3 px-4 font-medium text-slate-900">{p.customer?.name ?? '—'}</td>
                   <td className="py-3 px-4 text-slate-700">{p.insurer}</td>
-                  <td className="py-3 px-4"><span className="rounded bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 font-semibold uppercase text-[10px]">{p.type}</span></td>
+                  <td className="py-3 px-4"><span className="rounded bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 font-semibold uppercase text-[12px]">{p.type}</span></td>
                   <td className="py-3 px-4 text-slate-600">{subProductOf(p) ?? '—'}</td>
                   <td className="py-3 px-4 text-slate-700">{p.intermediary?.name ?? '—'}</td>
                   <td className="py-3 px-4 text-slate-600">{p.referenceBy ?? '—'}</td>

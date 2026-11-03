@@ -1,7 +1,7 @@
 /**
  * Layout for logged-in pages: redirects to /login when not authenticated, shows a loader while
  * the session is restored, and renders the Sidebar, Header and trial banner around the page
- * (the window scrolls; sidebar and top bar are sticky; content up to 1480px wide).
+ * (the window scrolls; sidebar and top bar are sticky; content uses the full width).
  * Users who must change their password are sent to /change-password. While the workspace is not
  * usable yet (being prepared, waiting for capacity, failed), business pages are replaced by the
  * WorkspaceGate; billing, settings and the password page stay reachable.
@@ -55,7 +55,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div className="flex-1 flex flex-col min-w-0">
         <Header onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)} />
         <TrialBanner />
-        <main className="flex-1 w-full max-w-[1480px] mx-auto px-3 sm:px-5 lg:px-8 pt-4 lg:pt-5 pb-10">{gated ? <WorkspaceGate /> : children}</main>
+        <main className="flex-1 w-full px-3 sm:px-5 lg:px-8 pt-4 lg:pt-5 pb-10">{gated ? <WorkspaceGate /> : children}</main>
       </div>
     </div>
   );
