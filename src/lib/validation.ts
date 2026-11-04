@@ -1,5 +1,5 @@
 /**
- * Zod schemas and form types for login, registration, customers, policies, claims, invitations
+ * Zod schemas and form types for login, registration, customers, policies, invitations
  * and password reset (used with react-hook-form), plus rupee/paise helpers.
  */
 import { z } from 'zod';
@@ -71,15 +71,6 @@ export const policySchema = z
   .refine((v) => !v.startDate || !v.endDate || v.endDate > v.startDate, { message: 'End date must be after the start date', path: ['endDate'] });
 
 export type PolicyFormData = z.infer<typeof policySchema>;
-
-export const claimSchema = z.object({
-  policyId: z.string().min(1, 'Please select a policy'),
-  incidentDate: z.string().min(1, 'Incident date is required'),
-  description: z.string().min(5, 'Please describe the claim'),
-  claimedAmount: z.coerce.number().min(1, 'Claimed amount must be greater than 0'),
-});
-
-export type ClaimFormData = z.infer<typeof claimSchema>;
 
 export const inviteSchema = z.object({
   email: z.string().email('Please enter a valid email address'),

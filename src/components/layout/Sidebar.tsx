@@ -2,9 +2,10 @@
  * Left navigation for logged-in pages (a drawer on small screens, sticky full-height on desktop).
  *
  * Layout, top to bottom:
- *   brand · Quick actions (Upload policy, New customer, Raise claim) ·
- *   Menu (Dashboard, My Policies → All Policies / Upload Policy, Customers, Claims) ·
- *   Workspace (Staff, Team, Billing, Settings, Documents — coming soon) ·
+ *   brand ·
+ *   Menu (Dashboard, My Policies → All Policies / Upload Policy, Follow-ups, Commissions, Customers,
+ *   Family groups) ·
+ *   Workspace (Agents, Staff, Team, Billing, Settings, Documents — coming soon) ·
  *   footer: the user's name and role, theme switch and sign out.
  * Items are shown only when the user's permissions in THIS workspace allow them (visibility only;
  * the backend enforces every permission).
@@ -14,7 +15,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Users, UserCog, FileText, ClipboardList, IdCard, CreditCard, Settings, LogOut, Shield, LayoutDashboard, ChevronDown, UploadCloud, Files, FolderOpen, Plus, X } from 'lucide-react';
+import { Users, UserCog, FileText, IdCard, CreditCard, Settings, LogOut, Shield, LayoutDashboard, ChevronDown, UploadCloud, Files, FolderOpen, X, CalendarClock, IndianRupee, Home, BadgeCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/utils';
 import { Permission } from '../../types';
@@ -29,12 +30,6 @@ type Leaf = { name: string; href: string; icon: typeof Users; permission?: Permi
 type Group = { name: string; icon: typeof Users; children: Leaf[] };
 type Item = Leaf | Group;
 
-const QUICK: Leaf[] = [
-  { name: 'Upload policy', href: '/policies/upload', icon: UploadCloud, permission: 'policies.create' },
-  { name: 'New customer', href: '/customers/new', icon: Users, permission: 'customers.create' },
-  { name: 'Raise claim', href: '/claims/new', icon: ClipboardList, permission: 'claims.create' },
-];
-
 const MENU: Item[] = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   {
@@ -46,11 +41,14 @@ const MENU: Item[] = [
       { name: 'Upload Policy', href: '/policies/upload', icon: UploadCloud, permission: 'policies.create', exact: true },
     ],
   },
+  { name: 'Follow-ups', href: '/follow-ups', icon: CalendarClock, permission: 'followups.read' },
+  { name: 'Commissions', href: '/commissions', icon: IndianRupee, permission: 'commissions.read' },
   { name: 'Customers', href: '/customers', icon: Users, permission: 'customers.read' },
-  { name: 'Claims', href: '/claims', icon: ClipboardList, permission: 'claims.read' },
+  { name: 'Family groups', href: '/family-groups', icon: Home, permission: 'familyGroups.read' },
 ];
 
 const WORKSPACE: Leaf[] = [
+  { name: 'Agents', href: '/agents', icon: BadgeCheck, permission: 'agents.read' },
   { name: 'Staff', href: '/staff', icon: IdCard, permission: 'staff.read' },
   { name: 'Team', href: '/team', icon: UserCog, permission: 'team.read' },
   { name: 'Billing', href: '/billing', icon: CreditCard },
@@ -84,8 +82,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
     if (policiesOpenByPath) setPoliciesOpen(true);
   }, [policiesOpenByPath]);
 
-  const quick = QUICK.filter(allowed);
-  const workspace = WORKSPACE.filter(allowed);
+  // Agents don't see the company's plan and billing (the backend refuses it too).
+  const workspace = WORKSPACE.filter(allowed).filter((w) => !(role === 'agent' && w.href === '/billing'));
 
   const leaf = (item: Leaf, extra?: string) => {
     const Icon = item.icon;
@@ -125,20 +123,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 [scrollbar-width:none]" aria-label="Main">
-          {quick.length > 0 && (
-            <div className="py-4 border-b border-slate-900/[0.08] space-y-0.5">
-              <SectionHead>Quick actions</SectionHead>
-              {quick.map((q) => (
-                <Link key={q.href} href={q.href} onClick={onClose} className="flex h-[38px] items-center gap-3 rounded-xl px-3.5 text-[13px] font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900">
-                  <span className="w-[26px] h-[26px] rounded-lg bg-white shadow-ring flex items-center justify-center text-slate-800">
-                    <Plus className="w-3.5 h-3.5" />
-                  </span>
-                  {q.name}
-                </Link>
-              ))}
-            </div>
-          )}
-
           <div className="py-4 border-b border-slate-900/[0.08] space-y-0.5">
             <SectionHead>Menu</SectionHead>
             {MENU.map((item) => {

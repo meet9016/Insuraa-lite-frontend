@@ -451,7 +451,7 @@ export default function HomePage() {
 
               {/* Subtext */}
               <p className="text-sm sm:text-base text-slate-600 max-w-lg leading-relaxed">
-                Manage customers, policies, renewals, and claims from one dashboard, and send WhatsApp reminders.
+                Manage customers, policies, renewals, and follow-ups from one dashboard, and send WhatsApp reminders.
               </p>
 
               {/* CTA Buttons */}
@@ -596,18 +596,6 @@ export default function HomePage() {
               <h3 className="text-[17px] font-bold text-slate-900 mb-2">Renewal Reminders</h3>
               <p className="text-[13px] text-slate-500 leading-normal">
                 Never miss a renewal with automated alerts and notifications.
-              </p>
-            </div>
-
-            {/* Card 6: Claims Tracking */}
-            <div className="group relative overflow-hidden bg-white rounded-[22px] p-6 border border-slate-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-[0_12px_28px_-6px_rgba(37,99,235,0.1)] hover:-translate-y-1 transition-all duration-300">
-              <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#29388f] via-[#5352ed] to-[#38bdf8] opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 text-[#f43f5e] flex items-center justify-center mb-5 group-hover:bg-rose-100/80 transition-colors">
-                <Shield className="w-5 h-5" />
-              </div>
-              <h3 className="text-[17px] font-bold text-slate-900 mb-2">Claims Tracking</h3>
-              <p className="text-[13px] text-slate-500 leading-normal">
-                Track claim status, documents, surveyor notes and updates in real time.
               </p>
             </div>
 

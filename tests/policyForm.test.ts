@@ -6,8 +6,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PLAN_TYPES, addYearsMinusDay, indianMobile, visibleDigits, appliesTo, fromPrefill, premiumMismatch, toPolicyRequest, validatePolicyForm } from '../src/lib/policyForm';
-import type { PolicyPrefill } from '../src/types';
+import { PLAN_TYPES, addYearsMinusDay, indianMobile, visibleDigits, appliesTo, fromPolicy, fromPrefill, premiumMismatch, toPolicyRequest, validatePolicyForm } from '../src/lib/policyForm';
+import type { Policy, PolicyPrefill } from '../src/types';
 
 const healthPrefill = (): PolicyPrefill => ({
   prefill: {
@@ -213,7 +213,7 @@ test('insured persons, add-ons, nominee, agent and issue date: prefilled, checke
   assert.equal(body.issueDate, '2025-09-07');
   assert.deepEqual(body.insuredPersons, [{ name: 'Sample Holder', gender: null, dateOfBirth: '1965-09-19', age: 59, relationship: 'MEMBER' }]);
   assert.deepEqual(body.addons, [{ name: 'Care Shield', premiumPaise: null }, { name: 'Care OPD', premiumPaise: 60800 }]);
-  assert.deepEqual(body.nominee, { name: 'SAMPLE NOMINEE', relationship: 'Son' });
+  assert.deepEqual(body.nominee, { name: 'SAMPLE NOMINEE', relationship: 'Son', dateOfBirth: null });
   assert.deepEqual(body.intermediary, { name: 'Sample Broking', code: '20000001', phone: '+91-9000000001' });
   assert.equal(body.commissionPercent, 15);
   assert.equal(body.referenceBy, 'Walk-in');
@@ -265,4 +265,43 @@ test('premium split: net = plan premium + add-ons; total = net + GST + stamp dut
   const body = toPolicyRequest({ ...f, addonPremium: '3118.44', customerPaymentPrinted: 'IPG' }, 'c');
   assert.equal(body.basePremiumPaise, 2664113);
   assert.equal(body.customerPaymentPrinted, 'IPG');
+});
+
+test('edit policy additions: IMD name and nominee date of birth sent; TP dates, nominee and insured dates of birth checked', () => {
+  const f = { ...fromPrefill(healthPrefill()), customerMode: 'new' as const, newCustomer: { name: 'Ravi', email: '', phone: '9876543210', address: '', dateOfBirth: '', gender: '' }, insuranceCompanyId: 'ic1', policyNumber: 'POL-1', startDate: '2026-04-01', endDate: '2027-03-31', sumInsured: '500000', premium: '42527' };
+  const body = toPolicyRequest({ ...f, imdName: ' IMD Surat ', nomineeName: 'Sita', nomineeRelationship: 'Spouse', nomineeDateOfBirth: '1990-05-01' }, 'c');
+  assert.equal(body.imdName, 'IMD Surat');
+  assert.deepEqual(body.nominee, { name: 'Sita', relationship: 'Spouse', dateOfBirth: '1990-05-01' });
+  assert.equal('agentId' in body, false, 'the agent is saved through its own API, never in the policy body');
+  const future = '2999-01-01';
+  assert.ok(validatePolicyForm({ ...f, nomineeDateOfBirth: future }).nomineeDateOfBirth);
+  assert.ok(validatePolicyForm({ ...f, insuredPersons: [{ name: 'Kid', gender: '', dateOfBirth: future, age: '', relationship: 'Son' }] })['insuredPersons.0']);
+  const motor = { ...f, type: 'Motor' as const };
+  assert.ok(validatePolicyForm({ ...motor, details: { tp_start_date: '2026-04-01', tp_end_date: '2026-03-01' } })['details.tp_end_date']);
+  assert.equal(validatePolicyForm({ ...motor, details: { tp_start_date: '2026-04-01', tp_end_date: '2029-03-31' } })['details.tp_end_date'], undefined);
+});
+
+test('editing a policy whose insurer and plan are names only (not in the list): offered as new and the form can be saved', () => {
+  const policy = { _id: 'p1', policyNumber: 'QA-1', customerId: 'c1', type: 'Health', insurer: 'Star Health', planName: 'Family Optima', insuranceCompanyId: null, companyPlanId: null, sumInsuredPaise: 50_000_000, premiumPaise: 4_252_700, premiumFrequency: 'Yearly', startDate: '2026-04-01T00:00:00.000Z', endDate: '2027-03-31T00:00:00.000Z', status: 'Active', effectiveStatus: 'Active', createdAt: '', updatedAt: '' } as unknown as Policy;
+  const f = fromPolicy(policy, null);
+  assert.equal(f.newCompanyName, 'Star Health');
+  assert.equal(f.newPlanName, 'Family Optima');
+  assert.equal(validatePolicyForm(f).insuranceCompanyId, undefined, 'no "select the insurance company" error');
+  const body = toPolicyRequest(f, 'c1');
+  assert.equal(body.newInsuranceCompany, 'Star Health');
+  assert.equal(body.newCompanyPlan, 'Family Optima');
+  const linked = fromPolicy({ ...policy, insuranceCompanyId: 'ic1', companyPlanId: 'pl1' } as Policy, null);
+  assert.equal(linked.newCompanyName, '');
+  assert.equal(linked.newPlanName, '');
+});
+
+test('PDF agent match: only the pre-selected (clear) agent comes into the form; no match leaves it unassigned', () => {
+  const none = fromPrefill(healthPrefill());
+  assert.equal(none.agentId, '', 'nothing matched: not assigned');
+  const p = healthPrefill();
+  p.prefill.agentId = 'agent-1';
+  p.matches.agent = { extracted: { name: 'R Patel', code: 'BRK-77', phone: null, imdName: null }, candidates: [{ id: 'agent-1', name: 'Ramesh Patel', agentCode: 'BRK-77', parentName: null, confidence: 'High', reasons: [{ strength: 'strong', text: 'Same agent code (BRK-77).' }] }], autoAgentId: 'agent-1' };
+  const f = fromPrefill(p);
+  assert.equal(f.agentId, 'agent-1');
+  assert.equal(toPolicyRequest(f, 'cust-1').agentId, undefined, 'the agent is saved through the Assign agent API, never in the policy body');
 });

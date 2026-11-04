@@ -1,11 +1,12 @@
 /**
- * Shared TypeScript types for API data: User, workspace, permissions, Customer, Policy, Claim, staff,
+ * Shared TypeScript types for API data: User, workspace, permissions, Customer, Policy, staff,
  * invitations, device sessions and the ApiResponse envelope.
  * Users, workspaces and roles follow the multi-tenant backend: a role belongs to a membership in one workspace.
  */
 /** Role inside the current workspace (tenant), highest first. */
-export type TenantRole = 'owner' | 'admin' | 'manager' | 'staff' | 'viewer';
-export const ROLE_RANK: Record<TenantRole, number> = { owner: 50, admin: 40, manager: 30, staff: 20, viewer: 10 };
+export type TenantRole = 'owner' | 'admin' | 'manager' | 'staff' | 'agent' | 'viewer';
+/** An agent sees only the policies assigned to them (enforced by the backend). */
+export const ROLE_RANK: Record<TenantRole, number> = { owner: 50, admin: 40, manager: 30, staff: 20, agent: 15, viewer: 10 };
 export const hasRole = (role: TenantRole | null | undefined, min: TenantRole) => !!role && ROLE_RANK[role] >= ROLE_RANK[min];
 
 /** One person; the same login works in every workspace they belong to. */
@@ -47,7 +48,11 @@ export type WorkspaceStatus = 'NOT_STARTED' | 'PENDING' | 'PROVISIONING' | 'READ
 /** Permission identifiers (same list as the backend's memberships/permissions.ts). */
 export type Permission =
   | 'customers.read' | 'customers.create' | 'customers.update' | 'customers.delete'
-  | 'policies.read' | 'policies.create' | 'policies.update' | 'policies.delete'
+  | 'policies.read' | 'policies.create' | 'policies.update' | 'policies.delete' | 'policies.assign' | 'policies.team'
+  | 'agents.read' | 'agents.manage'
+  | 'followups.read' | 'followups.manage'
+  | 'familyGroups.read' | 'familyGroups.manage'
+  | 'commissions.read' | 'commissions.manage' | 'commissions.approve'
   | 'claims.read' | 'claims.create' | 'claims.update' | 'claims.decide'
   | 'staff.read' | 'staff.update'
   | 'team.read' | 'team.invite' | 'team.manage'
@@ -92,7 +97,7 @@ export interface Session {
 export interface TeamMember {
   _id: string;
   role: TenantRole;
-  status: 'invited' | 'active' | 'disabled';
+  status: 'invited' | 'active' | 'suspended' | 'disabled';
   joinedAt?: string;
   userId: Pick<User, '_id' | 'name' | 'email' | 'status' | 'lastLoginAt'>;
   permissions: Permission[];
@@ -156,7 +161,7 @@ export type PolicyStatus = 'Draft' | 'Active' | 'Lapsed' | 'Cancelled' | 'Expire
 export type PremiumFrequency = 'Monthly' | 'Quarterly' | 'HalfYearly' | 'Yearly' | 'Single';
 export const PREMIUM_FREQUENCIES: PremiumFrequency[] = ['Monthly', 'Quarterly', 'HalfYearly', 'Yearly', 'Single'];
 
-/** One change in a policy's or claim's history. */
+/** One change in a policy's history. */
 export interface HistoryEntry {
   at: string;
   by: string;
@@ -183,7 +188,6 @@ export interface Policy {
   /** Server view: an Active policy past its end date is Expired. */
   effectiveStatus: PolicyStatus;
   notes?: string;
-  claimCount?: number;
   history?: HistoryEntry[];
   // FRD 8.2 policy form fields (optional; older policies don't have them)
   insuranceCompanyId?: string | null;
@@ -208,12 +212,20 @@ export interface Policy {
   issueDate?: string | null;
   insuredPersons?: { name: string; gender?: 'Male' | 'Female' | 'Other' | null; dateOfBirth?: string | null; age?: number | null; relationship?: string | null }[];
   addons?: { name: string; premiumPaise?: number | null }[];
-  nominee?: { name?: string | null; relationship?: string | null } | null;
+  nominee?: { name?: string | null; relationship?: string | null; dateOfBirth?: string | null } | null;
   intermediary?: { name?: string | null; code?: string | null; phone?: string | null } | null;
   tpaName?: string | null;
+  imdName?: string | null;
   referenceBy?: string | null;
   commissionPercent?: number | null;
   customerPaymentMode?: 'Cash' | 'Online' | 'Cheque' | 'ECS' | null;
+  /** The company's own agent the policy is assigned to (set with POST /policies/:id/agent). */
+  agentId?: string | null;
+  agent?: AgentRef | null;
+  familyGroupId?: string | null;
+  familyGroup?: { _id: string; name: string } | null;
+  /** Policy details only: who had the policy before and after each agent change. */
+  agentHistory?: { at: string; by: { _id: string; name: string } | null; from: string | null; fromName: string | null; to: string | null; toName: string | null }[];
   details?: Record<string, string | number> | null;
   documents?: PolicyDocument[];
   createdAt: string;
@@ -252,29 +264,32 @@ export interface PolicyPrefill {
     autoCustomerId?: string | null;
     insurer: { extractedName: string | null; matchedId: string | null; candidates: { id: string; name: string }[] };
     plan: { extractedName: string | null; matchedId: string | null; candidates: { id: string; name: string }[] };
+    /** Households the policy probably belongs to (only for users who may read family groups). */
+    familyGroups?: FamilySuggestion[];
+    /** The printed agent compared with the Agent Master (only for users who may assign agents). */
+    agent?: { extracted: { name: string | null; code: string | null; phone: string | null; imdName: string | null }; candidates: AgentCandidate[]; autoAgentId: string | null } | null;
   };
 }
 
-export type ClaimStatus = 'Submitted' | 'UnderReview' | 'Approved' | 'Rejected' | 'Settled' | 'Closed';
-
-export interface Claim {
-  _id: string;
-  claimNumber: string;
-  policyId: string;
-  customerId: string;
-  policy?: { _id: string; policyNumber: string; insurer?: string; type?: string; sumInsuredPaise?: number } | null;
-  customer?: { _id: string; name: string; email?: string; phone?: string } | null;
-  incidentDate: string;
-  reportedDate: string;
-  description: string;
-  claimedAmountPaise: number;
-  approvedAmountPaise?: number | null;
-  settledAmountPaise?: number | null;
-  status: ClaimStatus;
-  decisionNote?: string;
-  history?: HistoryEntry[];
-  createdAt: string;
-  updatedAt: string;
+export type Confidence = 'High' | 'Medium' | 'Low';
+export interface MatchReason {
+  strength: 'strong' | 'supporting' | 'weak';
+  text: string;
+}
+export interface FamilySuggestion {
+  groupId: string;
+  name: string;
+  memberCount: number;
+  confidence: Confidence;
+  reasons: MatchReason[];
+}
+export interface AgentCandidate {
+  id: string;
+  name: string;
+  agentCode: string | null;
+  parentName: string | null;
+  confidence: Confidence;
+  reasons: MatchReason[];
 }
 
 export interface StaffProfile {
@@ -397,4 +412,213 @@ export interface PolicySummary {
   monthly: { month: string; count: number; premiumPaise: number }[];
   renewalsDue: { count: number; policies: PolicySummaryRow[] };
   recent: PolicySummaryRow[];
+}
+
+// ---- Agents, follow-ups, family groups, commissions ----
+
+export interface AgentRef {
+  _id: string;
+  name: string;
+  agentCode: string | null;
+  active: boolean;
+}
+
+export interface AgentProfile extends StaffProfile {
+  agentCode?: string;
+  address?: string;
+  firstName?: string;
+  lastName?: string;
+  contactEmail?: string;
+  pincode?: string;
+  parentAgentId?: string | null;
+}
+
+export type AgentStats = { policies: number; activePolicies: number; premiumPaise: number; commission: Partial<Record<CommissionStatus, { count: number; payoutPaise: number }>> };
+
+/**
+ * An agent or sub-agent of the current company (GET /v1/app/agents). userId is the agent id
+ * (a login agent's user id, or the Agent Master record's id). Amounts are paise.
+ */
+export interface Agent {
+  userId: string;
+  membershipId: string | null;
+  name: string;
+  /** Login email, else the record's contact email. */
+  email: string | null;
+  loginEmail: string | null;
+  /** active: can sign in; invited: login invitation pending; none: record only. */
+  login: 'active' | 'invited' | 'none';
+  invitedEmail: string | null;
+  phone?: string | null;
+  status: 'active' | 'inactive';
+  accountStatus: 'active' | 'blocked' | null;
+  lastLoginAt: string | null;
+  joinedAt: string | null;
+  profile: AgentProfile | null;
+  parent: { userId: string; name: string } | null;
+  subAgentCount: number;
+  stats: AgentStats;
+  byProduct?: { type: PolicyType; count: number; premiumPaise: number }[];
+  monthly?: { month: string; count: number; premiumPaise: number }[];
+  recentPolicies?: Pick<Policy, '_id' | 'policyNumber' | 'type' | 'insurer' | 'premiumPaise' | 'endDate' | 'status'>[];
+  subAgents?: { userId: string; name: string; status: 'active' | 'inactive'; agentCode: string | null; stats: AgentStats }[];
+}
+
+/** An active agent to choose when assigning a policy (GET /v1/app/agents/options). */
+export interface AgentOption {
+  _id: string;
+  name: string;
+  agentCode: string | null;
+  mobile: string | null;
+  parentName: string | null;
+}
+
+/** GET /v1/app/agents/me/dashboard: the signed-in agent's own figures. Amounts are paise. */
+export interface AgentDashboard {
+  policies: { total: number; active: number; renewalsDue30: number; premiumPaise: number; mine: number; team: number };
+  followUps: { today: number; upcoming: number; overdue: number };
+  commission: { pendingPaise: number; approvedPaise: number; paidPaise: number };
+  subAgents: number;
+}
+
+export type FollowUpStatus = 'Pending' | 'Completed' | 'Rescheduled' | 'Cancelled';
+export const FOLLOW_UP_TYPES = ['Renewal', 'Customer Call', 'Payment', 'Documentation', 'Policy Issuance', 'Claim Enquiry', 'General'] as const;
+export type FollowUpType = (typeof FOLLOW_UP_TYPES)[number];
+export const FOLLOW_UP_PRIORITIES = ['Low', 'Normal', 'High'] as const;
+export type FollowUpPriority = (typeof FOLLOW_UP_PRIORITIES)[number];
+export interface FollowUp {
+  _id: string;
+  policyId: string;
+  dueAt: string;
+  type?: FollowUpType;
+  priority?: FollowUpPriority;
+  notes?: string | null;
+  status: FollowUpStatus;
+  /** Pending and past its time = Overdue (computed by the backend). */
+  effectiveStatus: FollowUpStatus | 'Overdue';
+  outcome?: string | null;
+  closedAt?: string | null;
+  closedBy?: { _id: string; name: string } | null;
+  createdBy?: { _id: string; name: string } | null;
+  rescheduledFromId?: string | null;
+  rescheduledToId?: string | null;
+  createdAt: string;
+  policy: { _id: string; policyNumber: string; type: PolicyType; insurer: string; endDate: string; customer: { name: string; phone?: string } | null; agent: AgentRef | null } | null;
+}
+
+/** Relationship to the household's member marked Self. Spouse is kept for older records. */
+export const RELATIONSHIPS = ['Self', 'Husband', 'Wife', 'Spouse', 'Son', 'Daughter', 'Father', 'Mother', 'Brother', 'Sister', 'Father-in-law', 'Mother-in-law', 'Grandfather', 'Grandmother', 'Grandson', 'Granddaughter', 'Other'] as const;
+export type Relationship = (typeof RELATIONSHIPS)[number];
+/** Offered for new members (Spouse is replaced by Husband / Wife). */
+export const MEMBER_RELATIONSHIPS = RELATIONSHIPS.filter((r) => r !== 'Spouse');
+
+export interface FamilyMember {
+  _id: string;
+  name: string;
+  relationship: Relationship;
+  gender?: 'Male' | 'Female' | 'Other' | null;
+  dateOfBirth?: string | null;
+  mobile?: string | null;
+  email?: string | null;
+  customerId?: string | null;
+  notes?: string | null;
+  customer?: { _id: string; name: string; phone?: string; email?: string | null } | null;
+}
+
+export interface FamilyGroup {
+  _id: string;
+  name: string;
+  primaryContactName?: string | null;
+  primaryContactMobile?: string | null;
+  secondaryMobile?: string | null;
+  primaryMemberId?: string | null;
+  email?: string | null;
+  address?: string | null;
+  description?: string | null;
+  members: FamilyMember[];
+  memberCount?: number;
+  policyCount?: number;
+  policies?: (Pick<Policy, '_id' | 'policyNumber' | 'type' | 'insurer' | 'planName' | 'premiumPaise' | 'sumInsuredPaise' | 'startDate' | 'endDate' | 'status' | 'effectiveStatus'> & {
+    customer: { name: string; phone?: string } | null;
+    agent: AgentRef | null;
+    insuredPersons: { name: string; relationship: string | null }[];
+  })[];
+  createdBy?: { _id: string; name: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CommissionStatus = 'Pending' | 'Approved' | 'Paid' | 'Cancelled';
+export type PremiumBasis = 'Net' | 'Gross' | 'OD';
+/** Amounts are paise; rates are basis points (1% = 100). */
+export interface Commission {
+  _id: string;
+  policyId: string;
+  policyNumber: string;
+  agentId?: string | null;
+  agent?: AgentRef | null;
+  product: PolicyType;
+  insurer: string;
+  premiumBasis: PremiumBasis;
+  premiumPaise: number;
+  calculation: 'Percentage' | 'Fixed';
+  rateBp?: number | null;
+  fixedPaise?: number | null;
+  commissionPaise: number;
+  tdsBp: number;
+  tdsPaise: number;
+  payoutPaise: number;
+  status: CommissionStatus;
+  notes?: string | null;
+  approvedAt?: string | null;
+  approvedBy?: { name: string } | null;
+  paidAt?: string | null;
+  paidBy?: { name: string } | null;
+  paymentReference?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
+  createdBy?: { name: string } | null;
+  history?: { at: string; by: { name: string } | null; action: string; from?: string | null; to?: string | null }[];
+  createdAt: string;
+  updatedAt: string;
+}
+export type CommissionTotals = Partial<Record<CommissionStatus, { count: number; commissionPaise: number; tdsPaise: number; payoutPaise: number }>>;
+
+/** GET /v1/app/family-groups/summary. */
+export interface FamilySummary {
+  families: number;
+  members: number;
+  linkedPolicies: number;
+  policiesWithoutFamily: number;
+  averageSize: number;
+}
+
+/** A person suggested for a household (GET /v1/app/family-groups/:id/suggestions). */
+export interface SuggestedPerson {
+  name: string;
+  relationship: Relationship;
+  gender: 'Male' | 'Female' | 'Other' | null;
+  dateOfBirth: string | null;
+  customerId: string | null;
+  mobile: string | null;
+  email: string | null;
+  confidence: Confidence;
+  reasons: string[];
+}
+export interface GroupSuggestions {
+  people: SuggestedPerson[];
+  policies: { _id: string; policyNumber: string; type: PolicyType; insurer: string; customerName: string | null; reason: string }[];
+}
+
+/** A household that could be created or completed from existing records (GET /v1/app/family-groups/discover). */
+export interface HouseholdProposal {
+  key: string;
+  kind: 'new' | 'existing';
+  group: { id: string; name: string } | null;
+  suggestedName: string;
+  reasons: string[];
+  customers: { id: string; name: string; phone: string; email: string | null }[];
+  people: { name: string; relationship: Relationship; gender: 'Male' | 'Female' | 'Other' | null; dateOfBirth: string | null; source: string }[];
+  policies: { id: string; policyNumber: string; type: PolicyType; insurer: string | null; customerName: string | null }[];
+  ignoreIds: string[];
 }

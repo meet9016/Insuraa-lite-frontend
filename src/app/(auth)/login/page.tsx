@@ -2,7 +2,8 @@
  * Login page for client admins and staff.
  *
  * Step 1: email + password (AuthContext.login). Users with one workspace go straight in.
- * Step 2, only for people who work for several clients: a workspace picker that calls
+ * Step 2, only for people who work for several companies (e.g. an agent of two agencies): "Which
+ * company would you like to continue with?" - pick one, then Proceed (double-click also works); it calls
  * AuthContext.selectTenant with the short-lived selection token from step 1. A new browser tab of a
  * signed-in user lands here with that picker already filled (from the refresh cookie).
  */
@@ -14,7 +15,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Shield, AlertCircle, Building2, ChevronRight } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import { getErrorMessage } from '../../../lib/api';
+import { getErrorCode, getErrorMessage } from '../../../lib/api';
 import { Workspace } from '../../../types';
 import { loginSchema, LoginFormData } from '../../../lib/validation';
 import { Input } from '../../../components/ui/Input';
@@ -24,6 +25,7 @@ export default function LoginPage() {
   const { login, selectTenant, pendingSelection } = useAuth();
   const [serverError, setServerError] = useState<string | null>(null);
   const [picker, setPicker] = useState<{ selectionToken: string; workspaces: Workspace[] } | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
   const [entering, setEntering] = useState<string | null>(null);
 
   // A new tab of a signed-in user with several workspaces: offer the picker without a password.
@@ -47,14 +49,19 @@ export default function LoginPage() {
     try {
       setServerError(null);
       const result = await login(data);
-      if (result.next === 'select_tenant') setPicker(result);
+      if (result.next === 'select_tenant') {
+        setPicker(result);
+        setChosen(result.workspaces.length === 1 ? result.workspaces[0].tenantId : null);
+      }
     } catch (err: unknown) {
-      setServerError(getErrorMessage(err, 'Invalid email or password. Please try again.'));
+      // An account that belongs to no company (e.g. an agent not invited yet, or deactivated everywhere).
+      if (getErrorCode(err) === 'NO_WORKSPACE') setServerError('Your account is not linked to any company yet. Ask the company administrator to invite you (or to reactivate your access), then sign in again.');
+      else setServerError(getErrorMessage(err, 'Invalid email or password. Please try again.'));
     }
   };
 
-  const choose = async (tenantId: string) => {
-    if (!picker) return;
+  const choose = async (tenantId: string | null) => {
+    if (!picker || !tenantId) return;
     try {
       setServerError(null);
       setEntering(tenantId);
@@ -73,9 +80,9 @@ export default function LoginPage() {
           <div className="inline-flex w-12 h-12 rounded-xl bg-primary-600 text-white items-center justify-center shadow-md shadow-primary-500/20 mb-2">
             <Shield className="w-6 h-6" />
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">{picker ? 'Choose a workspace' : 'Welcome Back'}</h2>
-          <p className="text-xs text-slate-500">
-            {picker ? 'You work for more than one company. Which one do you want to open?' : 'Sign in to your Insuraa account'}
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">{picker ? 'Choose a company' : 'Welcome Back'}</h2>
+          <p className="text-[13px] text-slate-500">
+            {picker ? 'Which company would you like to continue with?' : 'Sign in to your Insuraa account'}
           </p>
         </div>
 
@@ -88,14 +95,17 @@ export default function LoginPage() {
         )}
 
         {picker ? (
-          <div className="space-y-2" data-testid="workspace-picker">
+          <div className="space-y-2" data-testid="workspace-picker" role="radiogroup" aria-label="Companies">
             {picker.workspaces.map((w) => (
               <button
                 key={w.tenantId}
                 type="button"
+                role="radio"
+                aria-checked={chosen === w.tenantId}
                 disabled={!!entering}
-                onClick={() => choose(w.tenantId)}
-                className="w-full flex items-center justify-between p-3 rounded-lg border border-slate-200 hover:border-primary-400 hover:bg-primary-50/40 text-left disabled:opacity-60"
+                onClick={() => setChosen(w.tenantId)}
+                onDoubleClick={() => choose(w.tenantId)}
+                className={`w-full flex items-center justify-between p-3 rounded-lg border text-left disabled:opacity-60 ${chosen === w.tenantId ? 'border-primary-500 bg-primary-50/60 ring-2 ring-primary-500/20' : 'border-slate-200 hover:border-primary-400 hover:bg-primary-50/40'}`}
               >
                 <span className="flex items-center gap-3">
                   <span className="w-9 h-9 rounded-lg bg-primary-50 text-primary-600 flex items-center justify-center"><Building2 className="w-4 h-4" /></span>
@@ -104,9 +114,10 @@ export default function LoginPage() {
                     <span className="block text-[12px] text-slate-500 capitalize">{w.role}{w.lifecycleState === 'PROVISIONING' ? ' · being prepared' : w.lifecycleState === 'TRIAL_EXPIRING' ? ' · trial ends soon' : ''}</span>
                   </span>
                 </span>
-                <ChevronRight className={entering === w.tenantId ? 'w-4 h-4 text-primary-600 animate-pulse' : 'w-4 h-4 text-slate-400'} />
+                <ChevronRight className={entering === w.tenantId ? 'w-4 h-4 text-primary-600 animate-pulse' : chosen === w.tenantId ? 'w-4 h-4 text-primary-600' : 'w-4 h-4 text-slate-400'} />
               </button>
             ))}
+            <Button type="button" className="w-full mt-2" disabled={!chosen} isLoading={!!entering} onClick={() => choose(chosen)}>Proceed</Button>
             <button type="button" onClick={() => setPicker(null)} className="w-full text-xs text-slate-500 hover:text-slate-700 pt-2">
               Use a different account
             </button>

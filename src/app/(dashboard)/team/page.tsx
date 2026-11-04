@@ -22,11 +22,12 @@ import { Select } from '../../../components/ui/Select';
 import { Badge } from '../../../components/ui/Badge';
 import { formatDate } from '../../../lib/utils';
 
-const ASSIGNABLE: TenantRole[] = ['admin', 'manager', 'staff', 'viewer'];
+const ASSIGNABLE: TenantRole[] = ['admin', 'manager', 'staff', 'agent', 'viewer'];
 const ALL_PERMISSIONS: Permission[] = [
   'customers.read', 'customers.create', 'customers.update', 'customers.delete',
-  'policies.read', 'policies.create', 'policies.update', 'policies.delete',
-  'claims.read', 'claims.create', 'claims.update', 'claims.decide',
+  'policies.read', 'policies.create', 'policies.update', 'policies.delete', 'policies.assign', 'policies.team',
+  'agents.read', 'agents.manage', 'followups.read', 'followups.manage', 'familyGroups.read', 'familyGroups.manage',
+  'commissions.read', 'commissions.manage', 'commissions.approve',
   'staff.read', 'staff.update', 'team.read', 'team.invite', 'team.manage',
   'billing.read', 'billing.manage', 'settings.manage',
 ];

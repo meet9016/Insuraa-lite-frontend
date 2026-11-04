@@ -1,6 +1,6 @@
 # Insuraa Lite — Client App
 
-The app each client company uses: its owner, admins and staff manage customers, policies and claims.
+The app each client company uses: its owner, admins and staff manage customers, policies, agents, follow-ups and family groups.
 Built with **Next.js 15 (App Router)**, **TypeScript**, **Tailwind CSS**, **React Hook Form + Zod** and **Axios**.
 
 It talks only to the backend API (`Insuraa-lite-backend`); the browser never connects to a database.
@@ -42,11 +42,32 @@ Production build: `npm run build && npm start` (port 3003).
 | `/dashboard` | Overview after sign-in (real data only, from `GET /v1/app/policies/summary`): KPI tiles (active policies, premium in force, renewals due in 30 days, customers), policies added per month (count or premium), policy mix by type, renewals due, latest policies, plan allowances and shortcuts |
 | `/policies/upload` | Upload one or more policy PDFs; the AI reads the first 12 pages of each and prefills the policy form, shown beside the PDF; review, complete and save → a real policy with the PDF attached (a new insurance company / plan from the PDF is added to your list). One AI credit per PDF |
 | `/policies/new` | The same policy form (FRD 8.2), filled in by hand |
-| `/policies/[id]/edit` | Edit a saved policy (and the customer's contact details), e.g. to complete one saved automatically from a PDF |
-| `/customers`, `/policies`, `/claims` (+ `/new`, `/[id]`) | Daily work, stored in the company's own database |
-| `/staff`, `/team` | Staff profiles; invite members and set roles |
+| `/policies/[id]/edit` | Edit a saved policy (and the customer's contact details), e.g. to complete one saved automatically from a PDF. Vehicle information (Motor), any number of insured persons (relationship list, age from date of birth), nominee, IMD, the company's agent; warns before leaving with unsaved changes |
+| `/policies` | All policies the member may see (agents: only those assigned to them). Search and filters (product, sub-product, status, agent, insurance company, IMD, financial year, issue / start / end dates), page size, Export to Excel, and the row menu: View, Edit, Assign agent, Assign family group, Follow-up, Commission, Delete (drafts) |
+| `/customers` | Daily work, stored in the company's own database |
+| `/agents`, `/agents/[userId]` | Agent Master: create sub-agents (name, email, mobile, pincode, agent code, parent agent), grid / table, search, filters, edit, activate / deactivate, delete unused records, send a login invitation, sub-agents, business and commission figures, assigned policies |
+| `/follow-ups` | Today (later today) / Pending (tomorrow on) / Overdue / All open / Completed / Cancelled lists that never overlap, type and priority filters, search, and a month calendar with clickable follow-ups |
+| `/family-groups`, `/family-groups/[id]` | Households: figures, suggested families (shared mobile / email, family policies), Create family wizard (name → members with suggestions → review), grid / table, export; a family's members (primary contact, notes), every policy with policyholder, insured persons, insurer and agent, and suggested people / policies to add |
+| `/commissions` | Commission records with totals by status, filters, approve / pay / cancel, agent-wise report, Export to Excel |
+| `/staff`, `/team` | Staff profiles; invite members (including agents) and set roles |
 | `/billing` | Plan and payment history (read-only; online payment comes later) |
 | `/settings`, `/change-password` | Profile, password, signed-in devices |
+
+## Agents
+
+- Agents and sub-agents are kept in the Agent Master. "Create sub-agent" makes the record; policies
+  can be assigned to it at once (also from a PDF review). A login is optional: "Send login
+  invitation" emails them, they choose their own password, and then see the policies already
+  assigned to them. Someone can also be invited straight from Agents → Invite by email, or Team. The
+  same person can be an agent of several companies: after signing in they are asked "Which company
+  would you like to continue with?".
+- A sub-agent reports to a main agent. An agent sees only the policies assigned to them (and a main
+  agent also their sub-agents'), their follow-ups, their own commission records and their own
+  dashboard. They can't upload policies. This is enforced by the backend for every request; the app
+  only hides what they can't use (upload, customers, team, family groups, billing, ...).
+- The PDF review shows the printed agent, the possible matching agents (with reasons; only a clear
+  match by agent code or mobile is pre-selected) and "Create sub-agent" with the printed details,
+  plus suggested families for the policy (optional; Skip is the default).
 
 ## Trial and access
 
@@ -71,20 +92,24 @@ Production build: `npm run build && npm start` (port 3003).
 src/
   app/
     (auth)/          login, register (+ verify-email), invite, forgot/reset password, account-paused
-    (dashboard)/     dashboard, customers, policies (+ upload), claims, staff, team, billing, settings, change-password
+    (dashboard)/     dashboard, customers, policies (+ upload), staff, team, billing, settings, change-password
     layout.tsx       root layout with AuthProvider
     page.tsx         landing page
   components/
     layout/          Header (breadcrumbs, workspace switcher, policy search, theme, Upload; trial banner),
-                     Sidebar (Quick actions · Menu · Workspace · user and theme switch), ThemeSwitch
-    policies/        PolicyForm (the FRD 8.2 form: Add policy and Upload Policy), upload/ExtractionProgress
+                     Sidebar (Menu · Workspace · user and theme switch), ThemeSwitch
+    policies/        PolicyForm (the FRD 8.2 form: Add policy and Upload Policy), upload/ExtractionProgress,
+                     PolicyActionsMenu (row menu), actions/ (Assign agent, Assign family group, Follow-up, Commission dialogs)
+    commissions/     CommissionStatusActions (approve / mark paid / send back / cancel)
+    familyGroups/    family group and member forms
     settings/        settings sections, incl. InsurersCard (insurance companies & plans)
-    ui/              Button, Card, Input, Select, Badge, StatCard, ...
+    ui/              Button, Card, Input, Select, Badge, StatCard, Modal, ConfirmDialog, Toast, ...
   context/AuthContext.tsx   session, login, registration, workspace switching
   lib/api.ts         Axios client, token storage, refresh and error handling
   lib/extractions.ts AI policy extraction API (upload with progress, polling, cancel)
   lib/policyForm.ts  policy form values, checks and request (tested: tests/policyForm.test.ts)
   lib/insurers.ts    insurance companies / plans API, opening attached PDFs
+  lib/workflow.ts    money (paise), CSV export download, commission preview, India-time dates, financial years
   app/globals.css    design tokens: every colour name (slate, white, primary, status tints, tile-1..4) is a
                      CSS variable with a light set and a dark set ([data-theme="dark"]); .ins-card, .ins-pill
   lib/theme.ts       light / dark / system theme (saved in this browser; applied before first paint)

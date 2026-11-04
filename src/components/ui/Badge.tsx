@@ -39,7 +39,13 @@ export const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
 
   switch (status?.toLowerCase()) {
     case 'active':
+    case 'approved':
+    case 'paid':
+    case 'completed':
       variant = 'success';
+      break;
+    case 'overdue':
+      variant = 'danger';
       break;
     case 'expiring soon':
       variant = 'warning';

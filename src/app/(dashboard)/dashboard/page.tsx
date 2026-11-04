@@ -9,6 +9,10 @@
  *
  * Policy figures come from GET /v1/app/policies/summary (policies.read); the customer count from
  * the customers list total (customers.read). Without those permissions the tiles are left out.
+ * Agents see "Your business" instead of the KPI tiles (GET /v1/app/agents/me/dashboard): their
+ * assigned policies (and their sub-agents'), active ones, renewals due, today's / pending /
+ * overdue follow-ups, total premium, and their own commission (pending, approved, paid). The
+ * backend works these out from their authorised records only.
  * While the workspace is still being prepared only the plan and allowances are shown.
  */
 'use client';
@@ -18,7 +22,7 @@ import Link from 'next/link';
 import { UploadCloud, Files, Users, Sparkles, FileText, Clock3, ArrowRight, ShieldCheck, IndianRupee, CalendarClock, Plus } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import api from '../../../lib/api';
-import { Allowance, LifecycleState, Permission, PolicySummary, PolicySummaryRow } from '../../../types';
+import { AgentDashboard, Allowance, LifecycleState, Permission, PolicySummary, PolicySummaryRow } from '../../../types';
 import { StatCard } from '../../../components/ui/StatCard';
 import { StatusBadge } from '../../../components/ui/Badge';
 import { cn, formatDate } from '../../../lib/utils';
@@ -187,6 +191,8 @@ export default function DashboardPage() {
   const [customers, setCustomers] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const [metric, setMetric] = useState<'count' | 'premium'>('count');
+  const [mine, setMine] = useState<AgentDashboard | null>(null);
+  const isAgent = role === 'agent';
 
   const preparing = !!tenant && !['READY', 'LEGACY_SHARED'].includes(tenant.workspaceStatus);
   const canPolicies = can('policies.read');
@@ -201,6 +207,12 @@ export default function DashboardPage() {
         .then((res) => live && setSummary(res.data.data))
         .catch(() => live && setFailed(true));
     }
+    if (isAgent) {
+      api
+        .get('/v1/app/agents/me/dashboard')
+        .then((res) => live && setMine(res.data.data))
+        .catch(() => live && setFailed(true));
+    }
     if (canCustomers) {
       api
         .get('/v1/app/customers', { params: { limit: 1 } })
@@ -210,7 +222,7 @@ export default function DashboardPage() {
     return () => {
       live = false;
     };
-  }, [preparing, canPolicies, canCustomers]);
+  }, [preparing, canPolicies, canCustomers, isAgent]);
 
   if (!tenant) return null;
   const state = STATE_TEXT[tenant.lifecycleState];
@@ -261,8 +273,34 @@ export default function DashboardPage() {
       )}
       {failed && <p className="ins-card px-5 py-4 text-[13.5px] text-rose-700">Could not load the policy figures right now. Reload the page to try again.</p>}
 
+      {/* Agents: their own business */}
+      {!preparing && isAgent && (
+        <section className="space-y-3" aria-label="Your business">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-[18px]">
+            <StatCard tone={1} icon={<ShieldCheck />} title="Assigned policies" value={mine ? mine.policies.total : '—'} subtitle={mine ? (mine.policies.team ? `${mine.policies.mine} yours · ${mine.policies.team} your sub-agents’` : `${mine.policies.active} active`) : 'Loading…'} href="/policies" />
+            <StatCard tone={2} icon={<IndianRupee />} title="Total business" value={mine ? inr(mine.policies.premiumPaise) : '—'} subtitle={mine ? `${mine.policies.active} active policies` : 'Premium of your policies'} />
+            <StatCard tone={3} icon={<CalendarClock />} title="Renewals due" value={mine ? mine.policies.renewalsDue30 : '—'} subtitle="In the next 30 days" href="/policies" />
+            <StatCard tone={4} icon={<Clock3 />} title="Today’s follow-ups" value={mine ? mine.followUps.today : '—'} subtitle={mine ? `${mine.followUps.overdue} overdue · ${mine.followUps.upcoming} later` : 'Loading…'} href="/follow-ups" />
+          </div>
+          {mine && can('commissions.read') && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                { label: 'Commission pending', value: mine.commission.pendingPaise },
+                { label: 'Commission approved', value: mine.commission.approvedPaise },
+                { label: 'Commission paid', value: mine.commission.paidPaise },
+              ].map((c) => (
+                <Link key={c.label} href="/commissions" className="ins-card px-5 py-4 hover:bg-slate-50">
+                  <p className="text-[12.5px] font-semibold text-slate-500">{c.label}</p>
+                  <p className="mt-1 text-[20px] font-semibold tabular-nums text-slate-900">{inr(c.value)}</p>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* KPI tiles */}
-      {!preparing && (canPolicies || canCustomers) && (
+      {!preparing && !isAgent && (canPolicies || canCustomers) && (
         <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-[18px]">
           {canPolicies && (
             <>

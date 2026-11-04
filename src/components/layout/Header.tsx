@@ -29,9 +29,12 @@ const PAGES: [RegExp, string][] = [
   [/^\/policies/, 'My Policies'],
   [/^\/customers\/new/, 'New customer'],
   [/^\/customers/, 'Customers'],
-  [/^\/claims\/new/, 'Raise claim'],
-  [/^\/claims\/[^/]+/, 'Claim'],
-  [/^\/claims/, 'Claims'],
+  [/^\/agents\/[^/]+/, 'Agent'],
+  [/^\/agents/, 'Agents'],
+  [/^\/follow-ups/, 'Follow-ups'],
+  [/^\/family-groups\/[^/]+/, 'Family group'],
+  [/^\/family-groups/, 'Family groups'],
+  [/^\/commissions/, 'Commissions'],
   [/^\/staff/, 'Staff'],
   [/^\/team/, 'Team'],
   [/^\/billing/, 'Billing'],
@@ -164,10 +167,10 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
   );
 };
 
-/** Trial countdown for the current workspace. */
+/** Trial countdown for the current workspace (not shown to agents: the company's plan isn't theirs). */
 export const TrialBanner: React.FC = () => {
-  const { tenant } = useAuth();
-  if (!tenant) return null;
+  const { tenant, role } = useAuth();
+  if (!tenant || role === 'agent') return null;
 
   // The days left and allowances come from the backend; nothing here decides access.
   if ((tenant.lifecycleState === 'ACTIVE_TRIAL' || tenant.lifecycleState === 'TRIAL_EXPIRING') && tenant.trialDaysLeft !== null) {

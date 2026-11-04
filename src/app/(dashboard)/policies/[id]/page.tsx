@@ -6,8 +6,10 @@
  *   cards       Cover (term progress), Premium split (net = plan premium + add-ons, taxes, stamp duty),
  *               Vehicle (Motor), Insured persons, Add-ons, Customer, Policy, Agent, Other details,
  *               Not captured, Documents (attached PDFs), History
- * Actions: Edit, the status changes the server allows (Draft -> Active/Cancelled, Active ->
- * Lapsed/Cancelled, Lapsed -> Active/Cancelled), Raise claim (Active), Delete (Draft).
+ * Actions: Edit, Activate (a draft; the only status change a user makes — Expired follows the end
+ * date), Delete (Draft), and the same Assign agent / Family group / Follow-up / Commission dialogs
+ * as the policy list (by permission). Older Lapsed / Cancelled policies keep that status.
+ * The Agent card shows the company's assigned agent and who changed it when (assignment history).
  */
 'use client';
 
@@ -18,20 +20,18 @@ import { AlertTriangle, ArrowLeft, Car, CheckCircle2, Copy, FileText, Gift, Hist
 import { openPolicyDocument } from '../../../../lib/insurers';
 import api, { getErrorMessage } from '../../../../lib/api';
 import { useAuth } from '../../../../context/AuthContext';
-import { Policy, PolicyStatus } from '../../../../types';
+import { Policy } from '../../../../types';
 import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { StatusBadge } from '../../../../components/ui/Badge';
 import { cn, formatCurrency, formatDate } from '../../../../lib/utils';
 import { fromPaise } from '../../../../lib/validation';
+import { agentLabel } from '../../../../lib/workflow';
+import { AssignAgentModal } from '../../../../components/policies/actions/AssignAgentModal';
+import { AssignFamilyGroupModal } from '../../../../components/policies/actions/AssignFamilyGroupModal';
+import { FollowUpModal } from '../../../../components/policies/actions/FollowUpModal';
+import { CommissionModal } from '../../../../components/policies/actions/CommissionModal';
 
-const NEXT: Record<PolicyStatus, PolicyStatus[]> = {
-  Draft: ['Active', 'Cancelled'],
-  Active: ['Lapsed', 'Cancelled'],
-  Lapsed: ['Active', 'Cancelled'],
-  Cancelled: [],
-  Expired: [],
-};
 
 const DAY = 86_400_000;
 const utcDay = (d: string | Date) => {
@@ -100,6 +100,7 @@ export default function PolicyDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [dialog, setDialog] = useState<'agent' | 'family' | 'followup' | 'commission' | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -113,12 +114,12 @@ export default function PolicyDetailPage() {
     load();
   }, [load]);
 
-  const changeStatus = async (status: PolicyStatus) => {
-    if (!confirm(`Change this policy to ${status}?`)) return;
+  const activate = async () => {
+    if (!confirm('Activate this policy? The server checks that its details are complete.')) return;
     setBusy(true);
     setError(null);
     try {
-      await api.post(`/v1/app/policies/${id}/status`, { status });
+      await api.post(`/v1/app/policies/${id}/status`, { status: 'Active' });
       await load();
     } catch (err) {
       setError(getErrorMessage(err, 'Could not change the status.'));
@@ -240,11 +241,12 @@ export default function PolicyDetailPage() {
         </div>
         <div className="flex flex-wrap gap-2 mt-5">
           {can('policies.update') && !cancelled && <Link href={`/policies/${policy._id}/edit`}><Button size="sm">Edit</Button></Link>}
-          {can('policies.update') && NEXT[policy.effectiveStatus].map((s) => (
-            <Button key={s} variant={s === 'Cancelled' ? 'danger' : 'outline'} size="sm" disabled={busy} onClick={() => changeStatus(s)}>Mark {s}</Button>
-          ))}
-          {can('claims.create') && policy.effectiveStatus === 'Active' && <Link href={`/claims/new?policyId=${policy._id}`}><Button size="sm" variant="outline">Raise claim</Button></Link>}
+          {can('policies.update') && policy.effectiveStatus === 'Draft' && <Button variant="outline" size="sm" disabled={busy} onClick={activate}>Activate</Button>}
           {can('policies.delete') && policy.status === 'Draft' && <Button variant="danger" size="sm" onClick={remove}>Delete</Button>}
+          {can('policies.assign') && !cancelled && <Button size="sm" variant="outline" onClick={() => setDialog('agent')}>Assign agent</Button>}
+          {can('familyGroups.manage') && <Button size="sm" variant="outline" onClick={() => setDialog('family')}>Family group</Button>}
+          {can('followups.read') && <Button size="sm" variant="outline" onClick={() => setDialog('followup')}>Follow-up</Button>}
+          {can('commissions.read') && <Button size="sm" variant="outline" onClick={() => setDialog('commission')}>Commission</Button>}
         </div>
       </Card>
 
@@ -400,11 +402,24 @@ export default function PolicyDetailPage() {
         <Card className="p-5">
           <CardTitle icon={UserCheck} title="Agent" />
           <div className="space-y-3">
-            <Item label="Agent / broker (IMD) name" value={policy.intermediary?.name} />
-            <Item label="Agent code" value={policy.intermediary?.code} mono />
-            <Item label="Agent number" value={policy.intermediary?.phone} />
+            <Item label="Assigned agent (your company)" value={policy.agent ? `${agentLabel(policy.agent)}${policy.agent.active ? '' : ' · inactive'}` : 'Not assigned'} />
+            <Item label="Family group" value={policy.familyGroup?.name ?? null} />
+            <Item label="Broker / intermediary (as printed)" value={policy.intermediary?.name} />
+            <Item label="IMD name" value={policy.imdName} />
+            <Item label="Agent code (as printed)" value={policy.intermediary?.code} mono />
+            <Item label="Agent number (as printed)" value={policy.intermediary?.phone} />
             <Item label="Reference by" value={policy.referenceBy} />
           </div>
+          {(policy.agentHistory ?? []).length > 0 && (
+            <div className="mt-4 pt-3 border-t border-slate-900/[0.06]">
+              <p className="text-[12.5px] font-semibold text-slate-600 mb-1.5">Assignment history</p>
+              <ul className="space-y-1 text-[12.5px] text-slate-600">
+                {policy.agentHistory!.map((h, i) => (
+                  <li key={i}>{formatDate(h.at)}: {h.fromName ?? 'Not assigned'} → <strong className="text-slate-800">{h.toName ?? 'Not assigned'}</strong>{h.by ? ` · by ${h.by.name}` : ''}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </Card>
 
         {/* Not captured */}
@@ -451,11 +466,15 @@ export default function PolicyDetailPage() {
           <CardTitle icon={History} title="History" />
           <ul className="space-y-2 text-xs text-slate-600">
             {(policy.history ?? []).slice().reverse().map((h, i) => (
-              <li key={i}>{formatDate(h.at)} — {h.action.replace(/_/g, ' ')}{h.to ? `: ${h.from ? `${h.from} → ` : ''}${h.to}` : ''}</li>
+              <li key={i}>{formatDate(h.at)} — {h.action === 'agent_assigned' ? 'agent changed' : h.action === 'family_group' ? (h.to ? 'added to a family group' : 'removed from its family group') : `${h.action.replace(/_/g, ' ')}${h.to ? `: ${h.from ? `${h.from} → ` : ''}${h.to}` : ''}`}</li>
             ))}
           </ul>
         </Card>
       </div>
+      {dialog === 'agent' && <AssignAgentModal policy={policy} onClose={() => setDialog(null)} onSaved={(p) => setPolicy(p)} />}
+      {dialog === 'family' && <AssignFamilyGroupModal policy={policy} onClose={() => setDialog(null)} onSaved={load} />}
+      {dialog === 'followup' && <FollowUpModal policy={policy} onClose={() => setDialog(null)} />}
+      {dialog === 'commission' && <CommissionModal policy={policy} onClose={() => setDialog(null)} />}
     </div>
   );
 }

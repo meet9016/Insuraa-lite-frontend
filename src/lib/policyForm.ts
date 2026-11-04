@@ -58,12 +58,16 @@ export interface PolicyFormValues {
   addons: AddonRow[];
   nomineeName: string;
   nomineeRelationship: string;
+  nomineeDateOfBirth: string;
   intermediaryName: string;
   intermediaryCode: string;
   intermediaryPhone: string;
   tpaName: string;
+  imdName: string;
   referenceBy: string;
   commissionPercent: string;
+  /** Editing only: the company's own agent (saved with the Assign agent API, not the policy body). */
+  agentId: string;
   details: Record<string, string>;
   notes: string;
   activate: boolean;
@@ -107,18 +111,23 @@ export const emptyPolicyForm = (): PolicyFormValues => ({
   addons: [],
   nomineeName: '',
   nomineeRelationship: '',
+  nomineeDateOfBirth: '',
   intermediaryName: '',
   intermediaryCode: '',
   intermediaryPhone: '',
   tpaName: '',
+  imdName: '',
   referenceBy: '',
   commissionPercent: '',
+  agentId: '',
   details: {},
   notes: '',
   activate: true,
 });
 
 export const GENDERS = ['Male', 'Female', 'Other'];
+/** Relationship of an insured person / nominee to the policyholder (a value outside the list is kept as typed). */
+export const RELATIONSHIP_OPTIONS = ['Self', 'Spouse', 'Son', 'Daughter', 'Father', 'Mother', 'Brother', 'Sister', 'Father-in-law', 'Mother-in-law', 'Grandfather', 'Grandmother', 'Grandson', 'Granddaughter', 'Other'];
 export const emptyPerson = (): PersonRow => ({ name: '', gender: '', dateOfBirth: '', age: '', relationship: '' });
 
 export const PAYMENT_MODES = [
@@ -155,8 +164,12 @@ export const DETAIL_FIELDS: Record<string, DetailField[]> = {
     { key: 'health_cover_type', label: 'Cover type', options: ['Single', 'Floater', 'Group'] },
   ],
   Motor: [
+    { key: 'vehicle_category', label: 'Vehicle', options: ['Private Car', 'Two Wheeler', 'Goods Carrying Vehicle', 'Passenger Carrying Vehicle', 'Miscellaneous / Special Vehicle'] },
     { key: 'registration_number', label: 'Registration number' },
-    { key: 'make_model_variant', label: 'Make and model' },
+    { key: 'vehicle_make', label: 'Make' },
+    { key: 'vehicle_model', label: 'Model' },
+    { key: 'vehicle_variant', label: 'Variant' },
+    { key: 'make_model_variant', label: 'Make / model as printed' },
     { key: 'vehicle_type', label: 'Vehicle type', options: ['New Vehicle', 'Old Vehicle'] },
     { key: 'class_of_vehicle', label: 'Class of vehicle' },
     { key: 'motor_cover_type', label: 'Cover type', options: ['Package', 'Liability', 'Comprehensive', 'OD'] },
@@ -169,6 +182,8 @@ export const DETAIL_FIELDS: Record<string, DetailField[]> = {
     { key: 'cubic_capacity', label: 'CC', kind: 'number' },
     { key: 'gross_vehicle_weight', label: 'GVW (kg)', kind: 'number' },
     { key: 'seating_capacity', label: 'Seating capacity', kind: 'number' },
+    { key: 'tp_start_date', label: 'TP start date', kind: 'date' },
+    { key: 'tp_end_date', label: 'TP end date', kind: 'date' },
   ],
   Other: [
     { key: 'other_policy_type', label: 'Policy type (as printed)' },
@@ -176,6 +191,8 @@ export const DETAIL_FIELDS: Record<string, DetailField[]> = {
   ],
 };
 export const detailFieldsFor = (type: string) => DETAIL_FIELDS[type] ?? DETAIL_FIELDS.Other;
+/** Motor details shown in their own "Vehicle information" section (the rest stay under Policy details). */
+export const VEHICLE_KEYS = ['vehicle_category', 'registration_number', 'vehicle_make', 'vehicle_model', 'vehicle_variant', 'make_model_variant', 'vehicle_type', 'class_of_vehicle', 'mfy_year_of_manufacture', 'fuel_type', 'cubic_capacity', 'gross_vehicle_weight', 'seating_capacity', 'engine_number', 'chasis_no'];
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 
@@ -225,10 +242,13 @@ export const fromPrefill = (p: PolicyPrefill): PolicyFormValues => {
     addons: addons.map((a) => ({ name: str(a.name), premium: str(a.premium) })),
     nomineeName: str(v.nomineeName),
     nomineeRelationship: str(v.nomineeRelationship),
+    nomineeDateOfBirth: str(v.nomineeDateOfBirth),
     intermediaryName: str(v.intermediaryName),
     intermediaryCode: str(v.intermediaryCode),
     intermediaryPhone: str(v.intermediaryPhone),
     tpaName: str(v.tpaName),
+    // Only a clear match (same agent code or mobile) is pre-selected; the user confirms by saving.
+    agentId: str(v.agentId),
     details,
     notes: '',
     activate: true,
@@ -254,6 +274,9 @@ export const fromPolicy = (p: Policy, customer: Customer | null): PolicyFormValu
     knownPhone: phone,
     insuranceCompanyId: p.insuranceCompanyId ?? '',
     companyPlanId: p.companyPlanId ?? '',
+    // Older / imported policies keep the insurer and plan as names only: offered as "add to your list".
+    newCompanyName: p.insuranceCompanyId ? '' : (p.insurer ?? ''),
+    newPlanName: p.companyPlanId ? '' : (p.planName ?? ''),
     type: p.type,
     policyNumber: p.policyNumber,
     premiumFrequency: p.premiumFrequency,
@@ -282,12 +305,15 @@ export const fromPolicy = (p: Policy, customer: Customer | null): PolicyFormValu
     addons: (p.addons ?? []).map((a) => ({ name: a.name, premium: rupees(a.premiumPaise) })),
     nomineeName: p.nominee?.name ?? '',
     nomineeRelationship: p.nominee?.relationship ?? '',
+    nomineeDateOfBirth: day(p.nominee?.dateOfBirth),
     intermediaryName: p.intermediary?.name ?? '',
     intermediaryCode: p.intermediary?.code ?? '',
     intermediaryPhone: p.intermediary?.phone ?? '',
     tpaName: p.tpaName ?? '',
+    imdName: p.imdName ?? '',
     referenceBy: p.referenceBy ?? '',
     commissionPercent: str(p.commissionPercent),
+    agentId: p.agentId ?? '',
     details,
     notes: p.notes ?? '',
     activate: false,
@@ -357,9 +383,16 @@ export const validatePolicyForm = (f: PolicyFormValues): Record<string, string> 
   if (f.gstPercent.trim() && (Number.isNaN(Number(f.gstPercent)) || Number(f.gstPercent) < 0 || Number(f.gstPercent) > 100)) e.gstPercent = 'From 0 to 100.';
   if (f.commissionPercent.trim() && (Number.isNaN(Number(f.commissionPercent)) || Number(f.commissionPercent) < 0 || Number(f.commissionPercent) > 100)) e.commissionPercent = 'From 0 to 100.';
   if (f.newCustomer.dateOfBirth && f.newCustomer.dateOfBirth > new Date().toISOString().slice(0, 10)) e['newCustomer.dateOfBirth'] = 'Date of birth is in the future.';
+  const today = new Date().toISOString().slice(0, 10);
+  if (f.nomineeDateOfBirth && f.nomineeDateOfBirth > today) e.nomineeDateOfBirth = 'Date of birth is in the future.';
+  if (f.issueDate && f.endDate && f.issueDate > f.endDate) e.issueDate = 'The issue date is after the end date.';
+  const tpStart = f.details.tp_start_date ?? '';
+  const tpEnd = f.details.tp_end_date ?? '';
+  if (f.type === 'Motor' && tpStart && tpEnd && tpEnd <= tpStart) e['details.tp_end_date'] = 'The TP end date must be after the TP start date.';
   f.insuredPersons.forEach((p, i) => {
     const used = Object.values(p).some((x) => x.trim());
-    if (used && !p.name.trim()) e[`insuredPersons.${i}`] = 'Enter the name, or remove this person.';
+    if (p.dateOfBirth && p.dateOfBirth > today) e[`insuredPersons.${i}`] = 'Date of birth is in the future.';
+    else if (used && !p.name.trim()) e[`insuredPersons.${i}`] = 'Enter the name, or remove this person.';
     else if (p.age.trim() && !(Number.isInteger(Number(p.age)) && Number(p.age) >= 0 && Number(p.age) <= 120)) e[`insuredPersons.${i}`] = 'Age: a whole number from 0 to 120.';
   });
   f.addons.forEach((a, i) => {
@@ -427,9 +460,10 @@ export const toPolicyRequest = (f: PolicyFormValues, customerId: string, extract
       .filter((p) => p.name.trim())
       .map((p) => ({ name: p.name.trim(), gender: p.gender || null, dateOfBirth: p.dateOfBirth || null, age: p.age.trim() ? Number(p.age) : null, relationship: p.relationship.trim() || null })),
     addons: f.addons.filter((a) => a.name.trim()).map((a) => ({ name: a.name.trim(), premiumPaise: paise(a.premium) })),
-    nominee: f.nomineeName.trim() || f.nomineeRelationship.trim() ? { name: f.nomineeName.trim() || null, relationship: f.nomineeRelationship.trim() || null } : null,
+    nominee: f.nomineeName.trim() || f.nomineeRelationship.trim() || f.nomineeDateOfBirth ? { name: f.nomineeName.trim() || null, relationship: f.nomineeRelationship.trim() || null, dateOfBirth: f.nomineeDateOfBirth || null } : null,
     intermediary: f.intermediaryName.trim() || f.intermediaryCode.trim() || f.intermediaryPhone.trim() ? { name: f.intermediaryName.trim() || null, code: f.intermediaryCode.trim() || null, phone: f.intermediaryPhone.trim() || null } : null,
     tpaName: f.tpaName.trim() || null,
+    imdName: f.imdName.trim() || null,
     referenceBy: f.referenceBy.trim() || null,
     commissionPercent: f.commissionPercent.trim() ? Number(f.commissionPercent) : null,
     details,
