@@ -25,6 +25,9 @@ import { Card } from '../../../components/ui/Card';
 import { Button } from '../../../components/ui/Button';
 import { StatusBadge } from '../../../components/ui/Badge';
 import { FollowUpModal } from '../../../components/policies/actions/FollowUpModal';
+import { control } from '../../../lib/ui';
+import { SortTh, type SortState } from '../../../components/ui/Table';
+import { Dropdown } from '../../../components/ui/Dropdown';
 
 const VIEWS = [
   { key: 'today', label: 'Today', help: 'Pending follow-ups due later today.' },
@@ -35,7 +38,6 @@ const VIEWS = [
   { key: 'cancelled', label: 'Cancelled', help: 'Cancelled, and earlier dates of rescheduled follow-ups.' },
   { key: 'all', label: 'All', help: 'Everything, newest first.' },
 ] as const;
-const control = 'h-10 rounded-xl border border-slate-900/[0.12] bg-white px-3 text-[13.5px] text-slate-800';
 const PRIORITY_TONE: Record<string, string> = { High: 'bg-rose-50 text-rose-700', Normal: 'bg-slate-100 text-slate-700', Low: 'bg-sky-50 text-sky-700' };
 const time = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
 const dayOf = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
@@ -63,13 +65,17 @@ export default function FollowUpsPage() {
   const [counts, setCounts] = useState({ today: 0, pending: 0, overdue: 0 });
   const [meta, setMeta] = useState({ page: 1, totalPages: 1, total: 0 });
   const [page, setPage] = useState(1);
+  // Column sort, done by the server across all pages (off = the list's default order).
+  const [sort, setSort] = useState<SortState<'dueAt' | 'type' | 'status'>>({ key: null, dir: 'asc' });
+  const onSort = (s: SortState<'dueAt' | 'type' | 'status'>) => { setPage(1); setSort(s); };
+  const sortParams: Record<string, string> = sort.key ? { sortBy: sort.key, sortDir: sort.dir } : {};
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<FollowUp | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      const params: Record<string, string | number> = { view: day ? 'all' : view, page, limit: 20 };
+      const params: Record<string, string | number> = { view: day ? 'all' : view, page, limit: 20, ...sortParams };
       if (search.trim()) params.search = search.trim();
       if (type) params.type = type;
       if (priority) params.priority = priority;
@@ -82,7 +88,7 @@ export default function FollowUpsPage() {
       setRows([]);
       setError(getErrorMessage(err, 'Could not load follow-ups.'));
     }
-  }, [view, page, search, day, type, priority]);
+  }, [view, page, search, day, type, priority, sort]);
 
   useEffect(() => {
     const t = setTimeout(load, 250);
@@ -187,34 +193,34 @@ export default function FollowUpsPage() {
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input aria-label="Search follow-ups" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Policy number, insured name or notes" className="w-full h-10 rounded-xl border border-slate-900/[0.12] pl-9 pr-3 text-[13.5px]" />
+            <input aria-label="Search follow-ups" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Policy number, insured name or notes" className={`${control} w-full pl-9`} />
           </div>
-          <select aria-label="Type" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} className={control}>
+          <Dropdown aria-label="Type" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} className={control}>
             <option value="">All types</option>
             {FOLLOW_UP_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-          <select aria-label="Priority" value={priority} onChange={(e) => { setPriority(e.target.value); setPage(1); }} className={control}>
+          </Dropdown>
+          <Dropdown aria-label="Priority" value={priority} onChange={(e) => { setPriority(e.target.value); setPage(1); }} className={control}>
             <option value="">All priorities</option>
             {FOLLOW_UP_PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
+          </Dropdown>
         </div>
       </Card>
 
       {error && <div role="alert" className="p-3 text-[13px] rounded-lg bg-rose-50 border border-rose-200 text-rose-700">{error}</div>}
 
       <Card className="p-0 overflow-x-auto">
-        <table className="w-full text-left text-[13px]">
-          <thead className="bg-slate-100/70 text-slate-500 font-semibold border-b border-slate-900/[0.06] whitespace-nowrap">
-            <tr><th className="py-3 px-4">When</th><th className="py-3 px-4">Type</th><th className="py-3 px-4">Policy</th><th className="py-3 px-4">Insured</th>{role !== 'agent' && <th className="py-3 px-4">Agent</th>}<th className="py-3 px-4">Notes</th><th className="py-3 px-4">Status</th><th className="py-3 px-4">Created by</th><th className="py-3 px-4" /></tr>
+        <table className="ins-table w-full text-left text-[13px]">
+          <thead>
+            <tr><SortTh className="py-3 px-4" label="When" sortKey="dueAt" sort={sort} onSort={onSort} /><SortTh className="py-3 px-4" label="Type" sortKey="type" sort={sort} onSort={onSort} /><th className="py-3 px-4">Policy</th><th className="py-3 px-4">Insured</th>{role !== 'agent' && <th className="py-3 px-4">Agent</th>}<th className="py-3 px-4">Notes</th><SortTh className="py-3 px-4" label="Status" sortKey="status" sort={sort} onSort={onSort} /><th className="py-3 px-4">Created by</th><th className="py-3 px-4" /></tr>
           </thead>
-          <tbody className="divide-y divide-slate-900/[0.06]">
+          <tbody>
             {rows === null ? (
               <tr><td colSpan={9} className="py-10 text-center text-slate-500">Loading follow-ups...</td></tr>
             ) : rows.length === 0 ? (
               <tr><td colSpan={9} className="py-12 text-center text-slate-500">{search || type || priority ? 'No follow-ups match.' : day ? 'No follow-ups on this day.' : view === 'today' ? 'Nothing else due today.' : view === 'overdue' ? 'No overdue follow-ups.' : view === 'pending' ? 'Nothing scheduled after today.' : 'No follow-ups here.'}</td></tr>
             ) : (
               rows.map((f) => (
-                <tr key={f._id} className="hover:bg-slate-100/60 align-top">
+                <tr key={f._id} className="align-top">
                   <td className="py-3 px-4 whitespace-nowrap font-semibold text-slate-900">{indiaDateTime(f.dueAt)}</td>
                   <td className="py-3 px-4 whitespace-nowrap">{f.type ?? 'General'}{f.priority && f.priority !== 'Normal' && <span className={cn('ml-1.5 rounded px-1.5 py-0.5 text-[11.5px] font-semibold', PRIORITY_TONE[f.priority])}>{f.priority}</span>}</td>
                   <td className="py-3 px-4 whitespace-nowrap">{f.policy ? <Link href={`/policies/${f.policy._id}`} className="font-mono font-semibold text-primary-700 hover:underline">{f.policy.policyNumber}</Link> : '—'}<span className="block text-slate-500">{f.policy ? `${f.policy.type} · ${f.policy.insurer}` : ''}</span></td>

@@ -22,8 +22,9 @@ import { Button } from '../../ui/Button';
 import { StatusBadge } from '../../ui/Badge';
 import { useToast } from '../../ui/Toast';
 import { CommissionStatusActions } from '../../commissions/CommissionStatusActions';
+import { field } from '../../../lib/ui';
+import { Dropdown } from '../../ui/Dropdown';
 
-const field = 'w-full h-10 rounded-xl border border-slate-900/[0.12] bg-white px-3 text-[13.5px] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 disabled:bg-slate-100 disabled:text-slate-600';
 const label = 'block text-[13px] font-semibold text-slate-600 mb-1.5';
 
 const policyPremium = (p: Policy, basis: PremiumBasis): number | null => (basis === 'Gross' ? p.premiumPaise : basis === 'OD' ? (p.odPremiumPaise ?? null) : (p.netPremiumPaise ?? null));
@@ -150,21 +151,21 @@ export const CommissionModal = ({ policy, onClose }: { policy: Policy; onClose: 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field id="cm-product" text="Product"><input id="cm-product" className={field} value={policy.type.toUpperCase()} disabled /></Field>
             <Field id="cm-basis" text="Premium type">
-              <select id="cm-basis" className={field} value={basis} disabled={!editable} onChange={(e) => chooseBasis(e.target.value as PremiumBasis)}>
+              <Dropdown id="cm-basis" className={field} value={basis} disabled={!editable} onChange={(e) => chooseBasis(e.target.value as PremiumBasis)}>
                 <option value="Net">Net premium</option>
                 <option value="Gross">Gross premium</option>
                 {policy.type === 'Motor' && <option value="OD">OD premium</option>}
-              </select>
+              </Dropdown>
             </Field>
             <Field id="cm-premium" text="Premium (₹)" error={errors.premium}>
               <input id="cm-premium" type="number" min={0} step="0.01" className={field} value={premium} disabled={!editable} onChange={(e) => setPremium(e.target.value)} />
               {policyPremium(policy, basis) === null && editable && <p className="mt-1 text-xs text-amber-700">This policy has no {basis === 'OD' ? 'OD' : 'net'} premium recorded; enter it here.</p>}
             </Field>
             <Field id="cm-calc" text="Calculation in">
-              <select id="cm-calc" className={field} value={calculation} disabled={!editable} onChange={(e) => setCalculation(e.target.value as 'Percentage' | 'Fixed')}>
+              <Dropdown id="cm-calc" className={field} value={calculation} disabled={!editable} onChange={(e) => setCalculation(e.target.value as 'Percentage' | 'Fixed')}>
                 <option value="Percentage">Percentage</option>
                 <option value="Fixed">Fixed amount</option>
-              </select>
+              </Dropdown>
             </Field>
             {calculation === 'Percentage' ? (
               <Field id="cm-rate" text="Percentage (%)" error={errors.rate}><input id="cm-rate" type="number" min={0} max={100} step="0.01" className={field} value={rate} disabled={!editable} onChange={(e) => setRate(e.target.value)} /></Field>

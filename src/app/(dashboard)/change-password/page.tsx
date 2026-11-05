@@ -18,12 +18,15 @@ export default function ChangePasswordPage() {
   const router = useRouter();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (next.length < 8) return setError('The new password must be at least 8 characters.');
+    if (next !== confirm) return setError('The two new passwords do not match.');
+    if (next === current) return setError('Choose a password different from the current one.');
     setBusy(true);
     setError(null);
     try {
@@ -46,6 +49,7 @@ export default function ChangePasswordPage() {
         <form onSubmit={submit} className="space-y-4">
           <Input label="Current password" type="password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
           <Input label="New password" type="password" required value={next} onChange={(e) => setNext(e.target.value)} />
+          <Input label="Confirm new password" type="password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           <Button type="submit" className="w-full" isLoading={busy}>Change password</Button>
         </form>
       </Card>

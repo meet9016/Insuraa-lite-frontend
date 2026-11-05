@@ -68,6 +68,10 @@ export interface PolicyFormValues {
   commissionPercent: string;
   /** Editing only: the company's own agent (saved with the Assign agent API, not the policy body). */
   agentId: string;
+  /** Insurance Type Master code (empty: worked out by the server from the type and details). */
+  insuranceTypeCode: string;
+  /** The legal insurer (platform catalogue) confirmed for a new insurance company entry. */
+  catalogInsurerId: string;
   details: Record<string, string>;
   notes: string;
   activate: boolean;
@@ -120,6 +124,8 @@ export const emptyPolicyForm = (): PolicyFormValues => ({
   referenceBy: '',
   commissionPercent: '',
   agentId: '',
+  insuranceTypeCode: '',
+  catalogInsurerId: '',
   details: {},
   notes: '',
   activate: true,
@@ -249,6 +255,8 @@ export const fromPrefill = (p: PolicyPrefill): PolicyFormValues => {
     tpaName: str(v.tpaName),
     // Only a clear match (same agent code or mobile) is pre-selected; the user confirms by saving.
     agentId: str(v.agentId),
+    insuranceTypeCode: str(v.insuranceTypeCode),
+    catalogInsurerId: str(v.catalogInsurerId),
     details,
     notes: '',
     activate: true,
@@ -314,6 +322,8 @@ export const fromPolicy = (p: Policy, customer: Customer | null): PolicyFormValu
     referenceBy: p.referenceBy ?? '',
     commissionPercent: str(p.commissionPercent),
     agentId: p.agentId ?? '',
+    insuranceTypeCode: p.insuranceTypeCode ?? '',
+    catalogInsurerId: '',
     details,
     notes: p.notes ?? '',
     activate: false,
@@ -437,7 +447,8 @@ export const toPolicyRequest = (f: PolicyFormValues, customerId: string, extract
     policyNumber: f.policyNumber.trim(),
     customerId,
     type: f.type,
-    ...(f.insuranceCompanyId ? { insuranceCompanyId: f.insuranceCompanyId } : { newInsuranceCompany: f.newCompanyName.trim() }),
+    ...(f.insuranceCompanyId ? { insuranceCompanyId: f.insuranceCompanyId } : { newInsuranceCompany: f.newCompanyName.trim(), ...(f.catalogInsurerId ? { catalogInsurerId: f.catalogInsurerId } : {}) }),
+    ...(f.insuranceTypeCode ? { insuranceTypeCode: f.insuranceTypeCode } : {}),
     ...(f.companyPlanId ? { companyPlanId: f.companyPlanId } : f.newPlanName.trim() ? { newCompanyPlan: f.newPlanName.trim() } : {}),
     sumInsuredPaise: paise(f.sumInsured),
     premiumPaise: paise(f.premium),

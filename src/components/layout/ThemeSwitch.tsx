@@ -1,6 +1,7 @@
 /**
  * ThemeSwitch: a three-way segmented control (Light / Dark / System) for the app theme.
- * compact = an icon button that flips light <-> dark (used in the top bar).
+ * compact = an icon button that flips light <-> dark (used in the top bar; only one per page, as its
+ * icon carries a view-transition-name).
  */
 'use client';
 
@@ -23,12 +24,16 @@ export const ThemeSwitch: React.FC<{ compact?: boolean }> = ({ compact }) => {
     return (
       <button
         type="button"
+        data-theme-toggle
         onClick={() => set(dark ? 'light' : 'dark')}
         aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
         title={dark ? 'Light theme' : 'Dark theme'}
         className="w-10 h-10 rounded-full bg-white shadow-card flex items-center justify-center text-slate-700 hover:text-slate-900"
       >
-        {dark ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
+        {/* .ins-theme-icon: during a switch the old icon turns out and the new one turns in (globals.css). */}
+        <span className="ins-theme-icon flex" aria-hidden>
+          {dark ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
+        </span>
       </button>
     );
   }
@@ -39,6 +44,7 @@ export const ThemeSwitch: React.FC<{ compact?: boolean }> = ({ compact }) => {
         <button
           key={o.value}
           type="button"
+          data-theme-toggle
           role="radio"
           aria-checked={choice === o.value}
           onClick={() => set(o.value)}

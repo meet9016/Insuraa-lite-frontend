@@ -220,12 +220,12 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 font-sans antialiased selection:bg-blue-600 selection:text-white relative">
+    <div className="ins-mkt min-h-screen bg-white text-slate-900 font-sans antialiased selection:bg-blue-600 selection:text-white relative">
       {/* Floating Sticky Tab on Left Edge */}
       <button
         type="button"
         onClick={() => setIsInquiryModalOpen(true)}
-        className="fixed left-0 top-1/2 -translate-y-1/2 z-40 bg-[#1e2653] hover:bg-[#253069] text-white px-2.5 sm:px-3 py-5 rounded-r-2xl shadow-2xl shadow-indigo-950/40 flex flex-col items-center gap-2 cursor-pointer transition-all duration-200 group active:scale-95 border-r border-t border-b border-white/10"
+        className="fixed left-0 top-1/2 -translate-y-1/2 z-40 ins-force-light bg-[#1e2653] hover:bg-[#253069] text-white px-2.5 sm:px-3 py-5 rounded-r-2xl shadow-2xl shadow-indigo-950/40 flex flex-col items-center gap-2 cursor-pointer transition-all duration-200 group active:scale-95 border-r border-t border-b border-white/10"
         title="Inquiry Now"
       >
         <div className="w-5 h-5 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400 mb-1">
@@ -239,12 +239,12 @@ export default function HomePage() {
       {/* Floating WhatsApp Action Button on Bottom Right with Continuous Animation */}
       <div className="fixed bottom-6 right-6 z-40 flex items-center justify-center">
         {/* Continuous Ping Ripple Ring */}
-        <span className="absolute inline-flex h-12 w-12 rounded-full bg-[#25D366] opacity-70 animate-ping pointer-events-none"></span>
+        <span className="absolute inline-flex h-12 w-12 rounded-full ins-force-light bg-[#25D366] opacity-70 animate-ping pointer-events-none"></span>
         <a
           href="https://wa.me/918866779008?text=Hello%20Insuraa%20Team%2C%20I%20am%20interested%20in%20a%20demo"
           target="_blank"
           rel="noopener noreferrer"
-          className="relative bg-[#25D366] hover:bg-[#20ba59] text-white p-3.5 sm:p-4 rounded-full shadow-2xl shadow-emerald-500/40 hover:scale-110 active:scale-95 transition-transform duration-200 flex items-center justify-center animate-whatsapp-float group"
+          className="relative ins-force-light bg-[#25D366] hover:bg-[#20ba59] text-white p-3.5 sm:p-4 rounded-full shadow-2xl shadow-emerald-500/40 hover:scale-110 active:scale-95 transition-transform duration-200 flex items-center justify-center animate-whatsapp-float group"
           title="Chat with us on WhatsApp"
         >
           <WhatsAppIcon className="w-6 h-6 fill-white text-white" />
@@ -274,7 +274,7 @@ export default function HomePage() {
             </button>
 
             {/* Badge */}
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#e6fcf2] border border-[#a7f3d0]/60 text-[#10b981] text-xs font-semibold tracking-wide">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--mkt-green-50)] border border-[var(--mkt-green-200)] text-[rgb(var(--mkt-green-ink))] text-xs font-semibold tracking-wide">
               <WhatsAppIcon className="w-3.5 h-3.5 fill-[#10b981]" />
               <span>INSTANT WHATSAPP CONNECT</span>
             </div>
@@ -349,7 +349,7 @@ export default function HomePage() {
                 {/* Submit Button */}
                 <button
                   type="submit"
-                  className="w-full py-3.5 px-6 rounded-xl bg-[#10b981] hover:bg-[#059669] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 active:scale-[0.99]"
+                  className="w-full py-3.5 px-6 rounded-xl ins-force-light bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 active:scale-[0.99]"
                 >
                   <WhatsAppIcon className="w-4 h-4 fill-white" />
                   <span>Send Message via WhatsApp</span>
@@ -398,7 +398,7 @@ export default function HomePage() {
             {!loading && isAuthenticated ? (
               <Link
                 href="/customers"
-                className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-sm"
+                className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl ins-force-light bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-sm"
               >
                 <span>Dashboard</span>
                 <ArrowRight className="w-4 h-4" />
@@ -407,14 +407,14 @@ export default function HomePage() {
               <>
                 <Link
                   href="/login"
-                  className="inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-semibold text-[#4338CA] bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#E0E7FF] rounded-xl transition-all shadow-sm"
+                  className="inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-semibold text-[rgb(var(--mkt-indigo))] bg-[var(--mkt-indigo-50)] hover:bg-[var(--mkt-indigo-100)] border border-[var(--mkt-indigo-100)] rounded-xl transition-all shadow-sm"
                 >
-                  <LogIn className="w-4 h-4 text-[#4338CA]" />
+                  <LogIn className="w-4 h-4 text-[rgb(var(--mkt-indigo))]" />
                   <span>Login</span>
                 </Link>
                 <a
                   href="#contact"
-                  className="inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-[#20B286] hover:bg-[#1a9d75] text-white text-xs sm:text-sm font-semibold transition-all shadow-sm"
+                  className="inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl ins-force-light bg-[#20B286] hover:bg-[#1a9d75] text-white text-xs sm:text-sm font-semibold transition-all shadow-sm"
                 >
                   <Sparkles className="w-4 h-4 text-white" />
                   <span>Start Free Trial</span>
@@ -434,17 +434,17 @@ export default function HomePage() {
             {/* Left Content */}
             <div className="lg:col-span-6 space-y-6 text-left">
               {/* Badge */}
-              <div className="inline-flex items-center px-4 py-1.5 rounded-full bg-[#eff6ff] border border-[#dbeafe] uppercase text-[#2d3591] text-xs font-semibold tracking-normal">
+              <div className="inline-flex items-center px-4 py-1.5 rounded-full bg-[var(--mkt-blue-50)] border border-[var(--mkt-blue-100)] uppercase text-[rgb(var(--mkt-navy))] text-xs font-semibold tracking-normal">
                 Built for Insurance Agents &amp; Brokers
               </div>
 
               {/* Headline */}
               <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-bold tracking-tight text-slate-900 leading-[1.18] ">
                 Never Miss a Renewal Again.{' '}
-                <span className="block text-[#2d3591] mt-1 ">
+                <span className="block text-[rgb(var(--mkt-navy))] mt-1 ">
                   Grow Your Insurance
                 </span>
-                <span className="block text-[#2d3591]">
+                <span className="block text-[rgb(var(--mkt-navy))]">
                   Business Faster.
                 </span>
               </h1>
@@ -458,7 +458,7 @@ export default function HomePage() {
               <div className="pt-2 flex flex-wrap items-center gap-4">
                 <a
                   href="#contact"
-                  className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#2d3591] hover:bg-[#232a76] text-white text-sm font-semibold shadow-md shadow-indigo-950/20 transition-all active:scale-[0.98]"
+                  className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl ins-force-light bg-[#2d3591] hover:bg-[#232a76] text-white text-sm font-semibold shadow-md shadow-indigo-950/20 transition-all active:scale-[0.98]"
                 >
                   <BookOpen className="w-4 h-4 text-white" />
                   <span>Book a Free Demo</span>
@@ -497,22 +497,22 @@ export default function HomePage() {
           <div className="mt-16 pt-8 border-t border-slate-200">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6 items-center justify-between text-slate-700">
               <div className="flex items-center space-x-2.5 justify-center md:justify-start">
-                <Shield className="w-5 h-5 text-[#2d3591] shrink-0" />
+                <Shield className="w-5 h-5 text-[rgb(var(--mkt-navy))] shrink-0" />
                 <span className="text-xs sm:text-[13px] font-medium">Secure &amp; Reliable</span>
               </div>
 
               <div className="flex items-center space-x-2.5 justify-center md:justify-start">
-                <Zap className="w-5 h-5 text-[#2d3591] shrink-0" />
+                <Zap className="w-5 h-5 text-[rgb(var(--mkt-navy))] shrink-0" />
                 <span className="text-xs sm:text-[13px] font-medium">Easy to Use</span>
               </div>
 
               <div className="flex items-center space-x-2.5 justify-center md:justify-start">
-                <Users className="w-5 h-5 text-[#2d3591] shrink-0" />
+                <Users className="w-5 h-5 text-[rgb(var(--mkt-navy))] shrink-0" />
                 <span className="text-xs sm:text-[13px] font-medium">Trusted by 1000+ Businesses</span>
               </div>
 
               <div className="flex items-center space-x-2.5 justify-center md:justify-start">
-                <Star className="w-5 h-5 text-[#2d3591] shrink-0" />
+                <Star className="w-5 h-5 text-[rgb(var(--mkt-navy))] shrink-0" />
                 <span className="text-xs sm:text-[13px] font-medium">Dedicated Support</span>
               </div>
             </div>
@@ -523,18 +523,18 @@ export default function HomePage() {
       {/* =========================================================================
           FEATURES SECTION ("Everything You Need to Run Your Agency")
          ========================================================================= */}
-      <section id="features" className="py-20 bg-[#fafcff] relative">
+      <section id="features" className="py-20 bg-[var(--mkt-surface)] relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           {/* Pill Badge */}
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#eaf5fe] border border-[#d1e9ff] text-[#2563eb] text-xs font-semibold tracking-wide mb-4">
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--mkt-sky-50)] border border-[var(--mkt-sky-100)] text-[#2563eb] text-xs font-semibold tracking-wide mb-4">
             <Sparkles className="w-3.5 h-3.5 text-teal-500" />
-            <span className="text-[#2d3591]">INSURAA CORE FEATURES</span>
+            <span className="text-[rgb(var(--mkt-navy))]">INSURAA CORE FEATURES</span>
           </div>
 
           {/* Heading */}
           <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">
             Everything You Need to{' '}
-            <span className="text-[#2d3591]">Run Your Agency</span>
+            <span className="text-[rgb(var(--mkt-navy))]">Run Your Agency</span>
           </h2>
 
           {/* 8 Feature Cards Grid */}
@@ -632,18 +632,18 @@ export default function HomePage() {
       <section id="pricing" className="py-20 bg-white relative">
         <div className="max-w-[1540px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
           {/* Pill Badge */}
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#2d3591]/10 border border-[#2d3591]/20 text-[#2d3591] text-xs font-medium tracking-wide mb-4">
-            <Sparkles className="w-3.5 h-3.5 text-[#2d3591]" />
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] border border-[rgb(var(--mkt-navy)/0.20)] text-[rgb(var(--mkt-navy))] text-xs font-medium tracking-wide mb-4">
+            <Sparkles className="w-3.5 h-3.5 text-[rgb(var(--mkt-navy))]" />
             <span>INSURAA CORE FEATURES</span>
           </div>
 
           {/* Heading */}
           <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">
-            Choose The Best Plan, <span className="text-[#2d3591]">For Your Agency</span>
+            Choose The Best Plan, <span className="text-[rgb(var(--mkt-navy))]">For Your Agency</span>
           </h2>
           <p className="mt-3 text-slate-500 text-xs sm:text-sm  flex items-center justify-center flex-wrap gap-1 font-normal">
             <span>Start your</span>
-            <span className="px-2.5 py-0.5 rounded-md bg-[#2d3591]/10 text-[#2d3591] font-medium border border-[#2d3591]/25 text-xs">
+            <span className="px-2.5 py-0.5 rounded-md bg-[rgb(var(--mkt-navy)/0.1)] text-[rgb(var(--mkt-navy))] font-medium border border-[rgb(var(--mkt-navy)/0.25)] text-xs">
               7-day free trial
             </span>
             <span>and experience all the features risk-free.</span>
@@ -669,44 +669,44 @@ export default function HomePage() {
 
                 <div className="space-y-3.5 text-[14px] text-slate-700 border-t border-slate-100 pt-5 font-medium">
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Leads &amp; Clients</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Policy Renewal Tracking</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Health, Motor &amp; Life Quotes</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>WhatsApp Alert Support</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Multiple Insurance Companies</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Policy Document Management</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Secure Document Storage</span>
                   </div>
@@ -721,7 +721,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => openCheckoutModal('Free')}
-                  className="w-full inline-flex items-center justify-center py-3 px-4 rounded-xl bg-[#2d3591]/10 hover:bg-[#2d3591]/15 text-[#2d3591] text-sm font-semibold transition-all border border-[#2d3591]/25 shadow-sm active:scale-[0.99] cursor-pointer"
+                  className="w-full inline-flex items-center justify-center py-3 px-4 rounded-xl bg-[rgb(var(--mkt-navy)/0.1)] hover:bg-[rgb(var(--mkt-navy)/0.15)] text-[rgb(var(--mkt-navy))] text-sm font-semibold transition-all border border-[rgb(var(--mkt-navy)/0.25)] shadow-sm active:scale-[0.99] cursor-pointer"
                 >
                   Get Started
                 </button>
@@ -746,44 +746,44 @@ export default function HomePage() {
 
                 <div className="space-y-3.5 text-[14px] text-slate-700 border-t border-slate-100 pt-5 font-medium">
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Leads &amp; Clients</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Policy Renewal Tracking</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Health, Motor &amp; Life Quotes</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>WhatsApp Alert Support</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Multiple Insurance Companies</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Policy Document Management</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Secure Document Storage</span>
                   </div>
@@ -798,7 +798,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => openCheckoutModal('Silver')}
-                  className="w-full inline-flex items-center justify-center py-3 px-4 rounded-xl bg-[#2d3591]/10 hover:bg-[#2d3591]/15 text-[#2d3591] text-sm font-semibold transition-all border border-[#2d3591]/25 shadow-sm active:scale-[0.99] cursor-pointer"
+                  className="w-full inline-flex items-center justify-center py-3 px-4 rounded-xl bg-[rgb(var(--mkt-navy)/0.1)] hover:bg-[rgb(var(--mkt-navy)/0.15)] text-[rgb(var(--mkt-navy))] text-sm font-semibold transition-all border border-[rgb(var(--mkt-navy)/0.25)] shadow-sm active:scale-[0.99] cursor-pointer"
                 >
                   Get Started
                 </button>
@@ -806,9 +806,9 @@ export default function HomePage() {
             </div>
 
             {/* 3. Gold (Featured / Most Popular) */}
-            <div className="bg-[#18214d] text-white rounded-[24px] p-7 sm:p-8 shadow-2xl shadow-indigo-950/25 flex flex-col justify-between relative transform lg:-translate-y-2 border-2 border-indigo-400/40 text-left">
+            <div className="ins-force-light bg-[#18214d] text-white rounded-[24px] p-7 sm:p-8 shadow-2xl shadow-indigo-950/25 flex flex-col justify-between relative transform lg:-translate-y-2 border-2 border-indigo-400/40 text-left">
               {/* Best Match Top Badge */}
-              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-white text-[#2d3591] text-[11px] font-bold uppercase tracking-wider px-4 py-1 rounded-full shadow-md border border-slate-100">
+              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-white text-[rgb(var(--mkt-navy))] text-[11px] font-bold uppercase tracking-wider px-4 py-1 rounded-full shadow-md border border-slate-100">
                 BEST MATCH
               </div>
 
@@ -880,7 +880,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => openCheckoutModal('Gold')}
-                  className="w-full inline-flex items-center justify-center py-3 px-4 rounded-xl bg-white hover:bg-slate-100 text-[#2d3591] text-sm font-bold shadow-md transition-all active:scale-[0.99] cursor-pointer"
+                  className="w-full inline-flex items-center justify-center py-3 px-4 rounded-xl bg-white hover:bg-slate-100 text-[rgb(var(--mkt-navy))] text-sm font-bold shadow-md transition-all active:scale-[0.99] cursor-pointer"
                 >
                   Get Started
                 </button>
@@ -905,44 +905,44 @@ export default function HomePage() {
 
                 <div className="space-y-3.5 text-[14px] text-slate-700 border-t border-slate-100 pt-5 font-medium">
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Leads &amp; Clients</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Policy Renewal Tracking</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Health, Motor &amp; Life Quotes</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>WhatsApp Alert Support</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Multiple Insurance Companies</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Policy Document Management</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#2d3591]/10 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[#2d3591] stroke-[2.5]" />
+                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
                     </div>
                     <span>Secure Document Storage</span>
                   </div>
@@ -957,7 +957,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => openCheckoutModal('Platinum')}
-                  className="w-full inline-flex items-center justify-center py-3 px-4 rounded-xl bg-[#2d3591]/10 hover:bg-[#2d3591]/15 text-[#2d3591] text-sm font-semibold transition-all border border-[#2d3591]/25 shadow-sm active:scale-[0.99] cursor-pointer"
+                  className="w-full inline-flex items-center justify-center py-3 px-4 rounded-xl bg-[rgb(var(--mkt-navy)/0.1)] hover:bg-[rgb(var(--mkt-navy)/0.15)] text-[rgb(var(--mkt-navy))] text-sm font-semibold transition-all border border-[rgb(var(--mkt-navy)/0.25)] shadow-sm active:scale-[0.99] cursor-pointer"
                 >
                   Get Started
                 </button>
@@ -995,7 +995,7 @@ export default function HomePage() {
                 {/* ---------------- 1 Select Your Plan ---------------- */}
                 <div>
                   <div className="flex items-center gap-2.5 mb-3.5">
-                    <div className="w-6 h-6 rounded-full bg-[#1e2653] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    <div className="w-6 h-6 rounded-full ins-force-light bg-[#1e2653] text-white text-xs font-bold flex items-center justify-center shrink-0">
                       1
                     </div>
                     <h3 className="text-base font-bold text-slate-900">Select Your Plan</h3>
@@ -1007,7 +1007,7 @@ export default function HomePage() {
                     <div
                       onClick={() => handleSelectPlan('Silver')}
                       className={`cursor-pointer rounded-2xl p-3 sm:p-3.5 transition-all flex items-center justify-between border ${selectedPlan === 'Silver'
-                          ? 'border-2 border-[#2d3591] bg-blue-50/25 shadow-sm'
+                          ? 'border-2 border-[rgb(var(--mkt-navy))] bg-blue-50/25 shadow-sm'
                           : 'border-slate-200 hover:border-slate-300 bg-white'
                         }`}
                     >
@@ -1017,7 +1017,7 @@ export default function HomePage() {
                       </div>
                       <div
                         className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${selectedPlan === 'Silver'
-                            ? 'bg-[#2d3591] text-white'
+                            ? 'ins-force-light bg-[#2d3591] text-white'
                             : 'border border-slate-300'
                           }`}
                       >
@@ -1029,7 +1029,7 @@ export default function HomePage() {
                     <div
                       onClick={() => handleSelectPlan('Gold')}
                       className={`cursor-pointer rounded-2xl p-3 sm:p-3.5 transition-all flex items-center justify-between border ${selectedPlan === 'Gold'
-                          ? 'border-2 border-[#2d3591] bg-blue-50/25 shadow-sm'
+                          ? 'border-2 border-[rgb(var(--mkt-navy))] bg-blue-50/25 shadow-sm'
                           : 'border-slate-200 hover:border-slate-300 bg-white'
                         }`}
                     >
@@ -1039,7 +1039,7 @@ export default function HomePage() {
                       </div>
                       <div
                         className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${selectedPlan === 'Gold'
-                            ? 'bg-[#2d3591] text-white'
+                            ? 'ins-force-light bg-[#2d3591] text-white'
                             : 'border border-slate-300'
                           }`}
                       >
@@ -1051,7 +1051,7 @@ export default function HomePage() {
                     <div
                       onClick={() => handleSelectPlan('Platinum')}
                       className={`cursor-pointer rounded-2xl p-3 sm:p-3.5 transition-all flex items-center justify-between border ${selectedPlan === 'Platinum'
-                          ? 'border-2 border-[#2d3591] bg-blue-50/25 shadow-sm'
+                          ? 'border-2 border-[rgb(var(--mkt-navy))] bg-blue-50/25 shadow-sm'
                           : 'border-slate-200 hover:border-slate-300 bg-white'
                         }`}
                     >
@@ -1061,7 +1061,7 @@ export default function HomePage() {
                       </div>
                       <div
                         className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${selectedPlan === 'Platinum'
-                            ? 'bg-[#2d3591] text-white'
+                            ? 'ins-force-light bg-[#2d3591] text-white'
                             : 'border border-slate-300'
                           }`}
                       >
@@ -1119,7 +1119,7 @@ export default function HomePage() {
                           type="button"
                           onClick={() => setBillingCycle('Monthly')}
                           className={`px-3 py-1.5 rounded-lg transition-all ${billingCycle === 'Monthly'
-                              ? 'bg-[#1e2653] text-white font-bold shadow-sm'
+                              ? 'ins-force-light bg-[#1e2653] text-white font-bold shadow-sm'
                               : 'text-slate-600 hover:text-slate-900'
                             }`}
                         >
@@ -1129,7 +1129,7 @@ export default function HomePage() {
                           type="button"
                           onClick={() => setBillingCycle('Quarterly')}
                           className={`px-3 py-1.5 rounded-lg transition-all ${billingCycle === 'Quarterly'
-                              ? 'bg-[#1e2653] text-white font-bold shadow-sm'
+                              ? 'ins-force-light bg-[#1e2653] text-white font-bold shadow-sm'
                               : 'text-slate-600 hover:text-slate-900'
                             }`}
                         >
@@ -1139,7 +1139,7 @@ export default function HomePage() {
                           type="button"
                           onClick={() => setBillingCycle('Yearly')}
                           className={`px-3 py-1.5 rounded-lg transition-all ${billingCycle === 'Yearly'
-                              ? 'bg-[#1e2653] text-white font-bold shadow-sm'
+                              ? 'ins-force-light bg-[#1e2653] text-white font-bold shadow-sm'
                               : 'text-slate-600 hover:text-slate-900'
                             }`}
                         >
@@ -1153,7 +1153,7 @@ export default function HomePage() {
                 {/* ---------------- 2 Billing Details ---------------- */}
                 <div className="pt-2">
                   <div className="flex items-center gap-2.5 mb-3.5">
-                    <div className="w-6 h-6 rounded-full bg-[#1e2653] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    <div className="w-6 h-6 rounded-full ins-force-light bg-[#1e2653] text-white text-xs font-bold flex items-center justify-center shrink-0">
                       2
                     </div>
                     <h3 className="text-base font-bold text-slate-900">Billing Details</h3>
@@ -1283,7 +1283,7 @@ export default function HomePage() {
                             <button
                               type="button"
                               onClick={handleConfirmOtp}
-                              className="px-3 py-1 rounded-lg bg-[#1e2653] text-white text-xs font-bold"
+                              className="px-3 py-1 rounded-lg ins-force-light bg-[#1e2653] text-white text-xs font-bold"
                             >
                               Confirm
                             </button>
@@ -1428,7 +1428,7 @@ export default function HomePage() {
                 {/* Total */}
                 <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
                   <span className="text-base font-bold text-slate-900">Total</span>
-                  <span className="text-xl font-extrabold text-[#2d3591]">Rs.{total}</span>
+                  <span className="text-xl font-extrabold text-[rgb(var(--mkt-navy))]">Rs.{total}</span>
                 </div>
 
                 {/* Coupon Code Section */}
@@ -1448,7 +1448,7 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() => handleApplyCoupon()}
-                      className="px-4 py-2 rounded-xl bg-[#1e2653] hover:bg-[#28336d] text-white text-xs font-bold transition-colors"
+                      className="px-4 py-2 rounded-xl ins-force-light bg-[#1e2653] hover:bg-[#28336d] text-white text-xs font-bold transition-colors"
                     >
                       Apply
                     </button>
@@ -1490,7 +1490,7 @@ export default function HomePage() {
                   disabled={!isPhoneVerified && !isPaid}
                   onClick={() => setIsPaid(true)}
                   className={`w-full py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all ${isPhoneVerified || isPaid
-                      ? 'bg-[#1e2653] hover:bg-[#28336d] text-white cursor-pointer active:scale-[0.99]'
+                      ? 'ins-force-light bg-[#1e2653] hover:bg-[#28336d] text-white cursor-pointer active:scale-[0.99]'
                       : 'bg-slate-200 text-slate-500 cursor-not-allowed'
                     }`}
                 >
@@ -1567,11 +1567,11 @@ export default function HomePage() {
       {/* =========================================================================
           GET IN TOUCH WITH OUR TEAM
          ========================================================================= */}
-      <section id="contact" className="py-20 bg-[#fbfcfe] relative">
+      <section id="contact" className="py-20 bg-[var(--mkt-surface-2)] relative">
         <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
           {/* Pill Badge */}
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#eff6ff] border border-[#dbeafe] text-[#2d3591] text-xs font-semibold tracking-wide mb-4">
-            <Mail className="w-3.5 h-3.5 text-[#2d3591]" />
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--mkt-blue-50)] border border-[var(--mkt-blue-100)] text-[rgb(var(--mkt-navy))] text-xs font-semibold tracking-wide mb-4">
+            <Mail className="w-3.5 h-3.5 text-[rgb(var(--mkt-navy))]" />
             <span>GET IN TOUCH</span>
           </div>
 
@@ -1588,7 +1588,7 @@ export default function HomePage() {
             {/* Left Card: Customer Support Details (Slightly smaller: lg:col-span-5) */}
             <div className="lg:col-span-5 bg-white rounded-[24px] p-6 sm:p-7 border border-slate-200/80 shadow-[0_2px_14px_rgba(0,0,0,0.03)] space-y-6">
               {/* Illustration Image */}
-              <div className="rounded-2xl overflow-hidden bg-[#f0f6ff]/70 p-2 border border-blue-50/60">
+              <div className="rounded-2xl overflow-hidden bg-[var(--mkt-blue-50b)] p-2 border border-blue-50/60">
                 <Image
                   src={getInTouchImg}
                   alt="Customer Support Representative"
@@ -1602,7 +1602,7 @@ export default function HomePage() {
               <div className="space-y-4 pt-1">
                 {/* 1. Office Address */}
                 <div className="flex items-start gap-3.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#eff6ff] text-[#2d3591] flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-8 h-8 rounded-lg bg-[var(--mkt-blue-50)] text-[rgb(var(--mkt-navy))] flex items-center justify-center shrink-0 mt-0.5">
                     <MapPin className="w-4 h-4" />
                   </div>
                   <div>
@@ -1640,7 +1640,7 @@ export default function HomePage() {
                     <h4 className="text-xs sm:text-[13px] font-semibold text-slate-800">Official Email:</h4>
                     <a
                       href="mailto:contact@insuraa.in"
-                      className="text-xs sm:text-[13px] text-slate-600 hover:text-[#2d3591] font-medium leading-relaxed mt-0.5 block transition-colors"
+                      className="text-xs sm:text-[13px] text-slate-600 hover:text-[rgb(var(--mkt-navy))] font-medium leading-relaxed mt-0.5 block transition-colors"
                     >
                       contact@insuraa.in
                     </a>
@@ -1665,7 +1665,7 @@ export default function HomePage() {
             {/* Right Card: Send Us a Message Form (Slightly bigger: lg:col-span-7) */}
             <div className="lg:col-span-7 bg-white rounded-[24px] p-6 sm:p-9 border border-slate-200/80 shadow-[0_2px_14px_rgba(0,0,0,0.03)]">
               {/* Badge */}
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#e6fcf2] border border-[#a7f3d0]/60 text-[#10b981] text-xs font-semibold tracking-wide">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--mkt-green-50)] border border-[var(--mkt-green-200)] text-[rgb(var(--mkt-green-ink))] text-xs font-semibold tracking-wide">
                 <WhatsAppIcon className="w-3.5 h-3.5 fill-[#10b981]" />
                 <span>INSTANT WHATSAPP CONNECT</span>
               </div>
@@ -1739,7 +1739,7 @@ export default function HomePage() {
                   {/* Submit Button */}
                   <button
                     type="submit"
-                    className="w-full py-3.5 px-6 rounded-xl bg-[#10b981] hover:bg-[#059669] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 active:scale-[0.99]"
+                    className="w-full py-3.5 px-6 rounded-xl ins-force-light bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 active:scale-[0.99]"
                   >
                     <WhatsAppIcon className="w-4 h-4 fill-white" />
                     <span>Send Message via WhatsApp</span>
@@ -1754,7 +1754,7 @@ export default function HomePage() {
       {/* =========================================================================
           BALLOONS "INSURANCE" BANNER SECTION
          ========================================================================= */}
-      <section className="pt-0 pb-0 bg-white overflow-hidden flex justify-center items-end">
+      <section className="ins-force-light pt-0 pb-0 bg-white overflow-hidden flex justify-center items-end">
         <div className="w-full max-w-[1440px] px-2 sm:px-6 flex justify-center">
           <Image
             src={footerBalloonsImg}
@@ -1770,7 +1770,7 @@ export default function HomePage() {
       {/* =========================================================================
           DARK FOOTER
          ========================================================================= */}
-      <footer className="bg-[#030712] text-slate-300 pt-16 pb-8 border-t border-slate-900">
+      <footer className="ins-force-light bg-[#030712] text-slate-300 pt-16 pb-8 border-t border-slate-900">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-12">
             {/* Column 1: Brand & Bio */}
@@ -1794,28 +1794,28 @@ export default function HomePage() {
                 <a
                   href="#"
                   aria-label="Website"
-                  className="w-9 h-9 rounded-full bg-[#0d1527] border border-slate-700/80 flex items-center justify-center text-slate-400 hover:text-white hover:border-slate-500 transition-colors"
+                  className="w-9 h-9 rounded-full ins-force-light bg-[#0d1527] border border-slate-700/80 flex items-center justify-center text-slate-400 hover:text-white hover:border-slate-500 transition-colors"
                 >
                   <Globe className="w-4 h-4" />
                 </a>
                 <a
                   href="#"
                   aria-label="Instagram"
-                  className="w-9 h-9 rounded-full bg-[#0d1527] border border-slate-700/80 flex items-center justify-center text-slate-400 hover:text-white hover:border-slate-500 transition-colors"
+                  className="w-9 h-9 rounded-full ins-force-light bg-[#0d1527] border border-slate-700/80 flex items-center justify-center text-slate-400 hover:text-white hover:border-slate-500 transition-colors"
                 >
                   <Instagram className="w-4 h-4" />
                 </a>
                 <a
                   href="#"
                   aria-label="Twitter"
-                  className="w-9 h-9 rounded-full bg-[#0d1527] border border-slate-700/80 flex items-center justify-center text-slate-400 hover:text-white hover:border-slate-500 transition-colors"
+                  className="w-9 h-9 rounded-full ins-force-light bg-[#0d1527] border border-slate-700/80 flex items-center justify-center text-slate-400 hover:text-white hover:border-slate-500 transition-colors"
                 >
                   <Twitter className="w-4 h-4" />
                 </a>
                 <a
                   href="#"
                   aria-label="LinkedIn"
-                  className="w-9 h-9 rounded-full bg-[#0d1527] border border-slate-700/80 flex items-center justify-center text-slate-400 hover:text-white hover:border-slate-500 transition-colors"
+                  className="w-9 h-9 rounded-full ins-force-light bg-[#0d1527] border border-slate-700/80 flex items-center justify-center text-slate-400 hover:text-white hover:border-slate-500 transition-colors"
                 >
                   <Linkedin className="w-4 h-4" />
                 </a>
@@ -1853,7 +1853,7 @@ export default function HomePage() {
               <div className="pt-3">
                 <Link
                   href="/login"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#2d3591] hover:bg-[#232b7a] text-white text-xs sm:text-sm font-semibold shadow-md transition-colors border border-white/10"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl ins-force-light bg-[#2d3591] hover:bg-[#232b7a] text-white text-xs sm:text-sm font-semibold shadow-md transition-colors border border-white/10"
                 >
                   <span>Login to Agency Portal</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1870,7 +1870,7 @@ export default function HomePage() {
               <div className="space-y-3.5 text-sm text-slate-300">
                 {/* Phone 1 */}
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-[#0c1432] border border-blue-900/60 flex items-center justify-center text-blue-400 shrink-0">
+                  <div className="w-9 h-9 rounded-full ins-force-light bg-[#0c1432] border border-blue-900/60 flex items-center justify-center text-blue-400 shrink-0">
                     <Phone className="w-4 h-4" />
                   </div>
                   <a href="tel:+918866779008" className="hover:text-blue-400 transition-colors font-medium">
@@ -1880,7 +1880,7 @@ export default function HomePage() {
 
                 {/* Phone 2 */}
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-[#0c1432] border border-blue-900/60 flex items-center justify-center text-blue-400 shrink-0">
+                  <div className="w-9 h-9 rounded-full ins-force-light bg-[#0c1432] border border-blue-900/60 flex items-center justify-center text-blue-400 shrink-0">
                     <Phone className="w-4 h-4" />
                   </div>
                   <a href="tel:+917016268071" className="hover:text-blue-400 transition-colors font-medium">
@@ -1890,7 +1890,7 @@ export default function HomePage() {
 
                 {/* Email */}
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-[#0c1432] border border-blue-900/60 flex items-center justify-center text-blue-400 shrink-0">
+                  <div className="w-9 h-9 rounded-full ins-force-light bg-[#0c1432] border border-blue-900/60 flex items-center justify-center text-blue-400 shrink-0">
                     <Mail className="w-4 h-4" />
                   </div>
                   <a href="mailto:Contact@Shopno.in" className="hover:text-blue-400 transition-colors font-medium">
@@ -1900,7 +1900,7 @@ export default function HomePage() {
 
                 {/* Address */}
                 <div className="flex items-start gap-3 pt-0.5">
-                  <div className="w-9 h-9 rounded-full bg-[#0c1432] border border-blue-900/60 flex items-center justify-center text-blue-400 shrink-0 mt-0.5">
+                  <div className="w-9 h-9 rounded-full ins-force-light bg-[#0c1432] border border-blue-900/60 flex items-center justify-center text-blue-400 shrink-0 mt-0.5">
                     <MapPin className="w-4 h-4" />
                   </div>
                   <span className="leading-relaxed text-xs sm:text-[13px] text-slate-300 font-normal">

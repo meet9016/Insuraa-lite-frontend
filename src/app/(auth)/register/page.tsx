@@ -16,12 +16,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Shield, AlertCircle, Mail, Smartphone, CheckCircle2, RefreshCw } from 'lucide-react';
+import { AlertCircle, Mail, Smartphone, CheckCircle2, RefreshCw, Building2, FileText, KeyRound, Lock, MapPin, Phone, User } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import api, { getErrorMessage } from '../../../lib/api';
 import { registerSchema, RegisterFormData } from '../../../lib/validation';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
+import { AuthBrand } from '../../../components/layout/AuthShell';
 
 const REGISTRATION_KEY = 'insuraa_registration';
 
@@ -165,13 +166,11 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-lg space-y-6 bg-white p-8 rounded-2xl border border-slate-200 shadow-sm">
+    <div className="w-full flex justify-center">
+      <div className="w-full max-w-lg space-y-6 ins-auth-card">
         <div className="text-center space-y-2">
-          <div className="inline-flex w-12 h-12 rounded-xl bg-primary-600 text-white items-center justify-center shadow-md shadow-primary-500/20 mb-2">
-            <Shield className="w-6 h-6" />
-          </div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">Start your free trial</h2>
+          <AuthBrand />
+          <h2 className="text-[26px] font-semibold tracking-tight text-slate-900">Start your free trial</h2>
           <p className="text-xs text-slate-500">7 days free · 50 policies · 50 AI credits. Your company gets its own private database.</p>
           <p className="text-[12px] font-semibold text-primary-700" data-testid="register-step">
             Step {pending ? (status.emailVerified && status.phoneVerified ? 3 : 2) : 1} of 3: {pending ? (status.emailVerified && status.phoneVerified ? 'Create your company' : 'Verify email and mobile') : 'Your details'}
@@ -189,18 +188,18 @@ export default function RegisterPage() {
         {!pending ? (
           <form onSubmit={handleSubmit(onStart)} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input label="Full Name" placeholder="Asha Shah" error={errors.fullName?.message} {...register('fullName')} />
-              <Input label="Company Name" placeholder="Shah Insurance Brokers" error={errors.companyName?.message} {...register('companyName')} />
-              <Input label="Email" type="email" placeholder="you@company.in" error={errors.email?.message} {...register('email')} />
-              <Input label="Mobile Number" type="tel" placeholder="9876543210" error={errors.phone?.message} {...register('phone')} />
-              <Input label="Password" type="password" placeholder="At least 8 characters" error={errors.password?.message} {...register('password')} />
+              <Input label="Full Name" icon={User} placeholder="Asha Shah" error={errors.fullName?.message} {...register('fullName')} />
+              <Input label="Company Name" icon={Building2} placeholder="Shah Insurance Brokers" error={errors.companyName?.message} {...register('companyName')} />
+              <Input label="Email" icon={Mail} type="email" placeholder="you@company.in" error={errors.email?.message} {...register('email')} />
+              <Input label="Mobile Number" icon={Phone} type="tel" placeholder="9876543210" error={errors.phone?.message} {...register('phone')} />
+              <Input label="Password" icon={Lock} type="password" placeholder="At least 8 characters" error={errors.password?.message} {...register('password')} />
               <p className="text-[12px] text-slate-500 -mt-2">Already have an Insuraa account with this email? Your existing password stays the same; confirm the email to add the company to your account.</p>
-              <Input label="GST Number (optional)" placeholder="27ABCDE1234F1Z5" error={errors.gstNumber?.message} {...register('gstNumber')} />
+              <Input label="GST Number (optional)" icon={FileText} placeholder="27ABCDE1234F1Z5" error={errors.gstNumber?.message} {...register('gstNumber')} />
             </div>
-            <Input label="Company Address" placeholder="Building, street" error={errors.address?.line1?.message} {...register('address.line1')} />
+            <Input label="Company Address" icon={MapPin} placeholder="Building, street" error={errors.address?.line1?.message} {...register('address.line1')} />
             <Input label="Address Line 2 (optional)" placeholder="Area, landmark" error={errors.address?.line2?.message} {...register('address.line2')} />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Input label="Pincode" inputMode="numeric" placeholder="400001" error={errors.address?.pincode?.message} helperText={pinHint ?? undefined} {...register('address.pincode')} />
+              <Input label="Pincode" icon={MapPin} inputMode="numeric" placeholder="400001" error={errors.address?.pincode?.message} helperText={pinHint ?? undefined} {...register('address.pincode')} />
               <Input label="City" error={errors.address?.city?.message} {...register('address.city')} />
               <Input label="State" error={errors.address?.state?.message} {...register('address.state')} />
             </div>
@@ -232,7 +231,7 @@ export default function RegisterPage() {
                   <p className="text-emerald-700 flex items-center gap-1 mt-1"><CheckCircle2 className="w-3.5 h-3.5" /> Verified</p>
                 ) : (
                   <form onSubmit={verifyPhone} className="flex items-end gap-2 mt-2">
-                    <Input label="6-digit code" inputMode="numeric" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} />
+                    <Input label="6-digit code" icon={KeyRound} inputMode="numeric" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} />
                     <Button type="submit" size="sm" isLoading={busy} disabled={otp.length !== 6}>Verify</Button>
                     <button type="button" className="text-primary-600 underline pb-2" onClick={() => resend('sms')}>Send a new code</button>
                   </form>

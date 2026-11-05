@@ -19,7 +19,8 @@ import { useSearchParams } from 'next/navigation';
 import { FileText, Plus, Search, RefreshCw, UploadCloud, X, SlidersHorizontal, Download } from 'lucide-react';
 import api, { getErrorMessage } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
-import { InsuranceCompany, Policy, POLICY_TYPES } from '../../../types';
+import { InsuranceCompany, InsuranceTypeMaster, Policy } from '../../../types';
+import { masterTypeFor, useInsuranceTypes } from '../../../lib/masters';
 import { Card } from '../../../components/ui/Card';
 import { Button } from '../../../components/ui/Button';
 import { StatusBadge } from '../../../components/ui/Badge';
@@ -34,30 +35,27 @@ import { listInsurers } from '../../../lib/insurers';
 import { agentLabel, downloadExport, financialYears } from '../../../lib/workflow';
 import { formatCurrency, formatDate, cn } from '../../../lib/utils';
 import { fromPaise } from '../../../lib/validation';
+import { SearchSelect } from '../../../components/ui/SearchSelect';
+import { SortTh, type SortState } from '../../../components/ui/Table';
+import { control, controlSm } from '../../../lib/ui';
+import { Dropdown } from '../../../components/ui/Dropdown';
 
 const STATUSES = ['Draft', 'Active', 'Lapsed', 'Cancelled', 'Expired'];
 const PAGE_SIZES = [10, 20, 50, 100];
 
-/** Sub-products per product, as stored in policy.details (label shown, value sent). */
-const SUB_PRODUCTS: Record<string, { value: string; label: string }[]> = {
-  Health: [{ value: 'Single', label: 'Individual' }, { value: 'Floater', label: 'Family Floater' }, { value: 'Group', label: 'Group' }],
-  Motor: ['Package', 'Liability', 'Comprehensive', 'OD'].map((v) => ({ value: v, label: v })),
-  Other: ['Fire', 'Marine', 'Burglary', 'Travel', 'Home', 'Personal Accident', 'Liability', 'Engineering', 'Crop', 'Cyber', 'Other'].map((v) => ({ value: v, label: v })),
-};
-const SUB_PRODUCT_LABEL: Record<string, string> = { Single: 'Individual', Floater: 'Family Floater', Group: 'Group' };
-const subProductOf = (p: Policy) => {
-  const d = p.details ?? {};
-  if (p.type === 'Health') return SUB_PRODUCT_LABEL[String(d.health_cover_type ?? '')] ?? null;
-  if (p.type === 'Motor') return (d.motor_cover_type as string) ?? null;
-  return (d.policy_category as string) ?? null;
+/** A policy's sub-type name from the Insurance Type Master (its sub-type field in policy.details). */
+const subProductOf = (types: InsuranceTypeMaster[], p: Policy) => {
+  const t = masterTypeFor(types, p.insuranceTypeCode, p.type);
+  const value = t?.subTypeField ? String(p.details?.[t.subTypeField] ?? '') : '';
+  if (!value) return null;
+  return t!.subTypes.find((s) => s.code === value)?.name ?? value;
 };
 const lakh = (rupees: number) => (rupees >= 1e7 ? `₹${+(rupees / 1e7).toFixed(2)}Cr` : rupees >= 1e5 ? `₹${+(rupees / 1e5).toFixed(2)}L` : formatCurrency(rupees));
 
-type Filters = Record<'search' | 'status' | 'type' | 'subProduct' | 'agentId' | 'insuranceCompanyId' | 'imd' | 'fy' | 'issueFrom' | 'issueTo' | 'startFrom' | 'startTo' | 'endFrom' | 'endTo' | 'customerId' | 'familyGroupId', string>;
-const EMPTY: Filters = { search: '', status: '', type: '', subProduct: '', agentId: '', insuranceCompanyId: '', imd: '', fy: '', issueFrom: '', issueTo: '', startFrom: '', startTo: '', endFrom: '', endTo: '', customerId: '', familyGroupId: '' };
-const MORE_KEYS: (keyof Filters)[] = ['insuranceCompanyId', 'imd', 'fy', 'issueFrom', 'issueTo', 'startFrom', 'startTo', 'endFrom', 'endTo'];
+type Filters = Record<'search' | 'status' | 'insuranceType' | 'subProduct' | 'agentId' | 'insuranceCompanyId' | 'insurerGroupId' | 'imd' | 'fy' | 'issueFrom' | 'issueTo' | 'startFrom' | 'startTo' | 'endFrom' | 'endTo' | 'customerId' | 'familyGroupId', string>;
+const EMPTY: Filters = { search: '', status: '', insuranceType: '', subProduct: '', agentId: '', insuranceCompanyId: '', insurerGroupId: '', imd: '', fy: '', issueFrom: '', issueTo: '', startFrom: '', startTo: '', endFrom: '', endTo: '', customerId: '', familyGroupId: '' };
+const MORE_KEYS: (keyof Filters)[] = ['insuranceCompanyId', 'insurerGroupId', 'imd', 'fy', 'issueFrom', 'issueTo', 'startFrom', 'startTo', 'endFrom', 'endTo'];
 
-const control = 'h-10 rounded-xl border border-slate-900/[0.12] bg-white px-3 text-[13.5px] text-slate-800 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20';
 const lbl = 'block text-[12.5px] font-semibold text-slate-600 mb-1';
 
 function Policies() {
@@ -78,6 +76,9 @@ function Policies() {
     return () => clearTimeout(t);
   }, [typing]);
   const [page, setPage] = useState(1);
+  // Column sort, done by the server across all pages (off = newest first).
+  const [sort, setSort] = useState<SortState<PolicySortKey>>({ key: null, dir: 'asc' });
+  const onSort = (s: SortState<PolicySortKey>) => { setPage(1); setSort(s); };
   const [limit, setLimit] = useState(20);
   const [more, setMore] = useState(false);
   const [rows, setRows] = useState<Policy[]>([]);
@@ -89,6 +90,8 @@ function Policies() {
   const [insurers, setInsurers] = useState<InsuranceCompany[]>([]);
   const [action, setAction] = useState<{ kind: PolicyAction; policy: Policy } | null>(null);
   const isAgent = role === 'agent';
+  const types = useInsuranceTypes();
+  const groups = useMemo(() => [...new Map(insurers.filter((i) => i.catalog?.group).map((i) => [i.catalog!.group!.id, i.catalog!.group!])).values()].sort((a, b) => a.name.localeCompare(b.name)), [insurers]);
 
   useEffect(() => {
     if (can('policies.assign')) api.get('/v1/app/agents/options').then((r) => setAgents(r.data.data), () => setAgents([]));
@@ -97,7 +100,7 @@ function Policies() {
 
   const set = (k: keyof Filters, v: string) => {
     setPage(1);
-    setFilters((f) => ({ ...f, [k]: v, ...(k === 'type' ? { subProduct: '' } : {}) }));
+    setFilters((f) => ({ ...f, [k]: v, ...(k === 'insuranceType' ? { subProduct: '' } : {}) }));
   };
   const query = useMemo(() => Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== '')), [filters]);
   const moreCount = MORE_KEYS.filter((k) => filters[k]).length;
@@ -107,7 +110,7 @@ function Policies() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.get('/v1/app/policies', { params: { ...query, page, limit } });
+      const res = await api.get('/v1/app/policies', { params: { ...query, page, limit, ...(sort.key ? { sortBy: sort.key, sortDir: sort.dir } : {}) } });
       setRows(res.data.data);
       setMeta({ page: res.data.meta.page, totalPages: res.data.meta.totalPages || 1, total: res.data.meta.total });
     } catch (err) {
@@ -116,7 +119,7 @@ function Policies() {
     } finally {
       setLoading(false);
     }
-  }, [query, page, limit]);
+  }, [query, page, limit, sort]);
 
   useEffect(() => {
     load();
@@ -141,7 +144,7 @@ function Policies() {
     await load();
   };
 
-  const subProducts = filters.type ? (SUB_PRODUCTS[filters.type] ?? SUB_PRODUCTS.Other) : [];
+  const subProducts = (types.find((t) => t.code === filters.insuranceType)?.subTypes ?? []).map((s) => ({ value: s.code, label: s.name }));
 
   return (
     <div className="space-y-6">
@@ -171,25 +174,34 @@ function Policies() {
             <input aria-label="Search this list" value={typing.search} onChange={(e) => { setPage(1); setTyping((t) => ({ ...t, search: e.target.value })); }} placeholder="Policy number, insured name, insurance company or plan..." className={cn(control, 'w-full pl-9')} />
           </div>
           <div className="grid grid-cols-2 sm:flex gap-3">
-            <select aria-label="Product" value={filters.type} onChange={(e) => set('type', e.target.value)} className={control}>
+            <Dropdown aria-label="Product" value={filters.insuranceType} onChange={(e) => set('insuranceType', e.target.value)} className={control}>
               <option value="">All products</option>
-              {POLICY_TYPES.map((t) => <option key={t}>{t}</option>)}
-            </select>
-            <select aria-label="Sub-product" value={filters.subProduct} onChange={(e) => set('subProduct', e.target.value)} className={control} disabled={!filters.type} title={filters.type ? undefined : 'Choose a product first'}>
+              {types.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
+            </Dropdown>
+            <Dropdown aria-label="Sub-product" value={filters.subProduct} onChange={(e) => set('subProduct', e.target.value)} className={control} disabled={!subProducts.length} title={filters.insuranceType ? undefined : 'Choose a product first'}>
               <option value="">All sub-products</option>
               {subProducts.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </select>
-            <select aria-label="Status" value={filters.status} onChange={(e) => set('status', e.target.value)} className={control}>
+            </Dropdown>
+            <Dropdown aria-label="Status" value={filters.status} onChange={(e) => set('status', e.target.value)} className={control}>
               <option value="">All statuses</option>
               {STATUSES.map((s) => <option key={s}>{s}</option>)}
-            </select>
+            </Dropdown>
             {!isAgent && can('policies.assign') && (
-              <select aria-label="Agent" value={filters.agentId} onChange={(e) => set('agentId', e.target.value)} className={control}>
-                <option value="">All agents</option>
-                <option value="none">Not assigned</option>
-                {agents.map((a) => <option key={a._id} value={a._id}>{agentLabel(a)}</option>)}
-                {filters.agentId && filters.agentId !== 'none' && !agents.some((a) => a._id === filters.agentId) && <option value={filters.agentId}>Selected agent</option>}
-              </select>
+              <SearchSelect
+                aria-label="Agent"
+                value={filters.agentId}
+                onChange={(v) => set('agentId', v)}
+                className="w-[200px]"
+                clearable
+                searchable
+                emptyText="No agent matches"
+                options={[
+                  { value: '', label: 'All agents' },
+                  { value: 'none', label: 'Not assigned' },
+                  ...agents.map((a) => ({ value: a._id, label: agentLabel(a) })),
+                  ...(filters.agentId && filters.agentId !== 'none' && !agents.some((a) => a._id === filters.agentId) ? [{ value: filters.agentId, label: 'Selected agent' }] : []),
+                ]}
+              />
             )}
             <Button variant={more || moreCount ? 'secondary' : 'outline'} onClick={() => setMore((m) => !m)} aria-expanded={more}>
               <SlidersHorizontal className="w-4 h-4 mr-1.5" />More filters{moreCount ? ` (${moreCount})` : ''}
@@ -201,10 +213,22 @@ function Policies() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-900/[0.06]">
             <div>
               <label htmlFor="f-insurer" className={lbl}>Insurance company</label>
-              <select id="f-insurer" value={filters.insuranceCompanyId} onChange={(e) => set('insuranceCompanyId', e.target.value)} className={cn(control, 'w-full')}>
-                <option value="">All companies</option>
-                {insurers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              <SearchSelect
+                id="f-insurer"
+                value={filters.insuranceCompanyId}
+                onChange={(v) => set('insuranceCompanyId', v)}
+                className="w-full"
+                clearable
+                emptyText="No insurance company matches"
+                options={[{ value: '', label: 'All companies' }, ...insurers.map((c) => ({ value: c.id, label: c.name }))]}
+              />
+            </div>
+            <div>
+              <label htmlFor="f-group" className={lbl}>Insurer group</label>
+              <Dropdown id="f-group" value={filters.insurerGroupId} onChange={(e) => set('insurerGroupId', e.target.value)} className={cn(control, 'w-full')}>
+                <option value="">All groups</option>
+                {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </Dropdown>
             </div>
             <div>
               <label htmlFor="f-imd" className={lbl}>IMD / broker</label>
@@ -212,10 +236,10 @@ function Policies() {
             </div>
             <div>
               <label htmlFor="f-fy" className={lbl}>Financial year (by issue date)</label>
-              <select id="f-fy" value={filters.fy} onChange={(e) => set('fy', e.target.value)} className={cn(control, 'w-full')}>
+              <Dropdown id="f-fy" value={filters.fy} onChange={(e) => set('fy', e.target.value)} className={cn(control, 'w-full')}>
                 <option value="">Any year</option>
                 {financialYears().map((y) => <option key={y} value={y}>FY {y}</option>)}
-              </select>
+              </Dropdown>
             </div>
             <div className="hidden lg:block" />
             {([['issue', 'Issue date'], ['start', 'Start date'], ['end', 'End date']] as const).map(([k, text]) => (
@@ -243,28 +267,28 @@ function Policies() {
       )}
 
       <Card className="p-0 overflow-x-auto">
-        <table className="w-full text-left text-[13px] whitespace-nowrap">
-          <thead className="bg-slate-100/70 text-slate-500 font-semibold text-[13px] border-b border-slate-900/[0.06]">
+        <table className="ins-table w-full text-left text-[13px] whitespace-nowrap">
+          <thead>
             <tr>
-              <th className="py-3 px-4">Policy no.</th>
+              <SortTh className="py-3 px-4" label="Policy no." sortKey="policyNumber" sort={sort} onSort={onSort} />
               <th className="py-3 px-4">Insured name</th>
-              <th className="py-3 px-4">Insurance company</th>
+              <SortTh className="py-3 px-4" label="Insurance company" sortKey="insurer" sort={sort} onSort={onSort} />
               <th className="py-3 px-4">Product</th>
               <th className="py-3 px-4">Sub-product</th>
               {!isAgent && <th className="py-3 px-4">Agent</th>}
               <th className="py-3 px-4">Broker / IMD</th>
               <th className="py-3 px-4">Reference by</th>
-              <th className="py-3 px-4 text-right">Gross premium</th>
-              <th className="py-3 px-4 text-right">Sum insured</th>
+              <SortTh className="py-3 px-4" label="Gross premium" sortKey="premiumPaise" sort={sort} onSort={onSort} align="right" />
+              <SortTh className="py-3 px-4" label="Sum insured" sortKey="sumInsuredPaise" sort={sort} onSort={onSort} align="right" />
               <th className="py-3 px-4">Reg. no.</th>
-              <th className="py-3 px-4">Issue date</th>
-              <th className="py-3 px-4">Start date</th>
-              <th className="py-3 px-4">End date</th>
-              <th className="py-3 px-4">Status</th>
+              <SortTh className="py-3 px-4" label="Issue date" sortKey="issueDate" sort={sort} onSort={onSort} />
+              <SortTh className="py-3 px-4" label="Start date" sortKey="startDate" sort={sort} onSort={onSort} />
+              <SortTh className="py-3 px-4" label="End date" sortKey="endDate" sort={sort} onSort={onSort} />
+              <SortTh className="py-3 px-4" label="Status" sortKey="status" sort={sort} onSort={onSort} />
               <th className="py-3 px-4 sticky right-0 bg-slate-100">Action</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-900/[0.06]">
+          <tbody>
             {loading ? (
               Array.from({ length: 5 }, (_, i) => (
                 <tr key={i} aria-hidden="true">
@@ -281,8 +305,8 @@ function Policies() {
                   <td className="py-3 px-4"><Link href={`/policies/${p._id}`} className="font-mono font-semibold text-primary-700 bg-primary-50 border border-primary-100 rounded px-2 py-0.5 hover:underline">{p.policyNumber}</Link></td>
                   <td className="py-3 px-4 font-medium text-slate-900">{p.customer?.name ?? '—'}</td>
                   <td className="py-3 px-4 text-slate-700">{p.insurer}</td>
-                  <td className="py-3 px-4"><span className="rounded bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 font-semibold uppercase text-[12px]">{p.type}</span></td>
-                  <td className="py-3 px-4 text-slate-600">{subProductOf(p) ?? '—'}</td>
+                  <td className="py-3 px-4"><span className="rounded bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 font-semibold uppercase text-[12px]">{types.find((t) => t.code === p.insuranceTypeCode)?.name ?? p.type}</span></td>
+                  <td className="py-3 px-4 text-slate-600">{subProductOf(types, p) ?? '—'}</td>
                   {!isAgent && <td className="py-3 px-4 text-slate-700">{p.agent ? agentLabel(p.agent) : <span className="text-slate-400">Not assigned</span>}</td>}
                   <td className="py-3 px-4 text-slate-700">{p.intermediary?.name ?? p.imdName ?? '—'}</td>
                   <td className="py-3 px-4 text-slate-600">{p.referenceBy ?? '—'}</td>
@@ -310,9 +334,9 @@ function Policies() {
         <span className="flex items-center gap-2">
           {meta.total} polic{meta.total === 1 ? 'y' : 'ies'} ·
           <label htmlFor="page-size">Show</label>
-          <select id="page-size" value={limit} onChange={(e) => { setPage(1); setLimit(Number(e.target.value)); }} className="h-8 rounded-lg border border-slate-900/[0.12] bg-white px-2">
+          <Dropdown id="page-size" value={limit} onChange={(e) => { setPage(1); setLimit(Number(e.target.value)); }} className={controlSm}>
             {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
+          </Dropdown>
           per page
         </span>
         <div className="flex items-center gap-2">
@@ -337,6 +361,8 @@ function Policies() {
     </div>
   );
 }
+
+type PolicySortKey = 'policyNumber' | 'insurer' | 'premiumPaise' | 'sumInsuredPaise' | 'issueDate' | 'startDate' | 'endDate' | 'status';
 
 export default function PoliciesPage() {
   return (

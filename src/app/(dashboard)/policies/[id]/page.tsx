@@ -81,7 +81,7 @@ const CardTitle = ({ icon: Icon, title, right }: { icon: React.ElementType; titl
 const Item = ({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) => (
   <div className="min-w-0">
     <p className="text-[12px] uppercase tracking-wider text-slate-400">{label}</p>
-    <p className={cn('text-sm text-slate-900 break-words', mono && 'font-mono')}>{value === null || value === undefined || value === '' ? <span className="text-slate-300">—</span> : value}</p>
+    <p className={cn('text-sm text-slate-900 break-words', mono && 'font-mono')}>{value === null || value === undefined || value === '' ? <span className="text-slate-400">—</span> : value}</p>
   </div>
 );
 const Tile = ({ label, value }: { label: string; value: React.ReactNode }) => (

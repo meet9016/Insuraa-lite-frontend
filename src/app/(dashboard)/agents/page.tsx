@@ -29,8 +29,10 @@ import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { useToast } from '../../../components/ui/Toast';
 import { CreateSubAgentModal, EditAgentModal } from '../../../components/agents/AgentForm';
+import { control } from '../../../lib/ui';
+import { SortTh, useSort } from '../../../components/ui/Table';
+import { Dropdown } from '../../../components/ui/Dropdown';
 
-const control = 'h-10 rounded-xl border border-slate-900/[0.12] bg-white px-3 text-[13.5px] text-slate-800';
 const VIEW_KEY = 'insuraa.agents.view';
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
 
@@ -96,7 +98,15 @@ export default function AgentsPage() {
     return { all: list.length, active: list.filter((a) => a.status === 'active').length, sub: list.filter((a) => a.parent).length, login: list.filter((a) => a.login === 'active').length };
   }, [agents]);
   const pages = Math.max(1, Math.ceil((agents?.length ?? 0) / pageSize));
-  const shown = (agents ?? []).slice((page - 1) * pageSize, page * pageSize);
+  const { sorted, sort, setSort } = useSort(agents, {
+    name: (a) => a.name,
+    code: (a) => a.profile?.agentCode,
+    policies: (a) => a.stats.activePolicies,
+    premium: (a) => a.stats.premiumPaise,
+    due: (a) => (a.stats.commission.Pending?.payoutPaise ?? 0) + (a.stats.commission.Approved?.payoutPaise ?? 0),
+    joined: (a) => (a.joinedAt ? new Date(a.joinedAt) : null),
+  });
+  const shown = sorted.slice((page - 1) * pageSize, page * pageSize);
   const filtered = search.trim() || status !== 'all' || kind !== 'all';
 
   const toggle = async () => {
@@ -160,16 +170,16 @@ export default function AgentsPage() {
           <input aria-label="Search agents" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, mobile, email, agent code or pincode" className={`${control} w-full pl-9`} />
         </div>
         <div className="flex flex-wrap gap-3">
-          <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={control}>
+          <Dropdown aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={control}>
             <option value="all">All statuses</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
-          </select>
-          <select aria-label="Type" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className={control}>
+          </Dropdown>
+          <Dropdown aria-label="Type" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className={control}>
             <option value="all">Agents and sub-agents</option>
             <option value="main">Main agents</option>
             <option value="sub">Sub-agents</option>
-          </select>
+          </Dropdown>
           <div role="group" aria-label="View" className="inline-flex rounded-xl border border-slate-900/[0.12] bg-white p-0.5">
             <button type="button" aria-pressed={view === 'grid'} onClick={() => chooseView('grid')} className={cn('inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold', view === 'grid' ? 'bg-primary-600 text-white' : 'text-slate-600 hover:bg-slate-100')}><LayoutGrid className="w-4 h-4" />Grid</button>
             <button type="button" aria-pressed={view === 'table'} onClick={() => chooseView('table')} className={cn('inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold', view === 'table' ? 'bg-primary-600 text-white' : 'text-slate-600 hover:bg-slate-100')}><List className="w-4 h-4" />Table</button>
@@ -216,26 +226,26 @@ export default function AgentsPage() {
         </div>
       ) : (
         <Card className="p-0 overflow-x-auto">
-          <table className="w-full text-left text-[13px] whitespace-nowrap">
-            <thead className="bg-slate-100/70 text-slate-500 font-semibold border-b border-slate-900/[0.06]">
+          <table className="ins-table w-full text-left text-[13px] whitespace-nowrap">
+            <thead>
               <tr>
-                <th className="py-3 px-4">Agent</th>
+                <SortTh className="py-3 px-4" label="Agent" sortKey="name" sort={sort} onSort={setSort} />
                 <th className="py-3 px-4">Reports to</th>
-                <th className="py-3 px-4">Agent code</th>
+                <SortTh className="py-3 px-4" label="Agent code" sortKey="code" sort={sort} onSort={setSort} />
                 <th className="py-3 px-4">Mobile</th>
                 <th className="py-3 px-4">Pincode</th>
                 <th className="py-3 px-4">Login</th>
                 <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Policies</th>
-                <th className="py-3 px-4 text-right">Premium</th>
-                <th className="py-3 px-4 text-right">Commission due</th>
-                <th className="py-3 px-4">Joined</th>
+                <SortTh className="py-3 px-4" align="right" label="Policies" sortKey="policies" sort={sort} onSort={setSort} />
+                <SortTh className="py-3 px-4" align="right" label="Premium" sortKey="premium" sort={sort} onSort={setSort} />
+                <SortTh className="py-3 px-4" align="right" label="Commission due" sortKey="due" sort={sort} onSort={setSort} />
+                <SortTh className="py-3 px-4" label="Joined" sortKey="joined" sort={sort} onSort={setSort} />
                 <th className="py-3 px-4" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-900/[0.06]">
+            <tbody>
               {shown.map((a) => (
-                <tr key={a.userId} className="hover:bg-slate-100/60">
+                <tr key={a.userId}>
                   <td className="py-3 px-4"><Link href={`/agents/${a.userId}`} className="font-semibold text-slate-900 hover:underline">{a.name}</Link><span className="block text-slate-500">{a.email || '—'}</span></td>
                   <td className="py-3 px-4 text-slate-700">{a.parent?.name ?? (a.subAgentCount ? `Main · ${a.subAgentCount} sub` : 'Agency')}</td>
                   <td className="py-3 px-4 font-mono text-slate-700">{a.profile?.agentCode ?? '—'}</td>
@@ -260,9 +270,9 @@ export default function AgentsPage() {
           <span>Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, agents.length)} of {agents.length}</span>
           <div className="flex items-center gap-2">
             <label htmlFor="agents-page-size">Show</label>
-            <select id="agents-page-size" value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} className={control}>
+            <Dropdown id="agents-page-size" value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} className={control}>
               {[12, 24, 48].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
+            </Dropdown>
             <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
             <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Next</Button>
           </div>

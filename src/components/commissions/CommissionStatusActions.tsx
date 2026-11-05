@@ -13,6 +13,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useToast } from '../ui/Toast';
+import { field } from '../../lib/ui';
 
 const ACTIONS: Record<CommissionStatus, { to: CommissionStatus; label: string; tone: 'primary' | 'danger' }[]> = {
   Pending: [{ to: 'Approved', label: 'Approve', tone: 'primary' }, { to: 'Cancelled', label: 'Cancel', tone: 'danger' }],
@@ -21,7 +22,6 @@ const ACTIONS: Record<CommissionStatus, { to: CommissionStatus; label: string; t
   Cancelled: [],
 };
 
-const field = 'w-full h-10 rounded-xl border border-slate-900/[0.12] bg-white px-3 text-[13.5px]';
 
 export const CommissionStatusActions = ({ commission, onChanged, size = 'sm' }: { commission: Commission; onChanged: () => void; size?: 'sm' | 'md' }) => {
   const { can } = useAuth();

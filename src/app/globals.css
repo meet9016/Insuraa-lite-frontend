@@ -119,6 +119,7 @@
   --shadow: 0 1px 2px rgb(22 26 25 / 0.04), 0 10px 26px -18px rgb(22 26 25 / 0.22);
   --shadow-lg: 0 2px 6px rgb(22 26 25 / 0.07), 0 28px 60px -24px rgb(22 26 25 / 0.32);
   --tile-ink: 22 26 25;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23505756' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
   /* Older --ins-* names, kept for the screens that use them. */
   --ins-canvas: rgb(var(--c-slate-50));
@@ -247,7 +248,203 @@
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 30px -16px rgb(0 0 0 / 0.6);
   --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.4), 0 30px 70px -24px rgb(0 0 0 / 0.8);
   --tile-ink: 238 241 240;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b2bab8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: dark;
+}
+
+/*
+ * Public home page (src/app/page.tsx, wrapped in .ins-mkt).
+ * The page keeps its own look; its fixed brand colours (navy text, pale blue and green panels) are
+ * variables here with a dark-mode version, so it follows the theme like the app does.
+ * .ins-force-light: blocks designed dark on purpose (footer, navy cards, solid brand buttons, the
+ * white banner image strip) keep exactly their light-theme colours in both themes.
+ */
+.ins-mkt {
+  --mkt-navy: 45 53 145;
+  --mkt-indigo: 67 56 202;
+  --mkt-green-ink: 4 120 87;
+  --mkt-surface: #fafcff;
+  --mkt-surface-2: #fbfcfe;
+  --mkt-blue-50: #eff6ff;
+  --mkt-blue-50b: rgb(240 246 255 / 0.7);
+  --mkt-sky-50: #eaf5fe;
+  --mkt-indigo-50: #eef2ff;
+  --mkt-green-50: #e6fcf2;
+  --mkt-blue-100: #dbeafe;
+  --mkt-sky-100: #d1e9ff;
+  --mkt-indigo-100: #e0e7ff;
+  --mkt-green-200: rgb(167 243 208 / 0.6);
+}
+[data-theme='dark'] .ins-mkt {
+  --mkt-navy: 165 175 248;
+  --mkt-indigo: 170 164 250;
+  --mkt-green-ink: 111 214 170;
+  --mkt-surface: #141918;
+  --mkt-surface-2: #151b1a;
+  --mkt-blue-50: #172033;
+  --mkt-blue-50b: rgb(23 32 51 / 0.7);
+  --mkt-sky-50: #15243a;
+  --mkt-indigo-50: #1e2140;
+  --mkt-green-50: #13291f;
+  --mkt-blue-100: #26344f;
+  --mkt-sky-100: #24395a;
+  --mkt-indigo-100: #2c3060;
+  --mkt-green-200: rgb(47 108 78 / 0.6);
+}
+.ins-force-light,
+[data-theme='dark'] .ins-force-light {
+  --c-slate-50: 247 246 242;
+  --c-slate-100: 240 239 234;
+  --c-slate-200: 229 228 222;
+  --c-slate-300: 212 211 204;
+  --c-slate-400: 112 119 117;
+  --c-slate-500: 80 87 86;
+  --c-slate-600: 75 82 81;
+  --c-slate-700: 53 59 58;
+  --c-slate-800: 36 41 40;
+  --c-slate-900: 22 26 25;
+  --c-slate-950: 14 17 16;
+  --c-primary-50: 232 243 242;
+  --c-primary-100: 208 232 230;
+  --c-primary-200: 168 213 209;
+  --c-primary-300: 113 187 180;
+  --c-primary-400: 59 158 150;
+  --c-primary-500: 19 135 127;
+  --c-primary-600: 11 122 115;
+  --c-primary-700: 8 102 95;
+  --c-primary-800: 10 82 77;
+  --c-primary-900: 12 68 64;
+  --c-primary-950: 5 41 39;
+  --c-emerald-50: 236 253 245;
+  --c-emerald-100: 209 250 229;
+  --c-emerald-200: 167 243 208;
+  --c-emerald-300: 110 231 183;
+  --c-emerald-400: 52 211 153;
+  --c-emerald-500: 16 185 129;
+  --c-emerald-600: 5 150 105;
+  --c-emerald-700: 4 120 87;
+  --c-emerald-800: 6 95 70;
+  --c-emerald-900: 6 78 59;
+  --c-emerald-950: 2 44 34;
+  --c-rose-50: 255 241 242;
+  --c-rose-100: 255 228 230;
+  --c-rose-200: 254 205 211;
+  --c-rose-300: 253 164 175;
+  --c-rose-400: 251 113 133;
+  --c-rose-500: 244 63 94;
+  --c-rose-600: 225 29 72;
+  --c-rose-700: 190 18 60;
+  --c-rose-800: 159 18 57;
+  --c-rose-900: 136 19 55;
+  --c-rose-950: 76 5 25;
+  --c-amber-50: 255 251 235;
+  --c-amber-100: 254 243 199;
+  --c-amber-200: 253 230 138;
+  --c-amber-300: 252 211 77;
+  --c-amber-400: 251 191 36;
+  --c-amber-500: 245 158 11;
+  --c-amber-600: 217 119 6;
+  --c-amber-700: 180 83 9;
+  --c-amber-800: 146 64 14;
+  --c-amber-900: 120 53 15;
+  --c-amber-950: 69 26 3;
+  --c-sky-50: 240 249 255;
+  --c-sky-100: 224 242 254;
+  --c-sky-200: 186 230 253;
+  --c-sky-300: 125 211 252;
+  --c-sky-400: 56 189 248;
+  --c-sky-500: 14 165 233;
+  --c-sky-600: 2 132 199;
+  --c-sky-700: 3 105 161;
+  --c-sky-800: 7 89 133;
+  --c-sky-900: 12 74 110;
+  --c-sky-950: 8 47 73;
+  --c-blue-50: 239 246 255;
+  --c-blue-100: 219 234 254;
+  --c-blue-200: 191 219 254;
+  --c-blue-300: 147 197 253;
+  --c-blue-400: 96 165 250;
+  --c-blue-500: 59 130 246;
+  --c-blue-600: 37 99 235;
+  --c-blue-700: 29 78 216;
+  --c-blue-800: 30 64 175;
+  --c-blue-900: 30 58 138;
+  --c-blue-950: 23 37 84;
+  --c-violet-50: 245 243 255;
+  --c-violet-100: 237 233 254;
+  --c-violet-200: 221 214 254;
+  --c-violet-300: 196 181 253;
+  --c-violet-400: 167 139 250;
+  --c-violet-500: 139 92 246;
+  --c-violet-600: 124 58 237;
+  --c-violet-700: 109 40 217;
+  --c-violet-800: 91 33 182;
+  --c-violet-900: 76 29 149;
+  --c-violet-950: 46 16 101;
+  --c-white: 253 253 251;
+  --c-tile-1: 255 226 209;
+  --c-tile-2: 216 236 238;
+  --c-tile-3: 251 234 168;
+  --c-tile-4: 233 232 227;
+  --line: rgb(var(--c-slate-900) / 0.08);
+  --line-2: rgb(var(--c-slate-900) / 0.15);
+  --shadow: 0 1px 2px rgb(22 26 25 / 0.04), 0 10px 26px -18px rgb(22 26 25 / 0.22);
+  --shadow-lg: 0 2px 6px rgb(22 26 25 / 0.07), 0 28px 60px -24px rgb(22 26 25 / 0.32);
+  --tile-ink: 22 26 25;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23505756' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  /* Older --ins-* names, kept for the screens that use them. */
+  --ins-canvas: rgb(var(--c-slate-50));
+  --ins-canvas-tint: rgb(var(--c-slate-100));
+  --ins-surface: rgb(var(--c-white));
+  --ins-surface-solid: rgb(var(--c-white));
+  --ins-surface-sunken: rgb(var(--c-slate-100));
+  --ins-ink: rgb(var(--c-slate-900));
+  --ins-muted: rgb(var(--c-slate-500));
+  --ins-faint: rgb(var(--c-slate-400));
+  --ins-line: var(--line);
+  --ins-line-strong: var(--line-2);
+  --ins-accent: rgb(var(--c-primary-600));
+  --ins-accent-strong: rgb(var(--c-primary-700));
+  --ins-accent-soft: rgb(var(--c-primary-50));
+  --ins-on-accent: rgb(var(--c-white));
+  --ins-info: rgb(var(--c-sky-700));
+  --ins-info-soft: rgb(var(--c-sky-50));
+  --ins-warn: rgb(var(--c-amber-700));
+  --ins-warn-soft: rgb(var(--c-amber-50));
+  --ins-danger: rgb(var(--c-rose-700));
+  --ins-danger-soft: rgb(var(--c-rose-50));
+  --ins-radius-card: 20px;
+  --ins-radius-tile: 14px;
+  --ins-shadow: var(--shadow);
+  --ins-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: light;
+  --mkt-navy: 45 53 145;
+  --mkt-indigo: 67 56 202;
+  --mkt-green-ink: 4 120 87;
+  --mkt-surface: #fafcff;
+  --mkt-surface-2: #fbfcfe;
+  --mkt-blue-50: #eff6ff;
+  --mkt-blue-50b: rgb(240 246 255 / 0.7);
+  --mkt-sky-50: #eaf5fe;
+  --mkt-indigo-50: #eef2ff;
+  --mkt-green-50: #e6fcf2;
+  --mkt-blue-100: #dbeafe;
+  --mkt-sky-100: #d1e9ff;
+  --mkt-indigo-100: #e0e7ff;
+  --mkt-green-200: rgb(167 243 208 / 0.6);
+}
+
+/* Sign-in fields: a little taller and rounder than in the app (beats the h-10 utility). */
+.ins-auth-card input:not([type='checkbox']):not([type='radio']) {
+  height: 2.875rem;
+  border-radius: 0.875rem;
+}
+.ins-auth-card button[type='submit']:not(:disabled) {
+  height: 2.875rem;
+  border-radius: 0.875rem;
+  background-image: linear-gradient(90deg, rgb(var(--c-primary-700)), rgb(var(--c-primary-500)));
+  box-shadow: 0 10px 24px -12px rgb(var(--c-primary-600) / 0.7);
 }
 
 html {
@@ -259,6 +456,37 @@ body {
   background: rgb(var(--c-slate-50));
   font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   min-height: 100vh;
+}
+
+/*
+ * Dropdowns: every native <select> gets the same arrow, padding and theme colours for its option
+ * list (the control's box comes from lib/ui.ts). Long, searchable lists use
+ * components/ui/SearchSelect.tsx, which follows the same look.
+ */
+@layer base {
+  select:not([multiple]):not([size]) {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: var(--select-chevron);
+    background-repeat: no-repeat;
+    background-position: right 0.7rem center;
+    background-size: 16px 16px;
+    padding-right: 2.25rem !important;
+    cursor: pointer;
+    text-overflow: ellipsis;
+  }
+  select:disabled {
+    cursor: not-allowed;
+    opacity: 0.85;
+  }
+  select option,
+  select optgroup {
+    background-color: rgb(var(--c-white));
+    color: rgb(var(--c-slate-900));
+  }
+  select option:disabled {
+    color: rgb(var(--c-slate-400));
+  }
 }
 
 ::selection {
@@ -313,6 +541,65 @@ body {
   .ins-fade-in {
     animation: ins-fade-in 0.45s var(--ins-ease) both;
   }
+  /*
+   * Sign-in screens (components/layout/AuthShell.tsx). .ins-auth-card is each page's card:
+   * soft glass surface, large radius, roomy padding, taller fields and a gradient main button.
+   */
+  .ins-auth-card {
+    background: rgb(var(--c-white) / 0.92);
+    border-radius: 28px;
+    padding: 2rem 1.5rem;
+    box-shadow: inset 0 0 0 1px var(--line), var(--shadow-lg);
+    backdrop-filter: blur(14px);
+  }
+  @media (min-width: 640px) {
+    .ins-auth-card {
+      padding: 2.5rem 2.5rem 2.25rem;
+    }
+  }
+  /* Dropdown lists: a quick pop so the list is usable at once. */
+  .ins-pop {
+    animation: ins-fade-in 0.12s ease-out both;
+  }
+
+  /*
+   * Tables (.ins-table on <table>): one header band, one row height, hairline separators, a soft
+   * row hover, numbers right-aligned with even digits. Cells keep their py-3 px-4 padding;
+   * sortable headers use components/ui/Table.tsx (SortTh).
+   */
+  .ins-table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .ins-table thead th {
+    background: rgb(var(--c-slate-100));
+    color: rgb(var(--c-slate-500));
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .ins-table tbody td {
+    vertical-align: middle;
+    border-top: 1px solid var(--line);
+  }
+  .ins-table tbody tr:first-child td {
+    border-top: 0;
+  }
+  .ins-table tbody tr {
+    transition: background-color 0.12s ease;
+  }
+  .ins-table tbody tr:hover {
+    background: rgb(var(--c-slate-100) / 0.6);
+  }
+  .ins-table tbody tr[aria-hidden='true']:hover,
+  .ins-table tbody tr:only-child:hover {
+    background: transparent;
+  }
+  .ins-table .text-right {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 @keyframes ins-fade-in {
@@ -326,11 +613,60 @@ body {
   }
 }
 
+/*
+ * Theme switch (src/lib/theme.ts). The switch runs as a View Transition: the browser keeps a picture
+ * of the old screen, applies the new theme underneath and cross-fades the two in 320ms. Everything on
+ * screen (surfaces, text, borders, shadows, inputs, tables, charts, open modals and menus) moves
+ * together and the page is not repainted each frame. data-theme-switching is on <html> only while
+ * the swap is captured: element transitions (hover colours) are off then, so the new picture shows
+ * the final colours. The top-bar Sun / Moon (.ins-theme-icon) has its own short turn-and-fade.
+ * A click on a theme button during the fade still counts (src/lib/theme.ts passes it on).
+ */
+html[data-theme-switching] *,
+html[data-theme-switching] *::before,
+html[data-theme-switching] *::after {
+  transition: none !important;
+}
+.ins-theme-icon {
+  view-transition-name: ins-theme-icon;
+}
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-group(ins-theme-icon) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(ins-theme-icon) {
+  animation: ins-theme-icon-out 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+::view-transition-new(ins-theme-icon) {
+  animation: ins-theme-icon-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ins-theme-icon-out {
+  to {
+    opacity: 0;
+    transform: rotate(40deg) scale(0.85);
+  }
+}
+@keyframes ins-theme-icon-in {
+  from {
+    opacity: 0;
+    transform: rotate(-40deg) scale(0.85);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ins-fade-in {
+  .ins-fade-in,
+  .ins-pop {
     animation: none;
   }
   * {
     transition-duration: 0.01ms !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

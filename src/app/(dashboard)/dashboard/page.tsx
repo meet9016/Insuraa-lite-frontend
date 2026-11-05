@@ -179,7 +179,7 @@ const Empty = ({ children }: { children: React.ReactNode }) => <p className="tex
 
 const SHORTCUTS: { href: string; title: string; text: string; icon: typeof Files; permission?: Permission }[] = [
   { href: '/policies/upload', title: 'Upload policy PDFs', text: 'The AI reads them and fills in the policy for you.', icon: UploadCloud, permission: 'policies.create' },
-  { href: '/customers/new', title: 'Add a customer', text: 'Name and mobile are enough to start.', icon: Users, permission: 'customers.create' },
+  { href: '/customers?new=1', title: 'Add a customer', text: 'Name and mobile are enough to start.', icon: Users, permission: 'customers.create' },
   { href: '/policies/new', title: 'Enter a policy by hand', text: 'For policies without a PDF.', icon: FileText, permission: 'policies.create' },
 ];
 
@@ -256,7 +256,7 @@ export default function DashboardPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {can('customers.create') && (
-            <Link href="/customers/new" className="inline-flex items-center gap-2 h-10 rounded-full bg-white shadow-card px-4 text-[13px] font-semibold text-slate-800 hover:bg-slate-100">
+            <Link href="/customers?new=1" className="inline-flex items-center gap-2 h-10 rounded-full bg-white shadow-card px-4 text-[13px] font-semibold text-slate-800 hover:bg-slate-100">
               <Plus className="w-4 h-4" /> New customer
             </Link>
           )}

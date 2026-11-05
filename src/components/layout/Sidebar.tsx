@@ -3,9 +3,9 @@
  *
  * Layout, top to bottom:
  *   brand ·
- *   Menu (Dashboard, My Policies → All Policies / Upload Policy, Follow-ups, Commissions, Customers,
+ *   Menu (Dashboard, My Policies → All Policies / Upload Policy, Follow-ups, Commissions, Customer Book,
  *   Family groups) ·
- *   Workspace (Agents, Staff, Team, Billing, Settings, Documents — coming soon) ·
+ *   Workspace (Agents, Insurance companies, Staff, Team, Billing, Settings) ·
  *   footer: the user's name and role, theme switch and sign out.
  * Items are shown only when the user's permissions in THIS workspace allow them (visibility only;
  * the backend enforces every permission).
@@ -15,7 +15,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Users, UserCog, FileText, IdCard, CreditCard, Settings, LogOut, Shield, LayoutDashboard, ChevronDown, UploadCloud, Files, FolderOpen, X, CalendarClock, IndianRupee, Home, BadgeCheck } from 'lucide-react';
+import { Users, UserCog, FileText, IdCard, CreditCard, Settings, LogOut, Shield, LayoutDashboard, ChevronDown, UploadCloud, Files, X, CalendarClock, IndianRupee, Home, BadgeCheck, Building2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/utils';
 import { Permission } from '../../types';
@@ -43,12 +43,13 @@ const MENU: Item[] = [
   },
   { name: 'Follow-ups', href: '/follow-ups', icon: CalendarClock, permission: 'followups.read' },
   { name: 'Commissions', href: '/commissions', icon: IndianRupee, permission: 'commissions.read' },
-  { name: 'Customers', href: '/customers', icon: Users, permission: 'customers.read' },
+  { name: 'Customer Book', href: '/customers', icon: Users, permission: 'customers.read' },
   { name: 'Family groups', href: '/family-groups', icon: Home, permission: 'familyGroups.read' },
 ];
 
 const WORKSPACE: Leaf[] = [
   { name: 'Agents', href: '/agents', icon: BadgeCheck, permission: 'agents.read' },
+  { name: 'Insurance companies', href: '/insurers', icon: Building2, permission: 'policies.create' },
   { name: 'Staff', href: '/staff', icon: IdCard, permission: 'staff.read' },
   { name: 'Team', href: '/team', icon: UserCog, permission: 'team.read' },
   { name: 'Billing', href: '/billing', icon: CreditCard },
@@ -147,11 +148,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           <div className="py-4 space-y-0.5">
             <SectionHead>Workspace</SectionHead>
             {workspace.map((w) => leaf(w))}
-            <div className="flex h-10 items-center gap-3 rounded-xl px-3.5 text-[13.5px] font-semibold text-slate-400 cursor-not-allowed" aria-disabled="true" title="Documents is coming soon">
-              <FolderOpen className="w-[18px] h-[18px]" />
-              <span>Documents</span>
-              <span className="ins-pill bg-slate-100 text-slate-500 ml-auto">Soon</span>
-            </div>
           </div>
         </nav>
 

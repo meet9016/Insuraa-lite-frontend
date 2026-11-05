@@ -187,18 +187,18 @@ export default function AgentPage() {
       {(agent.subAgents ?? []).length > 0 && (
         <Card className="p-0 overflow-x-auto">
           <h2 className="px-5 pt-5 pb-3 text-[15px] font-semibold text-slate-900">Sub-agents ({agent.subAgents!.length})</h2>
-          <table className="w-full text-left text-[13px] whitespace-nowrap">
-            <thead className="bg-slate-100/70 text-slate-500 font-semibold border-y border-slate-900/[0.06]">
-              <tr><th className="py-2.5 px-4">Sub-agent</th><th className="py-2.5 px-4">Agent code</th><th className="py-2.5 px-4">Status</th><th className="py-2.5 px-4 text-right">Policies</th><th className="py-2.5 px-4 text-right">Premium</th></tr>
+          <table className="ins-table w-full text-left text-[13px] whitespace-nowrap">
+            <thead>
+              <tr><th className="py-3 px-4">Sub-agent</th><th className="py-3 px-4">Agent code</th><th className="py-3 px-4">Status</th><th className="py-3 px-4 text-right">Policies</th><th className="py-3 px-4 text-right">Premium</th></tr>
             </thead>
-            <tbody className="divide-y divide-slate-900/[0.06]">
+            <tbody>
               {agent.subAgents!.map((s) => (
                 <tr key={s.userId}>
-                  <td className="py-2.5 px-4"><Link href={`/agents/${s.userId}`} className="font-semibold text-primary-700 hover:underline">{s.name}</Link></td>
-                  <td className="py-2.5 px-4 font-mono">{s.agentCode ?? '—'}</td>
-                  <td className="py-2.5 px-4"><Badge variant={s.status === 'active' ? 'success' : 'neutral'}>{s.status === 'active' ? 'Active' : 'Inactive'}</Badge></td>
-                  <td className="py-2.5 px-4 text-right tabular-nums">{s.stats.policies}</td>
-                  <td className="py-2.5 px-4 text-right tabular-nums">{inr(s.stats.premiumPaise)}</td>
+                  <td className="py-3 px-4"><Link href={`/agents/${s.userId}`} className="font-semibold text-primary-700 hover:underline">{s.name}</Link></td>
+                  <td className="py-3 px-4 font-mono">{s.agentCode ?? '—'}</td>
+                  <td className="py-3 px-4"><Badge variant={s.status === 'active' ? 'success' : 'neutral'}>{s.status === 'active' ? 'Active' : 'Inactive'}</Badge></td>
+                  <td className="py-3 px-4 text-right tabular-nums">{s.stats.policies}</td>
+                  <td className="py-3 px-4 text-right tabular-nums">{inr(s.stats.premiumPaise)}</td>
                 </tr>
               ))}
             </tbody>
@@ -211,22 +211,22 @@ export default function AgentPage() {
           <h2 className="text-[15px] font-semibold text-slate-900">Latest assigned policies</h2>
           <Link href={`/policies?agentId=${agent.userId}`} className="text-[13px] font-semibold text-primary-700 hover:underline">View all</Link>
         </div>
-        <table className="w-full text-left text-[13px] whitespace-nowrap">
-          <thead className="bg-slate-100/70 text-slate-500 font-semibold border-y border-slate-900/[0.06]">
-            <tr><th className="py-2.5 px-4">Policy no.</th><th className="py-2.5 px-4">Product</th><th className="py-2.5 px-4">Insurer</th><th className="py-2.5 px-4 text-right">Premium</th><th className="py-2.5 px-4">End date</th><th className="py-2.5 px-4">Status</th></tr>
+        <table className="ins-table w-full text-left text-[13px] whitespace-nowrap">
+          <thead>
+            <tr><th className="py-3 px-4">Policy no.</th><th className="py-3 px-4">Product</th><th className="py-3 px-4">Insurer</th><th className="py-3 px-4 text-right">Premium</th><th className="py-3 px-4">End date</th><th className="py-3 px-4">Status</th></tr>
           </thead>
-          <tbody className="divide-y divide-slate-900/[0.06]">
+          <tbody>
             {policies.length === 0 ? (
               <tr><td colSpan={6} className="py-8 text-center text-slate-500">No policies assigned yet. Use Assign agent in the policy list.</td></tr>
             ) : (
               policies.map((p) => (
                 <tr key={p._id}>
-                  <td className="py-2.5 px-4"><Link href={`/policies/${p._id}`} className="font-mono font-semibold text-primary-700 hover:underline">{p.policyNumber}</Link></td>
-                  <td className="py-2.5 px-4">{p.type}</td>
-                  <td className="py-2.5 px-4">{p.insurer}</td>
-                  <td className="py-2.5 px-4 text-right tabular-nums">{inr(p.premiumPaise)}</td>
-                  <td className="py-2.5 px-4">{formatDate(p.endDate)}</td>
-                  <td className="py-2.5 px-4"><StatusBadge status={p.status} /></td>
+                  <td className="py-3 px-4"><Link href={`/policies/${p._id}`} className="font-mono font-semibold text-primary-700 hover:underline">{p.policyNumber}</Link></td>
+                  <td className="py-3 px-4">{p.type}</td>
+                  <td className="py-3 px-4">{p.insurer}</td>
+                  <td className="py-3 px-4 text-right tabular-nums">{inr(p.premiumPaise)}</td>
+                  <td className="py-3 px-4">{formatDate(p.endDate)}</td>
+                  <td className="py-3 px-4"><StatusBadge status={p.status} /></td>
                 </tr>
               ))
             )}

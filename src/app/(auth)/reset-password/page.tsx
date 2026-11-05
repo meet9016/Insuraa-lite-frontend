@@ -9,11 +9,12 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Shield, CheckCircle2, AlertCircle } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Lock } from 'lucide-react';
 import api, { getErrorMessage } from '../../../lib/api';
 import { resetPasswordSchema, ResetPasswordFormData } from '../../../lib/validation';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
+import { AuthBrand } from '../../../components/layout/AuthShell';
 
 function ResetForm() {
   const token = useSearchParams().get('token') ?? '';
@@ -32,11 +33,11 @@ function ResetForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md space-y-6 bg-white p-8 rounded-2xl border border-slate-200 shadow-sm">
+    <div className="w-full flex justify-center">
+      <div className="w-full max-w-md space-y-6 ins-auth-card">
         <div className="text-center space-y-2">
-          <div className="inline-flex w-12 h-12 rounded-xl bg-primary-600 text-white items-center justify-center mb-2"><Shield className="w-6 h-6" /></div>
-          <h2 className="text-2xl font-bold text-slate-900">Choose a new password</h2>
+          <AuthBrand />
+          <h2 className="text-[26px] font-semibold tracking-tight text-slate-900">Choose a new password</h2>
         </div>
         {error && (
           <div className="flex items-center space-x-2 p-3 text-xs rounded-lg bg-rose-50 border border-rose-200 text-rose-700" role="alert"><AlertCircle className="w-4 h-4" /><span>{error}</span></div>
@@ -48,8 +49,8 @@ function ResetForm() {
           </div>
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <Input label="New password" type="password" {...register('newPassword')} error={errors.newPassword?.message} />
-            <Input label="Repeat new password" type="password" {...register('confirm')} error={errors.confirm?.message} />
+            <Input label="New password" icon={Lock} type="password" {...register('newPassword')} error={errors.newPassword?.message} />
+            <Input label="Repeat new password" icon={Lock} type="password" {...register('confirm')} error={errors.confirm?.message} />
             <Button type="submit" className="w-full" isLoading={isSubmitting} disabled={!token}>Update password</Button>
           </form>
         )}

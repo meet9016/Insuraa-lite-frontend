@@ -14,7 +14,8 @@ import { useSearchParams } from 'next/navigation';
 import { Download, IndianRupee, Search } from 'lucide-react';
 import api, { getErrorMessage } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
-import { AgentRef, Commission, CommissionStatus, CommissionTotals, InsuranceCompany, Policy, POLICY_TYPES } from '../../../types';
+import { AgentRef, Commission, CommissionStatus, CommissionTotals, InsuranceCompany, Policy } from '../../../types';
+import { useInsuranceTypes } from '../../../lib/masters';
 import { agentLabel, downloadExport, inr } from '../../../lib/workflow';
 import { listInsurers } from '../../../lib/insurers';
 import { cn, formatDate } from '../../../lib/utils';
@@ -24,12 +25,18 @@ import { StatusBadge } from '../../../components/ui/Badge';
 import { useToast } from '../../../components/ui/Toast';
 import { CommissionModal } from '../../../components/policies/actions/CommissionModal';
 import { CommissionStatusActions } from '../../../components/commissions/CommissionStatusActions';
+import { control } from '../../../lib/ui';
+import { SortTh, useSort, type SortState } from '../../../components/ui/Table';
+import { SearchSelect } from '../../../components/ui/SearchSelect';
+import { Dropdown } from '../../../components/ui/Dropdown';
 
 const STATUSES: CommissionStatus[] = ['Pending', 'Approved', 'Paid', 'Cancelled'];
-const control = 'h-10 rounded-xl border border-slate-900/[0.12] bg-white px-3 text-[13.5px] text-slate-800';
 type ByAgent = { agent: AgentRef | null; byStatus: CommissionTotals }[];
+type CommissionSortKey = 'policyNumber' | 'premiumPaise' | 'commissionPaise' | 'tdsPaise' | 'payoutPaise' | 'status' | 'createdAt';
 
 function Commissions() {
+  // Commission records keep the policy's base type (its form): the master types of those forms.
+  const productTypes = useInsuranceTypes().filter((t) => t.code === t.formType);
   const { can, role } = useAuth();
   const toast = useToast();
   const params = useSearchParams();
@@ -37,9 +44,17 @@ function Commissions() {
   const [view, setView] = useState<'records' | 'agents'>('records');
   const [filters, setFilters] = useState({ status: '', agentId: params.get('agentId') ?? '', product: '', insuranceCompanyId: '', search: '', from: '', to: '' });
   const [page, setPage] = useState(1);
+  // Column sort, done by the server across all pages (off = the list's default order).
+  const [sort, setSort] = useState<SortState<CommissionSortKey>>({ key: null, dir: 'asc' });
+  const onSort = (s: SortState<CommissionSortKey>) => { setPage(1); setSort(s); };
+  const sortParams: Record<string, string> = sort.key ? { sortBy: sort.key, sortDir: sort.dir } : {};
   const [rows, setRows] = useState<Commission[] | null>(null);
   const [totals, setTotals] = useState<CommissionTotals>({});
   const [byAgent, setByAgent] = useState<ByAgent | null>(null);
+  const { sorted: byAgentSorted, sort: agentSort, setSort: setAgentSort } = useSort(byAgent, {
+    agent: (r) => (r.agent ? agentLabel(r.agent) : null),
+    due: (r) => (r.byStatus.Pending?.payoutPaise ?? 0) + (r.byStatus.Approved?.payoutPaise ?? 0),
+  });
   const [meta, setMeta] = useState({ page: 1, totalPages: 1, total: 0 });
   const [error, setError] = useState<string | null>(null);
   const [agents, setAgents] = useState<{ _id: string; name: string; agentCode: string | null }[]>([]);
@@ -53,13 +68,14 @@ function Commissions() {
   }, [can]);
 
   const query = useMemo(() => Object.fromEntries(Object.entries(filters).filter(([, v]) => v.trim() !== '')), [filters]);
+  const pick = (k: keyof typeof filters, v: string) => { setPage(1); setFilters((f) => ({ ...f, [k]: v })); };
   const set = (k: keyof typeof filters) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { setPage(1); setFilters((f) => ({ ...f, [k]: e.target.value })); };
 
   const load = useCallback(async () => {
     setError(null);
     try {
       if (view === 'records') {
-        const res = await api.get('/v1/app/commissions', { params: { ...query, page, limit: 20 } });
+        const res = await api.get('/v1/app/commissions', { params: { ...query, page, limit: 20, ...sortParams } });
         setRows(res.data.data.commissions);
         setTotals(res.data.data.totals);
         setMeta({ page: res.data.meta.page, totalPages: res.data.meta.totalPages || 1, total: res.data.meta.total });
@@ -71,7 +87,7 @@ function Commissions() {
       setByAgent([]);
       setError(getErrorMessage(err, 'Could not load commissions.'));
     }
-  }, [view, query, page]);
+  }, [view, query, page, sort]);
   useEffect(() => {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
@@ -135,16 +151,24 @@ function Commissions() {
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input aria-label="Policy number" value={filters.search} onChange={set('search')} placeholder="Policy number" className={`${control} w-full pl-9`} />
         </div>
-        <select aria-label="Status" value={filters.status} onChange={set('status')} className={control}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
-        <select aria-label="Product" value={filters.product} onChange={set('product')} className={control}><option value="">All products</option>{POLICY_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+        <Dropdown aria-label="Status" value={filters.status} onChange={set('status')} className={control}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</Dropdown>
+        <Dropdown aria-label="Product" value={filters.product} onChange={set('product')} className={control}><option value="">All products</option>{productTypes.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}</Dropdown>
         {!isAgent && can('policies.assign') && (
-          <select aria-label="Agent" value={filters.agentId} onChange={set('agentId')} className={control}>
-            <option value="">All agents</option>
-            {agents.map((a) => <option key={a._id} value={a._id}>{agentLabel(a)}</option>)}
-            {filters.agentId && !agents.some((a) => a._id === filters.agentId) && <option value={filters.agentId}>Selected agent</option>}
-          </select>
+          <SearchSelect
+            aria-label="Agent"
+            value={filters.agentId}
+            onChange={(v) => pick('agentId', v)}
+            clearable
+            searchable
+            emptyText="No agent matches"
+            options={[
+              { value: '', label: 'All agents' },
+              ...agents.map((a) => ({ value: a._id, label: agentLabel(a) })),
+              ...(filters.agentId && !agents.some((a) => a._id === filters.agentId) ? [{ value: filters.agentId, label: 'Selected agent' }] : []),
+            ]}
+          />
         )}
-        <select aria-label="Insurance company" value={filters.insuranceCompanyId} onChange={set('insuranceCompanyId')} className={control}><option value="">All insurance companies</option>{insurers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+        <SearchSelect aria-label="Insurance company" value={filters.insuranceCompanyId} onChange={(v) => pick('insuranceCompanyId', v)} clearable emptyText="No insurance company matches" options={[{ value: '', label: 'All insurance companies' }, ...insurers.map((c) => ({ value: c.id, label: c.name }))]} />
         <div className="flex items-center gap-1.5 lg:col-span-2">
           <input type="date" aria-label="Added from" value={filters.from} max={filters.to || undefined} onChange={set('from')} className={`${control} w-full`} />
           <span className="text-slate-400 text-xs">to</span>
@@ -157,11 +181,11 @@ function Commissions() {
       {view === 'records' ? (
         <>
           <Card className="p-0 overflow-x-auto">
-            <table className="w-full text-left text-[13px] whitespace-nowrap">
-              <thead className="bg-slate-100/70 text-slate-500 font-semibold border-b border-slate-900/[0.06]">
-                <tr><th className="py-3 px-4">Policy</th><th className="py-3 px-4">Product</th><th className="py-3 px-4">Insurance company</th>{!isAgent && <th className="py-3 px-4">Agent</th>}<th className="py-3 px-4">Premium</th><th className="py-3 px-4 text-right">Rate</th><th className="py-3 px-4 text-right">Commission</th><th className="py-3 px-4 text-right">TDS</th><th className="py-3 px-4 text-right">Total payout</th><th className="py-3 px-4">Status</th><th className="py-3 px-4">Added</th><th className="py-3 px-4" /></tr>
+            <table className="ins-table w-full text-left text-[13px] whitespace-nowrap">
+              <thead>
+                <tr><SortTh className="py-3 px-4" label="Policy" sortKey="policyNumber" sort={sort} onSort={onSort} /><th className="py-3 px-4">Product</th><th className="py-3 px-4">Insurance company</th>{!isAgent && <th className="py-3 px-4">Agent</th>}<SortTh className="py-3 px-4" label="Premium" sortKey="premiumPaise" sort={sort} onSort={onSort} /><th className="py-3 px-4 text-right">Rate</th><SortTh className="py-3 px-4" align="right" label="Commission" sortKey="commissionPaise" sort={sort} onSort={onSort} /><SortTh className="py-3 px-4" align="right" label="TDS" sortKey="tdsPaise" sort={sort} onSort={onSort} /><SortTh className="py-3 px-4" align="right" label="Total payout" sortKey="payoutPaise" sort={sort} onSort={onSort} /><SortTh className="py-3 px-4" label="Status" sortKey="status" sort={sort} onSort={onSort} /><SortTh className="py-3 px-4" label="Added" sortKey="createdAt" sort={sort} onSort={onSort} /><th className="py-3 px-4" /></tr>
               </thead>
-              <tbody className="divide-y divide-slate-900/[0.06]">
+              <tbody>
                 {rows === null ? (
                   <tr><td colSpan={12} className="py-10 text-center text-slate-500">Loading commissions...</td></tr>
                 ) : rows.length === 0 ? (
@@ -203,17 +227,17 @@ function Commissions() {
         </>
       ) : (
         <Card className="p-0 overflow-x-auto">
-          <table className="w-full text-left text-[13px] whitespace-nowrap">
-            <thead className="bg-slate-100/70 text-slate-500 font-semibold border-b border-slate-900/[0.06]">
-              <tr><th className="py-3 px-4">Agent</th>{STATUSES.map((s) => <th key={s} className="py-3 px-4 text-right">{s}</th>)}<th className="py-3 px-4 text-right">Due (pending + approved)</th></tr>
+          <table className="ins-table w-full text-left text-[13px] whitespace-nowrap">
+            <thead>
+              <tr><SortTh className="py-3 px-4" label="Agent" sortKey="agent" sort={agentSort} onSort={setAgentSort} />{STATUSES.map((s) => <th key={s} className="py-3 px-4 text-right">{s}</th>)}<SortTh className="py-3 px-4" align="right" label="Due (pending + approved)" sortKey="due" sort={agentSort} onSort={setAgentSort} /></tr>
             </thead>
-            <tbody className="divide-y divide-slate-900/[0.06]">
+            <tbody>
               {byAgent === null ? (
                 <tr><td colSpan={6} className="py-10 text-center text-slate-500">Loading...</td></tr>
               ) : byAgent.length === 0 ? (
                 <tr><td colSpan={6} className="py-12 text-center text-slate-500">No commission records.</td></tr>
               ) : (
-                byAgent.map((r, i) => (
+                byAgentSorted.map((r, i) => (
                   <tr key={r.agent?._id ?? `none-${i}`}>
                     <td className="py-3 px-4 font-semibold text-slate-900">{r.agent ? <Link href={`/agents/${r.agent._id}`} className="hover:underline">{agentLabel(r.agent)}</Link> : 'No agent'}</td>
                     {STATUSES.map((s) => <td key={s} className="py-3 px-4 text-right tabular-nums">{inr(r.byStatus[s]?.payoutPaise ?? 0)}<span className="block text-[12px] text-slate-500">{r.byStatus[s]?.count ?? 0} records</span></td>)}

@@ -1,7 +1,7 @@
 /**
- * Account settings: edit profile (name, phone), change password, and show environment info
- * (workspace, role, API endpoint), and the user's signed-in devices. After a password change it
- * stores the new access token the backend returns, because the old one stops working.
+ * Account settings: edit profile (name, phone) and change password (current, new, confirm).
+ * After a password change it stores the new access token the backend returns, because the old one
+ * stops working; the backend signs out the user's other devices.
  */
 'use client';
 
@@ -15,18 +15,20 @@ import api, { getErrorMessage } from '../../../lib/api';
 import { Card, CardHeader, CardTitle, CardContent } from '../../../components/ui/Card';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
-import { DevicesCard } from '../../../components/settings/DevicesCard';
-import { InsurersCard } from '../../../components/settings/InsurersCard';
 
-const passwordFormSchema = z.object({
-  currentPassword: z.string().min(1, 'Current password is required'),
-  newPassword: z.string().min(8, 'New password must be at least 8 characters'),
-});
+const passwordFormSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Current password is required'),
+    newPassword: z.string().min(8, 'New password must be at least 8 characters').max(128, 'New password must be at most 128 characters'),
+    confirmPassword: z.string().min(1, 'Confirm the new password'),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, { path: ['confirmPassword'], message: 'The two new passwords do not match' })
+  .refine((d) => d.newPassword !== d.currentPassword, { path: ['newPassword'], message: 'Choose a password different from the current one' });
 
 type PasswordFormData = z.infer<typeof passwordFormSchema>;
 
 export default function SettingsPage() {
-  const { user, tenant, role, refreshUser, applyTokens } = useAuth();
+  const { user, refreshUser, applyTokens } = useAuth();
   const [profileSuccess, setProfileSuccess] = useState(false);
   const [passwordSuccess, setPasswordSuccess] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export default function SettingsPage() {
     try {
       setPasswordError(null);
       setPasswordSuccess(false);
-      const res = await api.post('/v1/auth/change-password', data);
+      const res = await api.post('/v1/auth/change-password', { currentPassword: data.currentPassword, newPassword: data.newPassword });
       // The backend ends every other session; keep this one with the new tokens it returns.
       applyTokens(res.data.data.tokens);
       setPasswordSuccess(true);
@@ -148,7 +150,7 @@ export default function SettingsPage() {
             {passwordSuccess && (
               <div className="mb-4 flex items-center space-x-2 p-2.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Password changed successfully!</span>
+                <span>Password changed. Your other devices were signed out.</span>
               </div>
             )}
 
@@ -176,6 +178,14 @@ export default function SettingsPage() {
                 {...registerPassword('newPassword')}
               />
 
+              <Input
+                label="Confirm New Password"
+                type="password"
+                placeholder="Type the new password again"
+                error={passwordErrors.confirmPassword?.message}
+                {...registerPassword('confirmPassword')}
+              />
+
               <div className="pt-2">
                 <Button
                   type="submit"
@@ -191,36 +201,6 @@ export default function SettingsPage() {
         </Card>
       </div>
 
-      {/* System Information Card */}
-      <Card className="p-6 bg-slate-50/50">
-        <h4 className="text-xs font-semibold text-slate-700 uppercase tracking-wider mb-3">
-          Insuraa Lite System Information
-        </h4>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-          <div>
-            <p className="text-slate-400">Environment</p>
-            <p className="font-semibold text-slate-800">Development</p>
-          </div>
-          <div>
-            <p className="text-slate-400">Version</p>
-            <p className="font-semibold text-slate-800">v1.0.0-lite</p>
-          </div>
-          <div>
-            <p className="text-slate-400">Workspace / Role</p>
-            <p className="font-semibold text-slate-800 capitalize">{tenant?.name} · {role}</p>
-          </div>
-          <div>
-            <p className="text-slate-400">API Endpoint</p>
-            <p className="font-semibold text-slate-800">
-              {process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}
-            </p>
-          </div>
-        </div>
-      </Card>
-
-      <DevicesCard />
-
-      <InsurersCard />
     </div>
   );
 }

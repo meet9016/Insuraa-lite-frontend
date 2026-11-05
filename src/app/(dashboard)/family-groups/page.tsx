@@ -26,8 +26,10 @@ import { Card } from '../../../components/ui/Card';
 import { Button } from '../../../components/ui/Button';
 import { useToast } from '../../../components/ui/Toast';
 import { CreateFamilyWizard, WizardSeed, fromProposal } from '../../../components/familyGroups/CreateFamilyWizard';
+import { control } from '../../../lib/ui';
+import { SortTh, type SortState } from '../../../components/ui/Table';
+import { Dropdown } from '../../../components/ui/Dropdown';
 
-const control = 'h-10 rounded-xl border border-slate-900/[0.12] bg-white px-3 text-[13.5px] text-slate-800';
 const VIEW_KEY = 'insuraa.families.view';
 
 function FamilyGroups() {
@@ -42,6 +44,10 @@ function FamilyGroups() {
   const [proposals, setProposals] = useState<HouseholdProposal[] | null>(null);
   const [showProposals, setShowProposals] = useState(false);
   const [page, setPage] = useState(1);
+  // Column sort, done by the server across all pages (off = the list's default order).
+  const [sort, setSort] = useState<SortState<'name' | 'members' | 'policies' | 'createdAt'>>({ key: null, dir: 'asc' });
+  const onSort = (s: SortState<'name' | 'members' | 'policies' | 'createdAt'>) => { setPage(1); setSort(s); };
+  const sortParams: Record<string, string> = sort.key ? { sortBy: sort.key, sortDir: sort.dir } : {};
   const [search, setSearch] = useState('');
   const [size, setSize] = useState<'all' | 'small' | 'large' | 'nopolicies'>('all');
   const [view, setView] = useState<'grid' | 'table'>('grid');
@@ -71,14 +77,14 @@ function FamilyGroups() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const res = await api.get('/v1/app/family-groups', { params: { page, limit: 24, size, ...(search.trim() ? { search: search.trim() } : {}) } });
+      const res = await api.get('/v1/app/family-groups', { params: { page, limit: 24, size, ...sortParams, ...(search.trim() ? { search: search.trim() } : {}) } });
       setRows(res.data.data);
       setMeta({ page: res.data.meta.page, totalPages: res.data.meta.totalPages || 1, total: res.data.meta.total });
     } catch (err) {
       setRows([]);
       setError(getErrorMessage(err, 'Could not load family groups.'));
     }
-  }, [page, search, size]);
+  }, [page, search, size, sort]);
   const loadSide = useCallback(() => {
     api.get('/v1/app/family-groups/summary').then((r) => setSummary(r.data.data), () => setSummary(null));
     api.get('/v1/app/family-groups/discover').then((r) => setProposals(r.data.data), () => setProposals([]));
@@ -192,12 +198,12 @@ function FamilyGroups() {
           <input aria-label="Search family groups" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Family name, contact, member name or mobile" className={`${control} w-full pl-9`} />
         </div>
         <div className="flex flex-wrap gap-3">
-          <select aria-label="Family size" value={size} onChange={(e) => { setSize(e.target.value as typeof size); setPage(1); }} className={control}>
+          <Dropdown aria-label="Family size" value={size} onChange={(e) => { setSize(e.target.value as typeof size); setPage(1); }} className={control}>
             <option value="all">All families</option>
             <option value="small">1–2 members</option>
             <option value="large">3 or more members</option>
             <option value="nopolicies">No linked policy</option>
-          </select>
+          </Dropdown>
           <div role="group" aria-label="View" className="inline-flex rounded-xl border border-slate-900/[0.12] bg-white p-0.5">
             <button type="button" aria-pressed={view === 'grid'} onClick={() => chooseView('grid')} className={cn('inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold', view === 'grid' ? 'bg-primary-600 text-white' : 'text-slate-600 hover:bg-slate-100')}><LayoutGrid className="w-4 h-4" />Grid</button>
             <button type="button" aria-pressed={view === 'table'} onClick={() => chooseView('table')} className={cn('inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold', view === 'table' ? 'bg-primary-600 text-white' : 'text-slate-600 hover:bg-slate-100')}><List className="w-4 h-4" />Table</button>
@@ -243,11 +249,11 @@ function FamilyGroups() {
         </div>
       ) : (
         <Card className="p-0 overflow-x-auto">
-          <table className="w-full text-left text-[13px] whitespace-nowrap">
-            <thead className="bg-slate-100/70 text-slate-500 font-semibold border-b border-slate-900/[0.06]">
-              <tr><th className="py-3 px-4">Family</th><th className="py-3 px-4">Primary contact</th><th className="py-3 px-4">Mobile</th><th className="py-3 px-4 text-right">Members</th><th className="py-3 px-4 text-right">Policies</th><th className="py-3 px-4">Created</th><th className="py-3 px-4" /></tr>
+          <table className="ins-table w-full text-left text-[13px] whitespace-nowrap">
+            <thead>
+              <tr><SortTh className="py-3 px-4" label="Family" sortKey="name" sort={sort} onSort={onSort} /><th className="py-3 px-4">Primary contact</th><th className="py-3 px-4">Mobile</th><SortTh className="py-3 px-4" align="right" label="Members" sortKey="members" sort={sort} onSort={onSort} /><SortTh className="py-3 px-4" align="right" label="Policies" sortKey="policies" sort={sort} onSort={onSort} /><SortTh className="py-3 px-4" label="Created" sortKey="createdAt" sort={sort} onSort={onSort} /><th className="py-3 px-4" /></tr>
             </thead>
-            <tbody className="divide-y divide-slate-900/[0.06]">
+            <tbody>
               {rows.map((g) => (
                 <tr key={g._id} className="hover:bg-slate-100/60">
                   <td className="py-3 px-4"><Link href={`/family-groups/${g._id}`} className="font-semibold text-slate-900 hover:underline">{g.name}</Link></td>

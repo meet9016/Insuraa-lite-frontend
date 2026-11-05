@@ -17,6 +17,7 @@ import { Agent } from '../../types';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
+import { SearchSelect } from '../ui/SearchSelect';
 
 export interface AgentFormValues {
   firstName: string;
@@ -100,11 +101,19 @@ export const AgentFields: React.FC<FieldsProps> = ({ value, onChange, errors, pa
       <Input id={id('code')} label="Agent code" value={value.agentCode} onChange={set('agentCode')} error={errors.agentCode} disabled={disabled} maxLength={40} helperText="Unique in your company; used to match policy PDFs." />
       <div className="space-y-1.5">
         <label htmlFor={id('parent')} className="block text-[13px] font-semibold text-slate-600">Reports to</label>
-        <select id={id('parent')} value={value.parentAgentId} onChange={set('parentAgentId')} disabled={disabled || hasSubAgents} className="w-full h-10 rounded-xl border border-slate-900/[0.12] bg-white px-3 text-[13.5px] text-slate-900 disabled:bg-slate-100 disabled:text-slate-500">
-          <option value="">Directly under the agency</option>
-          {value.parentAgentId && !parents.some((p) => p.userId === value.parentAgentId) && <option value={value.parentAgentId}>Current parent agent</option>}
-          {parents.map((p) => <option key={p.userId} value={p.userId}>{p.name}</option>)}
-        </select>
+        <SearchSelect
+          id={id('parent')}
+          className="w-full"
+          value={value.parentAgentId}
+          onChange={(v) => onChange({ ...value, parentAgentId: v })}
+          disabled={disabled || hasSubAgents}
+          emptyText="No agent matches"
+          options={[
+            { value: '', label: 'Directly under the agency' },
+            ...(value.parentAgentId && !parents.some((p) => p.userId === value.parentAgentId) ? [{ value: value.parentAgentId, label: 'Current parent agent' }] : []),
+            ...parents.map((p) => ({ value: p.userId, label: p.name })),
+          ]}
+        />
         <p className="text-xs text-slate-500">{hasSubAgents ? 'This agent has sub-agents, so they report to the agency.' : 'The parent agent also sees this sub-agent’s policies.'}</p>
       </div>
       <Input id={id('joined')} label="Joining date" type="date" value={value.joiningDate} onChange={set('joiningDate')} disabled={disabled} />

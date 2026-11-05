@@ -144,6 +144,8 @@ export interface Customer {
   };
   status: CustomerStatus;
   notes?: string;
+  /** Agent who owns this customer (created it from their portal). */
+  ownerAgentId?: string | null;
   createdBy?: {
     _id: string;
     name: string;
@@ -191,6 +193,8 @@ export interface Policy {
   history?: HistoryEntry[];
   // FRD 8.2 policy form fields (optional; older policies don't have them)
   insuranceCompanyId?: string | null;
+  /** Insurance Type Master code. */
+  insuranceTypeCode?: string | null;
   companyPlanId?: string | null;
   planType?: 'Fresh' | 'Renewal' | 'Port' | null;
   policyTermYears?: number | null;
@@ -245,6 +249,57 @@ export interface InsuranceCompany {
   id: string;
   name: string;
   plans: { id: string; name: string }[];
+  /** Company master (Phase 3). */
+  active?: boolean;
+  aliases?: string[];
+  source?: 'manual' | 'pdf' | 'catalog';
+  catalog?: CatalogInsurer | null;
+  usage?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/** A legal insurer of the platform catalogue, with its group. */
+export interface CatalogInsurer {
+  id: string;
+  code: string;
+  displayName: string;
+  legalName: string;
+  category: 'Life' | 'General' | 'Health' | 'Reinsurance';
+  group: { id: string; code: string; name: string } | null;
+  aliases?: string[];
+  inMyList?: boolean;
+}
+export interface InsurerCandidate extends CatalogInsurer {
+  confidence: 'High' | 'Medium' | 'Low';
+  reasons: string[];
+}
+export interface InsurerMatch {
+  printed: string | null;
+  insurer: CatalogInsurer | null;
+  candidates: InsurerCandidate[];
+}
+
+/** Insurance Type Master (GET /v1/app/insurance-types). */
+export interface InsuranceTypeMaster {
+  code: string;
+  name: string;
+  description: string | null;
+  formType: PolicyType;
+  category: string | null;
+  subTypeField: string | null;
+  aliases: string[];
+  subTypes: { code: string; name: string }[];
+}
+export interface TypeMatch {
+  typeCode: string | null;
+  typeName: string | null;
+  formType: string | null;
+  subTypeField: string | null;
+  subTypeCode: string | null;
+  subTypeName: string | null;
+  confidence: 'High' | 'Medium' | 'Low' | null;
+  reasons: string[];
 }
 
 /** Status of one policy-form field prefilled from a PDF. */
@@ -259,10 +314,12 @@ export interface PolicyPrefill {
   prefill: Record<string, unknown> & { details?: Record<string, string | number> };
   fields: Record<string, FieldInfo>;
   matches: {
-    customers: { id: string; name: string; email: string; phone: string; reasons: string[] }[];
+    customers: { id: string; name: string; email: string; phone: string; reasons: string[]; confidence?: 'High' | 'Medium' | 'Low'; conflicts?: string[] }[];
     /** One clear existing-customer match, used without asking. */
     autoCustomerId?: string | null;
-    insurer: { extractedName: string | null; matchedId: string | null; candidates: { id: string; name: string }[] };
+    insurer: { extractedName: string | null; matchedId: string | null; candidates: { id: string; name: string }[]; catalog?: InsurerMatch | null };
+    insuranceType?: TypeMatch | null;
+    insuredCustomers?: { insuredName: string; relationship: string | null; customers: { id: string; name: string; phone: string }[] }[];
     plan: { extractedName: string | null; matchedId: string | null; candidates: { id: string; name: string }[] };
     /** Households the policy probably belongs to (only for users who may read family groups). */
     familyGroups?: FamilySuggestion[];
@@ -621,4 +678,92 @@ export interface HouseholdProposal {
   people: { name: string; relationship: Relationship; gender: 'Male' | 'Female' | 'Other' | null; dateOfBirth: string | null; source: string }[];
   policies: { id: string; policyNumber: string; type: PolicyType; insurer: string | null; customerName: string | null }[];
   ignoreIds: string[];
+}
+
+// ---- Customer Book (Phase 3) ----
+
+export interface BookSummary {
+  customers: number;
+  multiPolicy: number;
+  premiumUnderManagementPaise: number;
+  livePolicies: number;
+  atRisk: { premiumPaise: number; policies: number; firstDue: string | null };
+  overdue: { premiumPaise: number; policies: number };
+  unreachable: { customers: number; premiumPaise: number };
+  top: { _id: string; name: string; policies: number; premiumPaise: number }[];
+  statusBreakdown: Partial<Record<PolicyStatus, number>>;
+  newCustomersByMonth: { month: string; count: number }[];
+  byInsurer: { name: string; count: number; premiumPaise: number }[];
+  byGroup: { name: string; count: number; premiumPaise: number }[];
+  byType: { code: string; name: string; count: number; premiumPaise: number }[];
+}
+
+export interface BookCustomer {
+  _id: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  reachable: boolean;
+  policies: number;
+  livePolicies: number;
+  premiumPaise: number;
+  insurers: string[];
+  nextRenewal: { date: string; policyNumber: string; policyId: string } | null;
+  dueSoon: number;
+  overdue: number;
+  agents: { _id: string; name: string }[];
+  owner: string | null;
+  family: { _id: string; name: string } | null;
+  createdAt: string;
+}
+
+export interface DuplicateCandidate {
+  id: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  confidence: 'High' | 'Medium' | 'Low';
+  reasons: string[];
+}
+
+export interface PortalLinkInfo {
+  _id: string;
+  customerId: string;
+  linkHint: string;
+  status: 'active' | 'revoked';
+  locked: boolean;
+  createdAt: string;
+  revokedAt: string | null;
+  lastAccessAt: string | null;
+  accessCount: number;
+  createdBy?: { _id: string; name: string } | null;
+  customer?: { _id: string; name: string; phone: string } | null;
+}
+
+export interface CustomerProfile {
+  customer: Customer & { reachable: boolean; owner: string | null; canRename: boolean };
+  totals: { policies: number; livePolicies: number; premiumPaise: number; insurers: string[] };
+  policies: {
+    _id: string;
+    policyNumber: string;
+    type: PolicyType;
+    typeName: string;
+    insurer: string;
+    planName: string | null;
+    premiumPaise: number;
+    sumInsuredPaise: number;
+    startDate: string;
+    endDate: string;
+    status: PolicyStatus;
+    agent: AgentRef | null;
+    insuredPersons: { name: string; relationship: string | null }[];
+    nominee: { name: string; relationship: string | null } | null;
+    familyGroupId: string | null;
+  }[];
+  renewals: { policyNumber: string; insurer: string; startDate: string; endDate: string; status: PolicyStatus }[];
+  insuredPersons: { name: string; relationships: string[]; policies: string[] }[];
+  families: { _id: string; name: string; relationship: string | null; members: { name: string; relationship: string }[] }[];
+  followUps: { _id: string; dueAt: string; status: FollowUpStatus; effectiveStatus: FollowUpStatus | 'Overdue'; type?: FollowUpType; notes: string | null; outcome: string | null; policyNumber: string | null }[];
+  duplicates: DuplicateCandidate[];
+  portalLinks: PortalLinkInfo[];
 }

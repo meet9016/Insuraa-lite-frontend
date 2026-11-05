@@ -19,8 +19,9 @@ import { Button } from '../../ui/Button';
 import { StatusBadge } from '../../ui/Badge';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { useToast } from '../../ui/Toast';
+import { field } from '../../../lib/ui';
+import { Dropdown } from '../../ui/Dropdown';
 
-const field = 'w-full h-10 rounded-xl border border-slate-900/[0.12] bg-white px-3 text-[13.5px] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20';
 const label = 'block text-[13px] font-semibold text-slate-600 mb-1.5';
 
 /** Date + time inputs shared by "schedule" and "reschedule". */
@@ -145,11 +146,11 @@ export const FollowUpModal = ({ policy, onClose, onChanged }: { policy: Policy; 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="fu-type" className={label}>Type</label>
-                  <select id="fu-type" value={type} onChange={(e) => setType(e.target.value as FollowUpType)} className={field}>{FOLLOW_UP_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</select>
+                  <Dropdown id="fu-type" value={type} onChange={(e) => setType(e.target.value as FollowUpType)} className={field}>{FOLLOW_UP_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</Dropdown>
                 </div>
                 <div>
                   <label htmlFor="fu-priority" className={label}>Priority</label>
-                  <select id="fu-priority" value={priority} onChange={(e) => setPriority(e.target.value as FollowUpPriority)} className={field}>{FOLLOW_UP_PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}</select>
+                  <Dropdown id="fu-priority" value={priority} onChange={(e) => setPriority(e.target.value as FollowUpPriority)} className={field}>{FOLLOW_UP_PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}</Dropdown>
                 </div>
               </div>
               <div>

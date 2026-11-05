@@ -22,6 +22,13 @@
  * added to the list when the policy is saved (the user can pick an existing one instead). Each
  * "page N" hint can show that page of the PDF beside the form (`onShowPage`).
  *
+ * Masters (Phase 3): the insurance type and its sub-type come from the Insurance Type Master (types
+ * built on another form, e.g. Personal Accident on Other, set that form and their category); the
+ * printed insurer is shown with its LEGAL insurer and group from the catalogue, and when the name is
+ * only partly recognised (or names only a group such as "HDFC") the possible legal insurers are
+ * offered to choose from — nothing is chosen for the user.
+ * Customers: suggestions show how sure the match is and any difference with the PDF (another
+ * mobile or email on file); insured persons who are already customers are listed.
  * Agent (policies.assign): on a new policy, the agent printed on the PDF is compared with the Agent
  * Master (matches.agent): possible agents are listed with the reasons; only a clear match (same
  * agent code or mobile) is pre-selected. "Create sub-agent" opens the Agent Master form with the
@@ -54,8 +61,10 @@ import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { useToast } from '../ui/Toast';
 import { cn } from '../../lib/utils';
+import { masterTypeFor, useInsuranceTypes } from '../../lib/masters';
 import { CreateSubAgentModal, splitName } from '../agents/AgentForm';
 import { CreateFamilyWizard, WizardSeed } from '../familyGroups/CreateFamilyWizard';
+import { Dropdown } from '../ui/Dropdown';
 
 export interface PolicyFormProps {
   /** Prefilled from an AI extraction (Upload Policy); absent for a manual "Add policy". */
@@ -108,11 +117,11 @@ const Field = ({ id, label, error, info, children, className, onShowPage }: { id
 
 /** A relationship select that keeps an older free-text value (shown as is) instead of dropping it. */
 const RelationshipSelect = ({ id, value, onChange, className, label }: { id?: string; value: string; onChange: (v: string) => void; className: string; label?: string }) => (
-  <select id={id} aria-label={label} className={className} value={value} onChange={(e) => onChange(e.target.value)}>
+  <Dropdown id={id} aria-label={label} className={className} value={value} onChange={(e) => onChange(e.target.value)}>
     <option value="">Relationship</option>
     {value && !RELATIONSHIP_OPTIONS.includes(value) && <option value={value}>{value}</option>}
     {RELATIONSHIP_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-  </select>
+  </Dropdown>
 );
 
 const Section = ({ n, title, children }: { n: number; title: string; children: React.ReactNode }) => (
@@ -139,8 +148,10 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
   const [serverError, setServerError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(!prefill || !!editing);
   const [createdCustomerId, setCreatedCustomerId] = useState<string | null>(null);
-  const { can } = useAuth();
+  const { can, role } = useAuth();
   const toast = useToast();
+  const masterTypes = useInsuranceTypes();
+  const lockedForAgent = !!editing && role === 'agent';
   const canPickAgent = can('policies.assign');
   const canAssign = !!editing && canPickAgent;
   const [agents, setAgents] = useState<AgentOption[]>([]);
@@ -217,15 +228,21 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
   const pdfPlan = typeof prefill?.prefill.newCompanyPlan === 'string' ? prefill.prefill.newCompanyPlan : keptPlan;
   const chooseCompany = (value: string) => {
     if (value === NEW) {
-      setF((prev) => ({ ...prev, insuranceCompanyId: '', companyPlanId: '', newCompanyName: pdfCompany, newPlanName: pdfPlan }));
+      setF((prev) => ({ ...prev, insuranceCompanyId: '', companyPlanId: '', newCompanyName: pdfCompany, newPlanName: pdfPlan, catalogInsurerId: typeof prefill?.prefill.catalogInsurerId === 'string' ? prefill.prefill.catalogInsurerId : '' }));
       return;
     }
     // An existing company: its plan with the PDF's plan name, if it has one; else the PDF plan as new.
     const chosen = insurers.find((c) => c.id === value);
     const plan = pdfPlan ? chosen?.plans.find((p) => sameName(p.name, pdfPlan)) : undefined;
-    setF((prev) => ({ ...prev, insuranceCompanyId: value, companyPlanId: plan?.id ?? '', newCompanyName: '', newPlanName: value && !plan ? pdfPlan : '' }));
+    setF((prev) => ({ ...prev, insuranceCompanyId: value, companyPlanId: plan?.id ?? '', newCompanyName: '', newPlanName: value && !plan ? pdfPlan : '', catalogInsurerId: '' }));
   };
   const mismatch = useMemo(() => premiumMismatch(f), [f]);
+  const masterType = masterTypeFor(masterTypes, f.insuranceTypeCode, f.type);
+  /** A master type sets the form type, and its category for types built on the Other form. */
+  const chooseType = (code: string) => {
+    const t = masterTypes.find((x) => x.code === code);
+    setF((prev) => ({ ...prev, type: (t?.formType ?? '') as PolicyFormValues['type'], insuranceTypeCode: code, details: t?.category ? { ...prev.details, policy_category: t.category } : prev.details }));
+  };
   const extracted = prefill?.matches;
   const suggestedCustomers = extracted?.customers ?? [];
   const detailFields = detailFieldsFor(f.type || 'Other');
@@ -323,10 +340,10 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
   );
   const select = (k: keyof PolicyFormValues, label: string, options: { value: string; label: string }[], placeholder = 'Choose…') => (
     <Field id={id(k)} label={label} error={errors[k]} info={info(k)} onShowPage={onShowPage}>
-      <select id={id(k)} className={inputCls(errors[k])} value={f[k] as string} onChange={(e) => set(k, e.target.value as never)}>
+      <Dropdown id={id(k)} className={inputCls(errors[k])} value={f[k] as string} onChange={(e) => set(k, e.target.value as never)}>
         <option value="">{placeholder}</option>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
+      </Dropdown>
     </Field>
   );
 
@@ -335,22 +352,29 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
   const vehicleFields = f.type === 'Motor' ? detailFields.filter((d) => VEHICLE_KEYS.includes(d.key)) : [];
   const tpDateFields = f.type === 'Motor' ? detailFields.filter((d) => d.key === 'tp_start_date' || d.key === 'tp_end_date') : [];
   const policyDetailFields = detailFields.filter((d) => !vehicleFields.includes(d) && !tpDateFields.includes(d));
-  const detailInput = (d: (typeof detailFields)[number]) => (
-    <Field key={d.key} id={id(`d-${d.key}`)} label={d.label} error={errors[`details.${d.key}`]}>
-      {d.options ? (
-        <select id={id(`d-${d.key}`)} className={inputCls()} value={f.details[d.key] ?? ''} onChange={(e) => setDetail(d.key, e.target.value)}>
+  const detailInput = (d: (typeof detailFields)[number]) => {
+    const fromMaster = masterType?.subTypeField === d.key && masterType.subTypes.length ? masterType.subTypes.map((s) => ({ value: s.code, label: s.name })) : null;
+    const options = fromMaster ?? d.options?.map((o) => ({ value: o, label: o }));
+    return (
+    <Field key={d.key} id={id(`d-${d.key}`)} label={fromMaster ? 'Sub-type' : d.label} error={errors[`details.${d.key}`]}>
+      {options ? (
+        <Dropdown id={id(`d-${d.key}`)} className={inputCls()} value={f.details[d.key] ?? ''} onChange={(e) => setDetail(d.key, e.target.value)}>
           <option value="">Choose…</option>
-          {f.details[d.key] && !d.options.includes(f.details[d.key]) && <option value={f.details[d.key]}>{f.details[d.key]}</option>}
-          {d.options.map((o) => <option key={o} value={o}>{o}</option>)}
-        </select>
+          {f.details[d.key] && !options.some((o) => o.value === f.details[d.key]) && <option value={f.details[d.key]}>{f.details[d.key]}</option>}
+          {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </Dropdown>
       ) : (
         <input id={id(`d-${d.key}`)} type={d.kind === 'date' ? 'date' : d.kind === 'number' ? 'number' : 'text'} className={inputCls(errors[`details.${d.key}`])} value={f.details[d.key] ?? ''} onChange={(e) => setDetail(d.key, e.target.value)} />
       )}
     </Field>
-  );
+    );
+  };
 
   return (
     <div className="space-y-5">
+      {lockedForAgent && (
+        <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-[13px] text-sky-900">You can correct this policy’s details. The premium figures, insurer and policyholder are kept by your company: changes to them are refused.</p>
+      )}
       {/* 1. Customer (not shown when editing without access to the customer) */}
       {(!editing || editing.customer) && (
       <Section n={next()} title="Customer details">
@@ -366,18 +390,24 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
                 <p className="text-xs font-semibold text-amber-800">Possible existing customer from the PDF — select only if it is the same person:</p>
                 {suggestedCustomers.map((c) => (
                   <div key={c.id} className="flex items-center justify-between gap-3 text-sm">
-                    <span className="text-slate-800">{c.name} <span className="text-xs text-slate-500">· {c.phone} · {c.email} · {c.reasons.join(', ')}</span></span>
+                    <span className="text-slate-800">{c.name} <span className="text-xs text-slate-500">· {c.phone}{c.email ? ` · ${c.email}` : ''} · {c.reasons.join(', ')}</span>{c.confidence && <Badge variant={c.confidence === 'High' ? 'success' : c.confidence === 'Medium' ? 'warning' : 'neutral'} className="ml-1.5">{c.confidence}</Badge>}{(c.conflicts ?? []).map((x) => <span key={x} className="block text-xs font-semibold text-rose-700">{x}</span>)}</span>
                     <Button type="button" size="sm" variant={f.customerId === c.id ? 'primary' : 'outline'} onClick={() => set('customerId', c.id)}>{f.customerId === c.id ? 'Selected' : 'Use this customer'}</Button>
                   </div>
                 ))}
               </div>
             )}
             <Field id={id('customerId')} label="Customer" error={errors.customerId} className="sm:col-span-2">
-              <select id={id('customerId')} className={inputCls(errors.customerId)} value={f.customerId} onChange={(e) => set('customerId', e.target.value)}>
+              <Dropdown id={id('customerId')} className={inputCls(errors.customerId)} value={f.customerId} onChange={(e) => set('customerId', e.target.value)}>
                 <option value="">{customers.length ? 'Select a customer' : 'No customers yet — create a new one'}</option>
                 {customers.map((c) => <option key={c._id} value={c._id}>{c.name} ({c.phone}{c.email ? ` · ${c.email}` : ''})</option>)}
-              </select>
+              </Dropdown>
             </Field>
+            {(extracted?.insuredCustomers ?? []).length > 0 && (
+              <div className="sm:col-span-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-1">
+                <p className="font-semibold">Insured persons who are already customers</p>
+                {extracted!.insuredCustomers!.map((ic) => <p key={ic.insuredName}>{ic.insuredName}{ic.relationship ? ` (${ic.relationship})` : ''}: {ic.customers.map((c) => `${c.name} · ${c.phone}`).join('; ')}</p>)}
+              </div>
+            )}
             {prefill && <p className="sm:col-span-2 text-xs text-slate-500">In the PDF: {f.newCustomer.name || '—'}{f.newCustomer.phone ? ` · ${f.newCustomer.phone}` : ''}{f.newCustomer.email ? ` · ${f.newCustomer.email}` : ''}</p>}
           </>
         ) : (
@@ -398,10 +428,10 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
               <input id={id('nc-dob')} type="date" className={inputCls(errors['newCustomer.dateOfBirth'])} value={f.newCustomer.dateOfBirth} onChange={(e) => set('newCustomer', { ...f.newCustomer, dateOfBirth: e.target.value })} />
             </Field>
             <Field id={id('nc-gender')} label="Gender" info={info('customerGender')} onShowPage={onShowPage}>
-              <select id={id('nc-gender')} className={inputCls()} value={f.newCustomer.gender} onChange={(e) => set('newCustomer', { ...f.newCustomer, gender: e.target.value })}>
+              <Dropdown id={id('nc-gender')} className={inputCls()} value={f.newCustomer.gender} onChange={(e) => set('newCustomer', { ...f.newCustomer, gender: e.target.value })}>
                 <option value="">Choose…</option>
                 {GENDERS.map((g) => <option key={g} value={g}>{g}</option>)}
-              </select>
+              </Dropdown>
             </Field>
             {!editing && <p className="sm:col-span-2 text-xs text-slate-500">The customer is created when you save the policy.</p>}
           </>
@@ -455,20 +485,38 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
       {/* 2. Insurance company & plan */}
       <Section n={next()} title="Insurance company & plan">
         <Field id={id('insuranceCompanyId')} label="Insurance company" error={errors.insuranceCompanyId} info={info('insurer')} onShowPage={onShowPage}>
-          <select id={id('insuranceCompanyId')} className={inputCls(errors.insuranceCompanyId)} value={f.insuranceCompanyId || (f.newCompanyName ? NEW : '')} onChange={(e) => chooseCompany(e.target.value)}>
+          <Dropdown id={id('insuranceCompanyId')} className={inputCls(errors.insuranceCompanyId)} value={f.insuranceCompanyId || (f.newCompanyName ? NEW : '')} onChange={(e) => chooseCompany(e.target.value)}>
             <option value="">{insurers.length || pdfCompany ? 'Select the company' : 'No companies yet — add one'}</option>
-            {pdfCompany && <option value={NEW}>{pdfCompany} (new — added to your list on save)</option>}
+            {(pdfCompany || f.newCompanyName) && <option value={NEW}>{f.newCompanyName || pdfCompany} (new — added to your list on save)</option>}
             {insurers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          </Dropdown>
         </Field>
         <Field id={id('companyPlanId')} label="Company plan" info={info('planName')} onShowPage={onShowPage}>
-          <select id={id('companyPlanId')} className={inputCls()} value={f.companyPlanId || (f.newPlanName ? NEW : '')} disabled={!company && !f.newCompanyName} onChange={(e) => (e.target.value === NEW ? setF((prev) => ({ ...prev, companyPlanId: '', newPlanName: pdfPlan })) : setF((prev) => ({ ...prev, companyPlanId: e.target.value, newPlanName: '' })))}>
+          <Dropdown id={id('companyPlanId')} className={inputCls()} value={f.companyPlanId || (f.newPlanName ? NEW : '')} disabled={!company && !f.newCompanyName} onChange={(e) => (e.target.value === NEW ? setF((prev) => ({ ...prev, companyPlanId: '', newPlanName: pdfPlan })) : setF((prev) => ({ ...prev, companyPlanId: e.target.value, newPlanName: '' })))}>
             <option value="">{company || f.newCompanyName ? 'Select the plan' : 'Select the company first'}</option>
             {pdfPlan && (company || f.newCompanyName) && !company?.plans.some((p) => sameName(p.name, pdfPlan)) && <option value={NEW}>{pdfPlan} (new — added on save)</option>}
             {company?.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+          </Dropdown>
         </Field>
         <div className="sm:col-span-2 space-y-2">
+          {extracted?.insurer.catalog?.insurer && (
+            <p className="text-xs text-slate-600 flex items-start gap-1"><CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0 text-emerald-600" />Legal insurer: <strong>{extracted.insurer.catalog.insurer.legalName}</strong>{extracted.insurer.catalog.insurer.group ? ` · ${extracted.insurer.catalog.insurer.group.name} group` : ''} · {extracted.insurer.catalog.insurer.category}</p>
+          )}
+          {extracted?.insurer.catalog && !extracted.insurer.catalog.insurer && extracted.insurer.catalog.candidates.length > 0 && !f.insuranceCompanyId && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-2 text-xs">
+              <p className="font-semibold text-amber-800">“{extracted.insurer.extractedName}” could be one of these legal insurers. Choose the right one:</p>
+              {extracted.insurer.catalog.candidates.map((c) => {
+                const mine = insurers.find((i) => i.catalog?.id === c.id);
+                const chosen = mine ? f.insuranceCompanyId === mine.id : f.catalogInsurerId === c.id;
+                return (
+                  <div key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-slate-800"><strong>{c.legalName}</strong>{c.group ? ` · ${c.group.name} group` : ''} · {c.category} <Badge variant={c.confidence === 'Medium' ? 'warning' : 'neutral'}>{c.confidence}</Badge><span className="block text-slate-600">{c.reasons.join(' ')}</span></span>
+                    <Button type="button" size="sm" variant={chosen ? 'primary' : 'outline'} onClick={() => (mine ? chooseCompany(mine.id) : setF((prev) => ({ ...prev, insuranceCompanyId: '', companyPlanId: '', newCompanyName: c.displayName, newPlanName: pdfPlan, catalogInsurerId: c.id })))}>{chosen ? 'Selected' : mine ? `Use “${mine.name}”` : 'Use this insurer'}</Button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           {extracted && extracted.insurer.candidates.length > 0 && !f.insuranceCompanyId && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="text-slate-600">Same company as <strong>{extracted.insurer.extractedName}</strong>?</span>
@@ -482,7 +530,7 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
             </div>
           )}
           {(f.newCompanyName || f.newPlanName) && (
-            <p className="text-xs text-sky-700 flex items-start gap-1"><Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />Added to your list when you save: {[f.newCompanyName && `company “${f.newCompanyName}”`, f.newPlanName && `plan “${f.newPlanName}”`].filter(Boolean).join(' and ')}. Manage the list in Settings.</p>
+            <p className="text-xs text-sky-700 flex items-start gap-1"><Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />Added to your list when you save: {[f.newCompanyName && `company “${f.newCompanyName}”`, f.newPlanName && `plan “${f.newPlanName}”`].filter(Boolean).join(' and ')}. Manage the list in Insurance companies.</p>
           )}
           <div className="flex flex-wrap items-center gap-2">
             <input aria-label="New insurance company name" placeholder="Another insurance company" className={cn(inputCls(), 'sm:max-w-xs')} value={newCompany} onChange={(e) => setNewCompany(e.target.value)} />
@@ -499,7 +547,25 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
 
       {/* 3. Policy details */}
       <Section n={next()} title="Policy details">
-        {select('type', 'Insurance type', POLICY_TYPES.map((t) => ({ value: t, label: t })))}
+        {masterTypes.length ? (
+          <Field id={id('type')} label="Insurance type" error={errors.type} info={info('type')} onShowPage={onShowPage}>
+            <Dropdown id={id('type')} className={inputCls(errors.type)} value={masterType?.code ?? ''} onChange={(e) => chooseType(e.target.value)}>
+              <option value="">Choose…</option>
+              {masterTypes.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
+            </Dropdown>
+            {extracted?.insuranceType?.typeName && <p className="text-xs text-slate-500">From the PDF: {extracted.insuranceType.typeName}{extracted.insuranceType.subTypeName ? ` · ${extracted.insuranceType.subTypeName}` : ''}</p>}
+          </Field>
+        ) : (
+          select('type', 'Insurance type', POLICY_TYPES.map((t) => ({ value: t, label: t })))
+        )}
+        {masterType?.subTypeField && masterType.subTypes.length > 0 && !detailFields.some((d) => d.key === masterType.subTypeField) && (
+          <Field id={id('subtype')} label="Sub-type">
+            <Dropdown id={id('subtype')} className={inputCls()} value={f.details[masterType.subTypeField] ?? ''} onChange={(e) => setDetail(masterType.subTypeField!, e.target.value)}>
+              <option value="">Choose…</option>
+              {masterType.subTypes.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
+            </Dropdown>
+          </Field>
+        )}
         {editing ? (
           <Field id={id('policyNumber')} label="Policy number">
             <input id={id('policyNumber')} className={cn(inputCls(), 'bg-slate-50')} value={f.policyNumber} disabled aria-describedby={id('policyNumber-why')} />
@@ -547,10 +613,10 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input aria-label={`Person ${i + 1} name`} placeholder="Name" className={cn(inputCls(errors[`insuredPersons.${i}`]), 'sm:col-span-2')} value={p.name} onChange={(e) => setPerson(i, 'name', e.target.value)} />
                 <RelationshipSelect label={`Person ${i + 1} relationship`} className={inputCls()} value={p.relationship} onChange={(v) => setPerson(i, 'relationship', v)} />
-                <select aria-label={`Person ${i + 1} gender`} className={inputCls()} value={p.gender} onChange={(e) => setPerson(i, 'gender', e.target.value)}>
+                <Dropdown aria-label={`Person ${i + 1} gender`} className={inputCls()} value={p.gender} onChange={(e) => setPerson(i, 'gender', e.target.value)}>
                   <option value="">Gender</option>
                   {GENDERS.map((g) => <option key={g} value={g}>{g}</option>)}
-                </select>
+                </Dropdown>
                 <input aria-label={`Person ${i + 1} date of birth`} type="date" max={new Date().toISOString().slice(0, 10)} className={inputCls()} value={p.dateOfBirth} onChange={(e) => setPerson(i, 'dateOfBirth', e.target.value)} />
                 <input aria-label={`Person ${i + 1} age`} type="number" min={0} max={120} placeholder="Age (from date of birth)" className={inputCls()} value={p.age} onChange={(e) => setPerson(i, 'age', e.target.value)} />
               </div>
@@ -627,11 +693,11 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
         {editing && (
           canAssign ? (
             <Field id={id('agentId')} label="Assigned agent (your company)">
-              <select id={id('agentId')} className={inputCls()} value={f.agentId} onChange={(e) => set('agentId', e.target.value)}>
+              <Dropdown id={id('agentId')} className={inputCls()} value={f.agentId} onChange={(e) => set('agentId', e.target.value)}>
                 <option value="">Not assigned</option>
                 {f.agentId && !agents.some((a) => a._id === f.agentId) && <option value={f.agentId}>{editing.policy.agent ? agentLabel(editing.policy.agent) : 'Current agent'}{editing.policy.agent && !editing.policy.agent.active ? ' (inactive)' : ''}</option>}
                 {agents.map((a) => <option key={a._id} value={a._id}>{agentLabel(a)}</option>)}
-              </select>
+              </Dropdown>
               <p className="text-xs text-slate-500">The agent sees this policy in their own account. Only active agents can be chosen.</p>
             </Field>
           ) : (
@@ -658,10 +724,10 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
         )}
         {!editing && canPickAgent && (
           <Field id={id('agentId')} label="Assign to agent / sub-agent (optional)">
-            <select id={id('agentId')} className={inputCls()} value={f.agentId} onChange={(e) => set('agentId', e.target.value)}>
+            <Dropdown id={id('agentId')} className={inputCls()} value={f.agentId} onChange={(e) => set('agentId', e.target.value)}>
               <option value="">Not assigned</option>
               {agents.map((a) => <option key={a._id} value={a._id}>{agentLabel(a)}{a.parentName ? ` — under ${a.parentName}` : ''}</option>)}
-            </select>
+            </Dropdown>
             <p className="text-xs text-slate-500">The agent sees this policy in their own account.{' '}<button type="button" className="font-semibold text-primary-700 hover:underline" onClick={() => setCreatingAgent(true)}>Create sub-agent</button>{extracted?.agent?.extracted.name && !(extracted.agent.candidates ?? []).length ? ' from the PDF details' : ''}.</p>
           </Field>
         )}

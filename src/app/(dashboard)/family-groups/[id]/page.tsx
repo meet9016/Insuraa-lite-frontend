@@ -170,28 +170,28 @@ export default function FamilyGroupPage() {
           </div>
           {canManage && <Button size="sm" onClick={() => { setInitial(undefined); setMember('new'); }}><UserPlus className="w-4 h-4 mr-1.5" />Add member</Button>}
         </div>
-        <table className="w-full text-left text-[13px] whitespace-nowrap">
-          <thead className="bg-slate-100/70 text-slate-500 font-semibold border-y border-slate-900/[0.06]">
-            <tr><th className="py-2.5 px-4">Name</th><th className="py-2.5 px-4">Relationship</th><th className="py-2.5 px-4">Gender</th><th className="py-2.5 px-4">Date of birth</th><th className="py-2.5 px-4">Mobile</th><th className="py-2.5 px-4">Email</th><th className="py-2.5 px-4">Customer</th>{canManage && <th className="py-2.5 px-4" />}</tr>
+        <table className="ins-table w-full text-left text-[13px] whitespace-nowrap">
+          <thead>
+            <tr><th className="py-3 px-4">Name</th><th className="py-3 px-4">Relationship</th><th className="py-3 px-4">Gender</th><th className="py-3 px-4">Date of birth</th><th className="py-3 px-4">Mobile</th><th className="py-3 px-4">Email</th><th className="py-3 px-4">Customer</th>{canManage && <th className="py-3 px-4" />}</tr>
           </thead>
-          <tbody className="divide-y divide-slate-900/[0.06]">
+          <tbody>
             {group.members.length === 0 ? (
               <tr><td colSpan={8} className="py-8 text-center text-slate-500">No members yet.{canManage && <> <button className="text-primary-700 font-semibold hover:underline" onClick={() => { setInitial(undefined); setMember('new'); }}>Add the first member</button>.</>}</td></tr>
             ) : (
               group.members.map((m) => (
                 <tr key={m._id}>
-                  <td className="py-2.5 px-4">
+                  <td className="py-3 px-4">
                     <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">{m.name}{group.primaryMemberId === m._id && <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800"><Star className="w-3 h-3" />Primary</span>}</span>
                     {m.notes && <span className="block max-w-xs truncate text-[12px] text-slate-500" title={m.notes}>{m.notes}</span>}
                   </td>
-                  <td className="py-2.5 px-4">{m.relationship}</td>
-                  <td className="py-2.5 px-4">{m.gender ?? '—'}</td>
-                  <td className="py-2.5 px-4">{m.dateOfBirth ? `${formatDate(m.dateOfBirth)} (${ageFrom(m.dateOfBirth.slice(0, 10)) ?? '—'} yrs)` : '—'}</td>
-                  <td className="py-2.5 px-4">{m.mobile || '—'}</td>
-                  <td className="py-2.5 px-4">{m.email || '—'}</td>
-                  <td className="py-2.5 px-4">{m.customer ? m.customer.name : '—'}</td>
+                  <td className="py-3 px-4">{m.relationship}</td>
+                  <td className="py-3 px-4">{m.gender ?? '—'}</td>
+                  <td className="py-3 px-4">{m.dateOfBirth ? `${formatDate(m.dateOfBirth)} (${ageFrom(m.dateOfBirth.slice(0, 10)) ?? '—'} yrs)` : '—'}</td>
+                  <td className="py-3 px-4">{m.mobile || '—'}</td>
+                  <td className="py-3 px-4">{m.email || '—'}</td>
+                  <td className="py-3 px-4">{m.customer ? m.customer.name : '—'}</td>
                   {canManage && (
-                    <td className="py-2.5 px-4">
+                    <td className="py-3 px-4">
                       <span className="inline-flex gap-1.5">
                         {group.primaryMemberId !== m._id && <Button size="sm" variant="ghost" onClick={() => makePrimary(m)}>Make primary</Button>}
                         <Button size="sm" variant="outline" onClick={() => setMember(m)}>Edit</Button>
@@ -214,26 +214,26 @@ export default function FamilyGroupPage() {
           </div>
           <Link href="/policies"><Button size="sm" variant="outline"><Plus className="w-4 h-4 mr-1.5" />Add from policies</Button></Link>
         </div>
-        <table className="w-full text-left text-[13px] whitespace-nowrap">
-          <thead className="bg-slate-100/70 text-slate-500 font-semibold border-y border-slate-900/[0.06]">
-            <tr><th className="py-2.5 px-4">Policy no.</th><th className="py-2.5 px-4">Policyholder</th><th className="py-2.5 px-4">Insured persons</th><th className="py-2.5 px-4">Product</th><th className="py-2.5 px-4">Insurer</th><th className="py-2.5 px-4 text-right">Premium</th><th className="py-2.5 px-4">Agent</th><th className="py-2.5 px-4">End date</th><th className="py-2.5 px-4">Status</th>{canManage && <th className="py-2.5 px-4" />}</tr>
+        <table className="ins-table w-full text-left text-[13px] whitespace-nowrap">
+          <thead>
+            <tr><th className="py-3 px-4">Policy no.</th><th className="py-3 px-4">Policyholder</th><th className="py-3 px-4">Insured persons</th><th className="py-3 px-4">Product</th><th className="py-3 px-4">Insurer</th><th className="py-3 px-4 text-right">Premium</th><th className="py-3 px-4">Agent</th><th className="py-3 px-4">End date</th><th className="py-3 px-4">Status</th>{canManage && <th className="py-3 px-4" />}</tr>
           </thead>
-          <tbody className="divide-y divide-slate-900/[0.06]">
+          <tbody>
             {(group.policies ?? []).length === 0 ? (
               <tr><td colSpan={10} className="py-8 text-center text-slate-500">No policies in this family yet.</td></tr>
             ) : (
               group.policies!.map((p) => (
                 <tr key={p._id}>
-                  <td className="py-2.5 px-4"><Link href={`/policies/${p._id}`} className="font-mono font-semibold text-primary-700 hover:underline">{p.policyNumber}</Link></td>
-                  <td className="py-2.5 px-4">{p.customer?.name ?? '—'}</td>
-                  <td className="py-2.5 px-4 whitespace-normal min-w-[180px]">{(p.insuredPersons ?? []).length ? p.insuredPersons.map((ip) => `${ip.name}${ip.relationship ? ` (${ip.relationship})` : ''}`).join(', ') : '—'}</td>
-                  <td className="py-2.5 px-4">{p.type}</td>
-                  <td className="py-2.5 px-4">{p.insurer}{p.planName ? <span className="block text-[12px] text-slate-500">{p.planName}</span> : null}</td>
-                  <td className="py-2.5 px-4 text-right tabular-nums">{inr(p.premiumPaise)}</td>
-                  <td className="py-2.5 px-4">{p.agent ? agentLabel(p.agent) : '—'}</td>
-                  <td className="py-2.5 px-4">{formatDate(p.endDate)}</td>
-                  <td className="py-2.5 px-4"><StatusBadge status={p.effectiveStatus} /></td>
-                  {canManage && <td className="py-2.5 px-4"><Button size="sm" variant="ghost" className="text-rose-700" onClick={() => setRemovePolicy(p)}>Remove</Button></td>}
+                  <td className="py-3 px-4"><Link href={`/policies/${p._id}`} className="font-mono font-semibold text-primary-700 hover:underline">{p.policyNumber}</Link></td>
+                  <td className="py-3 px-4">{p.customer?.name ?? '—'}</td>
+                  <td className="py-3 px-4 whitespace-normal min-w-[180px]">{(p.insuredPersons ?? []).length ? p.insuredPersons.map((ip) => `${ip.name}${ip.relationship ? ` (${ip.relationship})` : ''}`).join(', ') : '—'}</td>
+                  <td className="py-3 px-4">{p.type}</td>
+                  <td className="py-3 px-4">{p.insurer}{p.planName ? <span className="block text-[12px] text-slate-500">{p.planName}</span> : null}</td>
+                  <td className="py-3 px-4 text-right tabular-nums">{inr(p.premiumPaise)}</td>
+                  <td className="py-3 px-4">{p.agent ? agentLabel(p.agent) : '—'}</td>
+                  <td className="py-3 px-4">{formatDate(p.endDate)}</td>
+                  <td className="py-3 px-4"><StatusBadge status={p.effectiveStatus} /></td>
+                  {canManage && <td className="py-3 px-4"><Button size="sm" variant="ghost" className="text-rose-700" onClick={() => setRemovePolicy(p)}>Remove</Button></td>}
                 </tr>
               ))
             )}

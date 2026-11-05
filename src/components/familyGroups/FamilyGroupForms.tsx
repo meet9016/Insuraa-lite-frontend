@@ -15,6 +15,9 @@ import { useAuth } from '../../context/AuthContext';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
+import { field } from '../../lib/ui';
+import { SearchSelect } from '../ui/SearchSelect';
+import { Dropdown } from '../ui/Dropdown';
 
 export interface GroupValues {
   name: string;
@@ -42,7 +45,7 @@ export const checkGroup = (g: GroupValues) => {
 };
 
 const textarea = 'w-full rounded-xl border border-slate-900/[0.12] px-3.5 py-2 text-[13.5px] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20';
-const select = 'w-full h-10 rounded-xl border border-slate-900/[0.12] bg-white px-3 text-[13.5px]';
+const select = field;
 const label = 'block text-[13px] font-semibold text-slate-600 mb-1.5';
 
 export const GroupFields = ({ values, onChange, errors }: { values: GroupValues; onChange: (v: GroupValues) => void; errors: Partial<Record<keyof GroupValues, string>> }) => {
@@ -138,28 +141,37 @@ export const MemberModal = ({ groupId, member, initial, onClose, onSaved }: { gr
           <div className="sm:col-span-2 space-y-2">
             <label htmlFor="m-customer-search" className={label}>Existing customer (optional)</label>
             <input id="m-customer-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search customers by name or mobile" className={select} />
-            <select id="m-customer" aria-label="Existing customer (optional)" className={select} value={v.customerId} onChange={(e) => chooseCustomer(e.target.value)}>
-              <option value="">Not a customer / not linked</option>
-              {linked && !customers.some((c) => c._id === linked._id) && <option value={linked._id}>{linked.name}{linked.phone ? ` (${linked.phone})` : ''}</option>}
-              {customers.map((c) => <option key={c._id} value={c._id}>{c.name} ({c.phone})</option>)}
-            </select>
+            <SearchSelect
+              id="m-customer"
+              aria-label="Existing customer (optional)"
+              className="w-full"
+              value={v.customerId}
+              onChange={chooseCustomer}
+              clearable
+              emptyText="No customer matches"
+              options={[
+                { value: '', label: 'Not a customer / not linked' },
+                ...(linked && !customers.some((c) => c._id === linked._id) ? [{ value: linked._id, label: `${linked.name}${linked.phone ? ` (${linked.phone})` : ''}` }] : []),
+                ...customers.map((c) => ({ value: c._id, label: `${c.name} (${c.phone})` })),
+              ]}
+            />
           </div>
         )}
         <Input label="Full name *" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} error={errors.name} maxLength={120} />
         <div>
           <label htmlFor="m-rel" className={label}>Relationship *</label>
-          <select id="m-rel" className={select} value={v.relationship} onChange={(e) => setV({ ...v, relationship: e.target.value })} aria-invalid={!!errors.relationship}>
+          <Dropdown id="m-rel" className={select} value={v.relationship} onChange={(e) => setV({ ...v, relationship: e.target.value })} aria-invalid={!!errors.relationship}>
             <option value="">Choose…</option>
             {relationshipOptions(member?.relationship).map((r) => <option key={r} value={r}>{r}</option>)}
-          </select>
+          </Dropdown>
           {errors.relationship && <p className="mt-1 text-xs text-rose-600 font-medium">{errors.relationship}</p>}
         </div>
         <div>
           <label htmlFor="m-gender" className={label}>Gender</label>
-          <select id="m-gender" className={select} value={v.gender} onChange={(e) => setV({ ...v, gender: e.target.value })}>
+          <Dropdown id="m-gender" className={select} value={v.gender} onChange={(e) => setV({ ...v, gender: e.target.value })}>
             <option value="">Choose…</option>
             {['Male', 'Female', 'Other'].map((g) => <option key={g} value={g}>{g}</option>)}
-          </select>
+          </Dropdown>
         </div>
         <Input label="Date of birth" type="date" max={new Date().toISOString().slice(0, 10)} value={v.dateOfBirth} onChange={(e) => setV({ ...v, dateOfBirth: e.target.value })} error={errors.dateOfBirth} />
         <Input label="Mobile" inputMode="tel" value={v.mobile} onChange={(e) => setV({ ...v, mobile: e.target.value })} error={errors.mobile} maxLength={20} />

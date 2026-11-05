@@ -13,13 +13,14 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Shield, AlertCircle, Building2, ChevronRight } from 'lucide-react';
+import { AlertCircle, Building2, ChevronRight, Lock, Mail } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { getErrorCode, getErrorMessage } from '../../../lib/api';
 import { Workspace } from '../../../types';
 import { loginSchema, LoginFormData } from '../../../lib/validation';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
+import { AuthBrand } from '../../../components/layout/AuthShell';
 
 export default function LoginPage() {
   const { login, selectTenant, pendingSelection } = useAuth();
@@ -73,14 +74,12 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md space-y-8 bg-white p-8 rounded-2xl border border-slate-200 shadow-sm">
+    <div className="w-full flex justify-center">
+      <div className="w-full max-w-md space-y-8 ins-auth-card">
         {/* Header */}
         <div className="text-center space-y-2">
-          <div className="inline-flex w-12 h-12 rounded-xl bg-primary-600 text-white items-center justify-center shadow-md shadow-primary-500/20 mb-2">
-            <Shield className="w-6 h-6" />
-          </div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">{picker ? 'Choose a company' : 'Welcome Back'}</h2>
+          <AuthBrand />
+          <h2 className="text-[26px] font-semibold tracking-tight text-slate-900">{picker ? 'Choose a company' : 'Welcome Back'}</h2>
           <p className="text-[13px] text-slate-500">
             {picker ? 'Which company would you like to continue with?' : 'Sign in to your Insuraa account'}
           </p>
@@ -127,7 +126,7 @@ export default function LoginPage() {
         {/* Form */}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Input
-            label="Email Address"
+            label="Email Address" icon={Mail}
             type="email"
             placeholder="agent@insuraa.com"
             error={errors.email?.message}
@@ -135,7 +134,7 @@ export default function LoginPage() {
           />
 
           <Input
-            label="Password"
+            label="Password" icon={Lock}
             type="password"
             placeholder="••••••••"
             error={errors.password?.message}

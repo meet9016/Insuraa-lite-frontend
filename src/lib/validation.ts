@@ -1,5 +1,5 @@
 /**
- * Zod schemas and form types for login, registration, customers, policies, invitations
+ * Zod schemas and form types for login, registration, policies, invitations
  * and password reset (used with react-hook-form), plus rupee/paise helpers.
  */
 import { z } from 'zod';
@@ -37,20 +37,6 @@ export const registerSchema = z.object({
 });
 
 export type RegisterFormData = z.infer<typeof registerSchema>;
-
-export const customerSchema = z.object({
-  name: z.string().min(2, 'Customer name is required'),
-  email: z.union([z.string().trim().email('Enter a valid email or leave it empty'), z.literal('')]),
-  phone: z.string().min(10, 'Valid phone number is required'),
-  gender: z.enum(['Male', 'Female', 'Other']).optional(),
-  dateOfBirth: z.string().optional(),
-  city: z.string().optional(),
-  state: z.string().optional(),
-  status: z.enum(['Lead', 'Active', 'Inactive']).default('Active'),
-  notes: z.string().optional(),
-});
-
-export type CustomerFormData = z.infer<typeof customerSchema>;
 
 /** Amounts are entered in rupees and sent as paise. */
 export const policySchema = z

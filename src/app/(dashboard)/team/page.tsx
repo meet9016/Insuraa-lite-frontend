@@ -21,6 +21,9 @@ import { Input } from '../../../components/ui/Input';
 import { Select } from '../../../components/ui/Select';
 import { Badge } from '../../../components/ui/Badge';
 import { formatDate } from '../../../lib/utils';
+import { controlSm } from '../../../lib/ui';
+import { SortTh, useSort } from '../../../components/ui/Table';
+import { Dropdown } from '../../../components/ui/Dropdown';
 
 const ASSIGNABLE: TenantRole[] = ['admin', 'manager', 'staff', 'agent', 'viewer'];
 const ALL_PERMISSIONS: Permission[] = [
@@ -37,6 +40,11 @@ export default function TeamPage() {
   const canInvite = can('team.invite');
   const canManage = can('team.manage');
   const [members, setMembers] = useState<TeamMember[]>([]);
+  const { sorted, sort, setSort } = useSort(members, {
+    name: (m) => m.userId.name,
+    role: (m) => ROLE_RANK[m.role],
+    joined: (m) => (m.joinedAt ? new Date(m.joinedAt) : null),
+  });
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -137,22 +145,22 @@ export default function TeamPage() {
       )}
 
       <Card className="p-0 overflow-x-auto">
-        <table className="w-full text-left text-[13px]">
-          <thead className="bg-slate-100/70 text-slate-500 font-semibold text-[13px] border-b border-slate-900/[0.06]">
+        <table className="ins-table w-full text-left text-[13px]">
+          <thead>
             <tr>
-              <th className="py-3 px-4">Member</th>
-              <th className="py-3 px-4">Role</th>
-              <th className="py-3 px-4">Joined</th>
+              <SortTh className="py-3 px-4" label="Member" sortKey="name" sort={sort} onSort={setSort} />
+              <SortTh className="py-3 px-4" label="Role" sortKey="role" sort={sort} onSort={setSort} />
+              <SortTh className="py-3 px-4" label="Joined" sortKey="joined" sort={sort} onSort={setSort} />
               <th className="py-3 px-4 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-900/[0.06]">
+          <tbody>
             {loading ? (
               <tr><td colSpan={4} className="py-10 text-center text-slate-400">Loading team...</td></tr>
             ) : members.length === 0 ? (
               <tr><td colSpan={4} className="py-10 text-center text-slate-400">No members yet.</td></tr>
             ) : (
-              members.map((m) => {
+              sorted.map((m) => {
                 const self = m.userId._id === user?._id;
                 const manageable = canManage && !self && m.role !== 'owner' && role && ROLE_RANK[m.role] <= ROLE_RANK[role];
                 return (
@@ -163,9 +171,9 @@ export default function TeamPage() {
                     </td>
                     <td className="py-3 px-4">
                       {manageable ? (
-                        <select value={m.role} onChange={(e) => changeRole(m, e.target.value as TenantRole)} className="rounded border border-slate-200 px-2 py-1 text-xs">
+                        <Dropdown value={m.role} onChange={(e) => changeRole(m, e.target.value as TenantRole)} className={controlSm}>
                           {grantable.map((r) => <option key={r} value={r}>{r}</option>)}
-                        </select>
+                        </Dropdown>
                       ) : (
                         <Badge variant={m.role === 'owner' ? 'info' : 'neutral'}>{m.role}</Badge>
                       )}
@@ -199,8 +207,8 @@ export default function TeamPage() {
 
       <Card className="p-0 overflow-x-auto">
         <div className="px-4 py-3 border-b border-slate-100 text-sm font-semibold text-slate-800 flex items-center space-x-2"><Mail className="w-4 h-4 text-slate-400" /><span>Invitations</span></div>
-        <table className="w-full text-left text-[13px]">
-          <tbody className="divide-y divide-slate-900/[0.06]">
+        <table className="ins-table w-full text-left text-[13px]">
+          <tbody>
             {pending.length === 0 ? (
               <tr><td className="py-6 px-4 text-slate-400">No pending invitations.</td></tr>
             ) : (

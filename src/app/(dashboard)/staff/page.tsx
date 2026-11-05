@@ -17,6 +17,7 @@ import { Input } from '../../../components/ui/Input';
 import { Select } from '../../../components/ui/Select';
 import { Badge } from '../../../components/ui/Badge';
 import { formatDate } from '../../../lib/utils';
+import { SortTh, useSort } from '../../../components/ui/Table';
 
 const EMPLOYMENT = ['Active', 'OnLeave', 'Resigned', 'Terminated'];
 type ProfileForm = { designation: string; employeeCode: string; branch: string; department: string; joiningDate: string; employmentStatus: StaffProfile['employmentStatus']; workPhone: string };
@@ -35,6 +36,15 @@ export default function StaffPage() {
   const { can } = useAuth();
   const canEdit = can('staff.update');
   const [staff, setStaff] = useState<StaffMember[]>([]);
+  const { sorted, sort, setSort } = useSort(staff, {
+    name: (s) => s.name,
+    role: (s) => s.role,
+    designation: (s) => s.profile?.designation,
+    code: (s) => s.profile?.employeeCode,
+    branch: (s) => s.profile?.branch,
+    status: (s) => s.profile?.employmentStatus,
+    joined: (s) => { const d = s.profile?.joiningDate ?? s.joinedAt; return d ? new Date(d) : null; },
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<StaffMember | null>(null);
@@ -112,26 +122,26 @@ export default function StaffPage() {
       )}
 
       <Card className="p-0 overflow-x-auto">
-        <table className="w-full text-left text-[13px]">
-          <thead className="bg-slate-100/70 text-slate-500 font-semibold text-[13px] border-b border-slate-900/[0.06]">
+        <table className="ins-table w-full text-left text-[13px]">
+          <thead>
             <tr>
-              <th className="py-3 px-4">Name</th>
-              <th className="py-3 px-4">Role</th>
-              <th className="py-3 px-4">Designation</th>
-              <th className="py-3 px-4">Employee code</th>
-              <th className="py-3 px-4">Branch</th>
-              <th className="py-3 px-4">Status</th>
-              <th className="py-3 px-4">Joined</th>
+              <SortTh className="py-3 px-4" label="Name" sortKey="name" sort={sort} onSort={setSort} />
+              <SortTh className="py-3 px-4" label="Role" sortKey="role" sort={sort} onSort={setSort} />
+              <SortTh className="py-3 px-4" label="Designation" sortKey="designation" sort={sort} onSort={setSort} />
+              <SortTh className="py-3 px-4" label="Employee code" sortKey="code" sort={sort} onSort={setSort} />
+              <SortTh className="py-3 px-4" label="Branch" sortKey="branch" sort={sort} onSort={setSort} />
+              <SortTh className="py-3 px-4" label="Status" sortKey="status" sort={sort} onSort={setSort} />
+              <SortTh className="py-3 px-4" label="Joined" sortKey="joined" sort={sort} onSort={setSort} />
               <th className="py-3 px-4" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-900/[0.06]">
+          <tbody>
             {loading ? (
               <tr><td colSpan={8} className="py-10 text-center text-slate-400">Loading staff...</td></tr>
             ) : staff.length === 0 ? (
               <tr><td colSpan={8} className="py-10 text-center text-slate-400">No staff yet.</td></tr>
             ) : (
-              staff.map((s) => (
+              sorted.map((s) => (
                 <tr key={s.userId}>
                   <td className="py-3 px-4"><p className="font-semibold text-slate-900">{s.name}</p><p className="text-slate-500">{s.email}</p></td>
                   <td className="py-3 px-4"><Badge>{s.role}</Badge></td>

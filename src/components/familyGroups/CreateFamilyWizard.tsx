@@ -23,6 +23,8 @@ import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { GroupFields, GroupValues, checkGroup, emptyGroup, groupBody, useCustomerSearch } from './FamilyGroupForms';
+import { field as control } from '../../lib/ui';
+import { Dropdown } from '../ui/Dropdown';
 
 export interface DraftMember {
   key: string;
@@ -42,7 +44,6 @@ export interface WizardSeed {
   mobile?: string;
 }
 
-const control = 'w-full h-10 rounded-xl border border-slate-900/[0.12] bg-white px-3 text-[13.5px] text-slate-900';
 const confidenceTone = { High: 'success', Medium: 'warning', Low: 'neutral' } as const;
 let seq = 0;
 const nextKey = () => `m${++seq}`;
@@ -247,19 +248,19 @@ export const CreateFamilyWizard: React.FC<{ isOpen: boolean; seed?: WizardSeed |
             <p className="text-[13px] text-slate-600">No members yet. You can create the family now and add members later.</p>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-slate-900/[0.08]">
-              <table className="w-full text-left text-[13px]">
-                <thead className="bg-slate-100/70 text-slate-500 font-semibold">
+              <table className="ins-table w-full text-left text-[13px]">
+                <thead>
                   <tr><th className="py-2 px-3">Member</th><th className="py-2 px-3">Relationship (to Self) *</th><th className="py-2 px-3">Primary contact</th><th className="py-2 px-3" /></tr>
                 </thead>
-                <tbody className="divide-y divide-slate-900/[0.06]">
+                <tbody>
                   {members.map((m) => (
                     <tr key={m.key}>
                       <td className="py-2 px-3"><span className="font-semibold text-slate-900">{m.name}</span><span className="block text-[12px] text-slate-500">{m.customerId ? 'Customer' : 'Not a customer'}{m.mobile ? ` · ${m.mobile}` : ''}</span></td>
                       <td className="py-2 px-3">
-                        <select aria-label={`Relationship of ${m.name}`} value={m.relationship} onChange={(e) => setRel(m.key, e.target.value as Relationship)} className={cn(control, 'h-9', !m.relationship && 'border-amber-400')}>
+                        <Dropdown aria-label={`Relationship of ${m.name}`} value={m.relationship} onChange={(e) => setRel(m.key, e.target.value as Relationship)} className={cn(control, 'h-9', !m.relationship && 'border-amber-400')}>
                           <option value="">Choose…</option>
                           {MEMBER_RELATIONSHIPS.map((r) => <option key={r} value={r}>{r}</option>)}
-                        </select>
+                        </Dropdown>
                       </td>
                       <td className="py-2 px-3"><input type="radio" name="primary-member" aria-label={`${m.name} is the primary contact`} checked={primary === m.key} onChange={() => setPrimary(m.key)} /></td>
                       <td className="py-2 px-3 text-right"><button type="button" onClick={() => remove(m.key)} className="text-[12.5px] font-semibold text-rose-700 hover:underline">Remove</button></td>

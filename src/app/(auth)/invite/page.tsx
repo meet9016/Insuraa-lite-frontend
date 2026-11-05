@@ -11,11 +11,12 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Shield, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Mail, User } from 'lucide-react';
 import api, { getErrorMessage } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
+import { AuthBrand } from '../../../components/layout/AuthShell';
 
 interface Preview {
   organizationName: string;
@@ -70,13 +71,11 @@ function InviteContent() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md space-y-6 bg-white p-8 rounded-2xl border border-slate-200 shadow-sm">
+    <div className="w-full flex justify-center">
+      <div className="w-full max-w-md space-y-6 ins-auth-card">
         <div className="text-center space-y-2">
-          <div className="inline-flex w-12 h-12 rounded-xl bg-primary-600 text-white items-center justify-center mb-2">
-            <Shield className="w-6 h-6" />
-          </div>
-          <h2 className="text-2xl font-bold text-slate-900">{preview ? `Join ${preview.organizationName}` : 'Invitation'}</h2>
+          <AuthBrand />
+          <h2 className="text-[26px] font-semibold tracking-tight text-slate-900">{preview ? `Join ${preview.organizationName}` : 'Invitation'}</h2>
           {preview && (
             <p className="text-xs text-slate-500">
               {preview.invitedBy} invited <strong>{preview.email}</strong> as <strong>{preview.role}</strong>.
@@ -104,10 +103,10 @@ function InviteContent() {
               ) : (
                 <>
                   <p className="text-xs text-slate-600">Create your Insuraa account. You will use it for every organization you work with.</p>
-                  <Input label="Your name" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} />
+                  <Input label="Your name" icon={User} required minLength={2} value={name} onChange={(e) => setName(e.target.value)} />
                 </>
               )}
-              <Input label="Email" value={preview.email} disabled />
+              <Input label="Email" icon={Mail} value={preview.email} disabled />
               <Input
                 label={preview.next === 'sign_in' ? 'Password' : 'Choose a password (8+ characters)'}
                 type="password"
