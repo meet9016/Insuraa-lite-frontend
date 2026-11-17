@@ -100,10 +100,19 @@ export default function CompanyMasterPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-[26px] sm:text-[28px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5"><Building2 className="w-6 h-6 text-primary-600" />Insurance companies</h1>
-          <p className="text-[13px] text-slate-500 mt-1">Your list of insurers, each linked to one legal insurer and its group. Names read from policy PDFs are matched here.</p>
+          <p className="text-[13px] text-slate-500 mt-1">The insurers your business works with, and their plans.</p>
         </div>
         {can('policies.create') && <Button onClick={() => setAdding(true)}><Plus className="w-4 h-4 mr-1.5" />Add insurance company</Button>}
       </div>
+
+      <Card className="p-4 text-[13px] text-slate-600 space-y-1.5">
+        <p className="font-semibold text-slate-800">How this list works</p>
+        <ul className="list-disc pl-5 space-y-1">
+          <li>Each entry is <strong>matched to one official insurer</strong> from Insuraa’s list of registered insurers. That gives it the full legal name, brand group and licence type, and makes different spellings on policy PDFs (e.g. “HDFC Life Ins. Co. Ltd.”) count as the same insurer.</li>
+          <li>Entries are added when you add them here or in the policy form, or automatically when you save a policy read from a PDF.</li>
+          <li>Open an entry to see and add its <strong>plans</strong> (e.g. Care Supreme). Two entries for the same insurer? <strong>Merge</strong> them. No longer used? <strong>Deactivate</strong> it: old policies keep it.</li>
+        </ul>
+      </Card>
 
       <Card className="p-4 flex flex-col lg:flex-row gap-3">
         <div className="relative flex-1">
@@ -114,8 +123,8 @@ export default function CompanyMasterPage() {
           <option value="">All groups</option>
           {catalog.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
         </Dropdown>
-        <Dropdown aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} className={control}>
-          <option value="">All categories</option>
+        <Dropdown aria-label="Licence type" value={category} onChange={(e) => setCategory(e.target.value)} className={control}>
+          <option value="">All licence types</option>
           {['Life', 'General', 'Health', 'Reinsurance'].map((c) => <option key={c}>{c}</option>)}
         </Dropdown>
         <label className="flex items-center gap-2 text-[13px] text-slate-700"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show inactive</label>
@@ -126,7 +135,7 @@ export default function CompanyMasterPage() {
       <Card className="p-0 overflow-x-auto">
         <table className="ins-table w-full text-left text-[13px] whitespace-nowrap">
           <thead>
-            <tr><SortTh className="py-3 px-4" label="Insurance company" sortKey="name" sort={sort} onSort={setSort} /><SortTh className="py-3 px-4" label="Legal insurer" sortKey="legal" sort={sort} onSort={setSort} /><SortTh className="py-3 px-4" label="Group" sortKey="group" sort={sort} onSort={setSort} /><SortTh className="py-3 px-4" label="Category" sortKey="category" sort={sort} onSort={setSort} /><SortTh className="py-3 px-4" align="right" label="Policies" sortKey="policies" sort={sort} onSort={setSort} /><th className="py-3 px-4">Status</th><th className="py-3 px-4" /></tr>
+            <tr><SortTh className="py-3 px-4" label="Insurance company" sortKey="name" sort={sort} onSort={setSort} /><SortTh className="py-3 px-4" label="Official insurer" sortKey="legal" sort={sort} onSort={setSort} /><SortTh className="py-3 px-4" label="Group" sortKey="group" sort={sort} onSort={setSort} /><SortTh className="py-3 px-4" label="Licence type" sortKey="category" sort={sort} onSort={setSort} /><SortTh className="py-3 px-4" align="right" label="Policies" sortKey="policies" sort={sort} onSort={setSort} /><th className="py-3 px-4">Status</th><th className="py-3 px-4" /></tr>
           </thead>
           <tbody>
             {rows === null ? (
@@ -143,18 +152,18 @@ export default function CompanyMasterPage() {
                       </button>
                       <span className="block pl-5 text-[12px] text-slate-500">{r.plans.length} plan{r.plans.length === 1 ? '' : 's'}{r.aliases?.length ? ` · also: ${r.aliases.join(', ')}` : ''}{r.source === 'pdf' ? ' · from a PDF' : ''}</span>
                     </td>
-                    <td className="py-3 px-4">{r.catalog ? r.catalog.legalName : <Badge variant="warning">Not linked</Badge>}</td>
+                    <td className="py-3 px-4">{r.catalog ? r.catalog.legalName : <span title="Not matched to an official insurer yet. Use Match to choose it."><Badge variant="warning">Not matched</Badge></span>}</td>
                     <td className="py-3 px-4">{r.catalog?.group?.name ?? '—'}</td>
                     <td className="py-3 px-4">{r.catalog?.category ?? '—'}</td>
                     <td className="py-3 px-4 text-right tabular-nums">{r.usage ?? 0}</td>
                     <td className="py-3 px-4"><Badge variant={r.active === false ? 'neutral' : 'success'}>{r.active === false ? 'Inactive' : 'Active'}</Badge></td>
                     <td className="py-3 px-4">
                       <div className="flex justify-end gap-1">
-                        {canManage && <Button size="sm" variant="ghost" onClick={() => setLinking(r)} aria-label={`Link ${r.name} to a legal insurer`}><Link2 className="w-3.5 h-3.5 mr-1" />{r.catalog ? 'Change link' : 'Link'}</Button>}
-                        {canManage && <Button size="sm" variant="ghost" onClick={() => setEditing(r)} aria-label={`Edit ${r.name}`}><Pencil className="w-3.5 h-3.5" /></Button>}
-                        {canManage && <Button size="sm" variant="ghost" onClick={() => patch(r, { active: r.active === false }, r.active === false ? `${r.name} is active.` : `${r.name} is inactive.`)} aria-label={`${r.active === false ? 'Activate' : 'Deactivate'} ${r.name}`}><Power className="w-3.5 h-3.5" /></Button>}
-                        {canManage && <Button size="sm" variant="ghost" onClick={() => setMerging(r)} aria-label={`Merge ${r.name}`}><GitMerge className="w-3.5 h-3.5" /></Button>}
-                        {can('policies.delete') && !r.usage && <Button size="sm" variant="ghost" className="text-rose-700" onClick={() => setRemoving(r)} aria-label={`Remove ${r.name}`}><Trash2 className="w-3.5 h-3.5" /></Button>}
+                        {canManage && <Button size="sm" variant="ghost" onClick={() => setLinking(r)} title="Choose the official insurer this entry is" aria-label={`Match ${r.name} to an official insurer`}><Link2 className="w-3.5 h-3.5 mr-1" />{r.catalog ? 'Change match' : 'Match'}</Button>}
+                        {canManage && <Button size="sm" variant="ghost" onClick={() => setEditing(r)} title="Rename or add other names" aria-label={`Edit ${r.name}`}><Pencil className="w-3.5 h-3.5" /></Button>}
+                        {canManage && <Button size="sm" variant="ghost" onClick={() => patch(r, { active: r.active === false }, r.active === false ? `${r.name} is active.` : `${r.name} is inactive.`)} title={r.active === false ? 'Activate: show it for new policies again' : 'Deactivate: hide it from new policies (old policies keep it)'} aria-label={`${r.active === false ? 'Activate' : 'Deactivate'} ${r.name}`}><Power className="w-3.5 h-3.5" /></Button>}
+                        {canManage && <Button size="sm" variant="ghost" onClick={() => setMerging(r)} title="Merge a duplicate into another entry" aria-label={`Merge ${r.name}`}><GitMerge className="w-3.5 h-3.5" /></Button>}
+                        {can('policies.delete') && !r.usage && <Button size="sm" variant="ghost" className="text-rose-700" onClick={() => setRemoving(r)} title="Remove (only when no policy uses it)" aria-label={`Remove ${r.name}`}><Trash2 className="w-3.5 h-3.5" /></Button>}
                       </div>
                     </td>
                   </tr>
@@ -187,7 +196,7 @@ export default function CompanyMasterPage() {
       </Card>
 
       <AddInsurerModal isOpen={adding} catalog={catalog} onClose={() => setAdding(false)} onAdded={(name) => { setAdding(false); toast.success(`${name} is in your list.`); load(); }} />
-      <LinkModal company={linking} catalog={catalog} onClose={() => setLinking(null)} onLinked={() => { setLinking(null); toast.success('Linked to the legal insurer.'); load(); }} />
+      <LinkModal company={linking} catalog={catalog} onClose={() => setLinking(null)} onLinked={() => { setLinking(null); toast.success('Matched to the official insurer.'); load(); }} />
       <EditModal company={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); toast.success('Saved.'); load(); }} />
       <MergeModal company={merging} rows={rows ?? []} onClose={() => setMerging(null)} onMerged={(n) => { setMerging(null); toast.success(`Merged: ${n} polic${n === 1 ? 'y' : 'ies'} moved.`); load(); }} />
       <ConfirmDialog isOpen={!!removing} title={`Remove ${removing?.name}?`} message="It has no policies, so it is removed from your list with its plans." confirmLabel="Remove" tone="danger"
@@ -253,7 +262,7 @@ const AddInsurerModal = ({ isOpen, catalog, onClose, onAdded }: { isOpen: boolea
     }
   };
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="xl" title="Add insurance company" description="Choose the legal insurer from the catalogue, or add one that isn't there by name." footer={<Button variant="outline" onClick={onClose}>Close</Button>}>
+    <Modal isOpen={isOpen} onClose={onClose} size="xl" title="Add insurance company" description="Pick the insurer from Insuraa's official list. Not in the list? Type its name at the bottom to add it anyway." footer={<Button variant="outline" onClick={onClose}>Close</Button>}>
       <div className="space-y-4">
         <CatalogPicker catalog={catalog} onPick={fromCatalog} busyId={busy} />
         <form onSubmit={byName} className="flex gap-2 border-t border-slate-900/[0.06] pt-4">
@@ -284,7 +293,7 @@ const LinkModal = ({ company, catalog, onClose, onLinked }: { company: Insurance
     }
   };
   return (
-    <Modal isOpen={!!company} onClose={onClose} size="xl" title={`Legal insurer of “${company?.name}”`} description="Each entry links to one legal insurer. Two entries for the same insurer are duplicates: merge them instead."
+    <Modal isOpen={!!company} onClose={onClose} size="xl" title={`Which official insurer is “${company?.name}”?`} description="Each entry matches one official insurer. If another entry already matches the same insurer, they are duplicates: merge them instead."
       footer={<>{company?.catalog && <Button variant="outline" className="mr-auto" onClick={() => link(null)} isLoading={busy === 'none'}>Unlink</Button>}<Button variant="outline" onClick={onClose}>Close</Button></>}>
       <div className="space-y-3">
         {company?.catalog && <p className="rounded-xl bg-slate-100/70 p-3 text-[13px]">Now: <strong>{company.catalog.legalName}</strong></p>}
