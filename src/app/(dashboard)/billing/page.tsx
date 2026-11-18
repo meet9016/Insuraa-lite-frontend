@@ -80,14 +80,18 @@ export default function BillingPage() {
           <p className="font-semibold text-slate-900 mt-1">{tenant.usage.users} / {tenant.limits.maxUsers ?? '∞'}</p>
         </div>
         <div>
-          <p className="text-xs text-slate-400">Customers</p>
-          <p className="font-semibold text-slate-900 mt-1">{tenant.usage.customers} / {tenant.limits.maxCustomers ?? '∞'}</p>
+          <p className="text-xs text-slate-400">Policy credits</p>
+          <p className="font-semibold text-slate-900 mt-1">
+            {tenant.entitlements?.aiCredits.assigned === null
+              ? 'Unlimited'
+              : `${(tenant.entitlements?.aiCredits.remaining ?? 0).toLocaleString('en-IN')} left of ${(tenant.entitlements?.aiCredits.assigned ?? 0).toLocaleString('en-IN')}`}
+          </p>
         </div>
       </Card>
 
       {tenant.entitlements?.policies.assigned !== null && tenant.entitlements?.policies && (
         <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 text-xs">
-          Policies used: <strong>{tenant.entitlements.policies.used} of {tenant.entitlements.policies.assigned}</strong> · AI credits left:{' '}
+          Policies used: <strong>{tenant.entitlements.policies.used} of {tenant.entitlements.policies.assigned}</strong> · Policy credits left:{' '}
           <strong>{tenant.entitlements.aiCredits.remaining ?? 'unlimited'}</strong>. Deleting a policy does not give a slot back.
         </div>
       )}
@@ -100,8 +104,10 @@ export default function BillingPage() {
               {rupees(p.priceInPaise)}<span className="text-xs font-medium text-slate-500"> / {p.interval}</span>
             </p>
             <ul className="mt-4 space-y-1.5 text-xs text-slate-600 flex-1">
+              <li className="flex items-center gap-1.5 font-semibold text-slate-800"><Check className="w-3.5 h-3.5 text-emerald-600" />{p.limits.policyCredits ? `${p.limits.policyCredits.toLocaleString('en-IN')} policy uploads / ${p.interval}` : 'Unlimited policy uploads'}</li>
+              <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-600" />Unlimited customers</li>
               <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-600" />{p.limits.maxUsers ?? 'Unlimited'} users</li>
-              <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-600" />{p.limits.maxCustomers ?? 'Unlimited'} customers</li>
+              <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-600" />Share credits with your agents</li>
               {p.features.map((f) => <li key={f} className="flex items-center gap-1.5 capitalize"><Check className="w-3.5 h-3.5 text-emerald-600" />{f}</li>)}
             </ul>
             {hasRole(role, 'admin') && (

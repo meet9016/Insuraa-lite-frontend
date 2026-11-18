@@ -20,7 +20,7 @@ export interface AddonRow {
 export interface PolicyFormValues {
   customerMode: 'existing' | 'new';
   customerId: string;
-  newCustomer: { name: string; email: string; phone: string; address: string; dateOfBirth: string; gender: string };
+  newCustomer: { name: string; email: string; phone: string; address: string; dateOfBirth: string; gender: string; pan: string };
   /** The mobile number as printed in the PDF when it is masked (e.g. XXXXXX5365); a full number must end the same way. */
   maskedMobile: string;
   /** Editing: the customer's current number, accepted as is even if it is not a 10-digit mobile. */
@@ -80,7 +80,7 @@ export interface PolicyFormValues {
 export const emptyPolicyForm = (): PolicyFormValues => ({
   customerMode: 'existing',
   customerId: '',
-  newCustomer: { name: '', email: '', phone: '', address: '', dateOfBirth: '', gender: '' },
+  newCustomer: { name: '', email: '', phone: '', address: '', dateOfBirth: '', gender: '', pan: '' },
   maskedMobile: '',
   knownPhone: '',
   insuranceCompanyId: '',
@@ -206,7 +206,7 @@ const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 export const fromPrefill = (p: PolicyPrefill): PolicyFormValues => {
   const v = p.prefill;
   const base = emptyPolicyForm();
-  const customer = { name: str(v.customerName), email: str(v.customerEmail), phone: str(v.customerMobile), address: str(v.customerAddress), dateOfBirth: str(v.customerDateOfBirth), gender: str(v.customerGender) };
+  const customer = { name: str(v.customerName), email: str(v.customerEmail), phone: str(v.customerMobile), address: str(v.customerAddress), dateOfBirth: str(v.customerDateOfBirth), gender: str(v.customerGender), pan: str(v.customerPan) };
   const persons = Array.isArray(v.insuredPersons) ? (v.insuredPersons as Record<string, unknown>[]) : [];
   const addons = Array.isArray(v.addons) ? (v.addons as Record<string, unknown>[]) : [];
   const details: Record<string, string> = {};
@@ -277,7 +277,7 @@ export const fromPolicy = (p: Policy, customer: Customer | null): PolicyFormValu
     // With the customer's record: its details are edited here; without (no access): only kept.
     customerMode: customer ? 'new' : 'existing',
     customerId: customer?._id ?? p.customerId,
-    newCustomer: { name: customer?.name ?? '', email: customer?.email ?? '', phone, address: customer?.address?.street ?? '', dateOfBirth: day(customer?.dateOfBirth), gender: customer?.gender ?? '' },
+    newCustomer: { name: customer?.name ?? '', email: customer?.email ?? '', phone, address: customer?.address?.street ?? '', dateOfBirth: day(customer?.dateOfBirth), gender: customer?.gender ?? '', pan: customer?.pan ?? '' },
     maskedMobile: /[x*]/i.test(phone) ? phone : '',
     knownPhone: phone,
     insuranceCompanyId: p.insuranceCompanyId ?? '',
@@ -359,6 +359,7 @@ export const validatePolicyForm = (f: PolicyFormValues): Record<string, string> 
   if (f.customerMode === 'new') {
     if (f.newCustomer.name.trim().length < 2) e['newCustomer.name'] = 'Enter the customer name.';
     if (f.newCustomer.email.trim() && !EMAIL.test(f.newCustomer.email.trim())) e['newCustomer.email'] = 'Enter a valid email, or leave it empty.';
+    if (f.newCustomer.pan.trim() && !/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/.test(f.newCustomer.pan.trim())) e['newCustomer.pan'] = 'Enter a valid PAN (e.g. ABCDE1234F), or leave it empty.';
     const phone = f.newCustomer.phone.trim();
     const mobile = indianMobile(phone);
     const shown = visibleDigits(f.maskedMobile);

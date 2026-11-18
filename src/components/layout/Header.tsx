@@ -36,6 +36,8 @@ const PAGES: [RegExp, string][] = [
   [/^\/family-groups\/[^/]+/, 'Family group'],
   [/^\/family-groups/, 'Family groups'],
   [/^\/commissions/, 'Commissions'],
+  [/^\/reports\/./, 'Report'],
+  [/^\/reports/, 'Reports'],
   [/^\/staff/, 'Staff'],
   [/^\/team/, 'Team'],
   [/^\/billing/, 'Billing'],
@@ -195,7 +197,7 @@ export const TrialBanner: React.FC = () => {
           )}
           {credits && credits.assigned !== null && (
             <span>
-              AI credits: <strong>{credits.remaining} left</strong>
+              Policy credits: <strong>{credits.remaining} left</strong>
             </span>
           )}
           <Link href="/billing" className="ml-auto font-semibold underline underline-offset-2">

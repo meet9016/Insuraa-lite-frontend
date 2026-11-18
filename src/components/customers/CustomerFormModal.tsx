@@ -27,6 +27,7 @@ interface Values {
   name: string;
   phone: string;
   email: string;
+  pan: string;
   gender: string;
   dateOfBirth: string;
   street: string;
@@ -40,6 +41,7 @@ const fromCustomer = (c?: Customer | null): Values => ({
   name: c?.name ?? '',
   phone: c?.phone ?? '',
   email: c?.email ?? '',
+  pan: c?.pan ?? '',
   gender: c?.gender ?? '',
   dateOfBirth: c?.dateOfBirth ? c.dateOfBirth.slice(0, 10) : '',
   street: c?.address?.street ?? '',
@@ -91,6 +93,7 @@ export const CustomerFormModal: React.FC<{ isOpen: boolean; customer?: Customer 
     if (v.name.trim().length < 2) found.name = 'Enter the name.';
     if (!MOBILE.test(v.phone.trim()) || v.phone.replace(/\D/g, '').length < 4) found.phone = 'Enter a mobile number (a masked one from a PDF is fine).';
     if (v.email.trim() && !/^\S+@\S+\.\S+$/.test(v.email.trim())) found.email = 'Enter a valid email or leave it empty.';
+    if (v.pan.trim() && !/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/.test(v.pan.trim())) found.pan = 'Enter a valid PAN (e.g. ABCDE1234F) or leave it empty.';
     if (v.dateOfBirth && v.dateOfBirth > new Date().toISOString().slice(0, 10)) found.dateOfBirth = 'Date of birth is in the future.';
     setErrors(found);
     if (Object.keys(found).length) return;
@@ -105,6 +108,7 @@ export const CustomerFormModal: React.FC<{ isOpen: boolean; customer?: Customer 
       ...(canRename || !editing ? { name: v.name.trim() } : {}),
       phone: v.phone.trim(),
       email: v.email.trim(),
+      ...(v.pan.trim() ? { pan: v.pan.trim().toUpperCase() } : {}),
       ...(v.gender ? { gender: v.gender } : {}),
       ...(v.dateOfBirth ? { dateOfBirth: v.dateOfBirth } : {}),
       address,
@@ -132,6 +136,7 @@ export const CustomerFormModal: React.FC<{ isOpen: boolean; customer?: Customer 
           </div>
           <Input id="cf-phone" label="Mobile *" inputMode="tel" value={v.phone} onChange={set('phone')} error={errors.phone} maxLength={20} placeholder="9876543210" />
           <Input id="cf-email" label="Email (optional)" type="email" value={v.email} onChange={set('email')} error={errors.email} maxLength={120} />
+          <Input id="cf-pan" label="PAN (optional)" value={v.pan} onChange={(e) => setV((x) => ({ ...x, pan: e.target.value.toUpperCase() }))} error={errors.pan} maxLength={10} placeholder="ABCDE1234F" className="uppercase tracking-wide" />
           <div className="space-y-1.5">
             <label htmlFor="cf-gender" className="block text-[13px] font-semibold text-slate-600">Gender</label>
             <Dropdown id="cf-gender" className={select} value={v.gender} onChange={set('gender')}><option value="">—</option>{['Male', 'Female', 'Other'].map((g) => <option key={g}>{g}</option>)}</Dropdown>

@@ -15,7 +15,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, Copy, Home, Link2, Mail, MapPin, Pencil, Phone, ShieldCheck, Users } from 'lucide-react';
+import { ArrowLeft, Copy, Home, IdCard, Link2, Mail, MapPin, Pencil, Phone, ShieldCheck, Users } from 'lucide-react';
 import api, { getErrorMessage } from '../../../../lib/api';
 import { useAuth } from '../../../../context/AuthContext';
 import { Customer, CustomerProfile } from '../../../../types';
@@ -133,6 +133,7 @@ export default function CustomerProfilePage() {
       <div className="grid gap-5 lg:grid-cols-3">
         <Section title="Contact & personal" icon={<Users className="w-4 h-4 text-primary-600" />}>
           <dl className="space-y-2.5 text-[13.5px]">
+            {c.pan && <div className="flex gap-2"><IdCard className="w-4 h-4 mt-0.5 text-slate-400" /><dd><span className="text-slate-500">PAN </span><span className="font-mono tracking-wide">{c.pan}</span></dd></div>}
             <div className="flex gap-2"><Phone className="w-4 h-4 mt-0.5 text-slate-400" /><dd>{c.phone}{!c.reachable && <span className="block text-[12px] text-rose-700">Masked or incomplete: replace it with the full number when you have it.</span>}</dd></div>
             <div className="flex gap-2"><Mail className="w-4 h-4 mt-0.5 text-slate-400" /><dd className="break-all">{c.email || '—'}</dd></div>
             <div className="flex gap-2"><MapPin className="w-4 h-4 mt-0.5 text-slate-400" /><dd>{address || '—'}</dd></div>

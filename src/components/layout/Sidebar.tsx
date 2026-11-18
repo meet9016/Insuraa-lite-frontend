@@ -3,7 +3,7 @@
  *
  * Layout, top to bottom:
  *   brand ·
- *   Menu (Dashboard, My Policies → All Policies / Upload Policy, Follow-ups, Commissions, Customer Book,
+ *   Menu (Dashboard, My Policies → All Policies / Upload Policy, Follow-ups, Commissions, Reports, Customer Book,
  *   Family groups) ·
  *   Workspace (Agents, Insurance companies, Staff, Team, Billing, Settings) ·
  *   footer: the user's name and role, theme switch and sign out.
@@ -15,7 +15,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Users, UserCog, FileText, IdCard, CreditCard, Settings, LogOut, Shield, LayoutDashboard, ChevronDown, UploadCloud, Files, X, CalendarClock, IndianRupee, Home, BadgeCheck, Building2 } from 'lucide-react';
+import { Users, UserCog, FileText, IdCard, CreditCard, Settings, LogOut, Shield, LayoutDashboard, ChevronDown, UploadCloud, Files, X, CalendarClock, IndianRupee, Home, BadgeCheck, Building2, BarChart3 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/utils';
 import { Permission } from '../../types';
@@ -43,6 +43,7 @@ const MENU: Item[] = [
   },
   { name: 'Follow-ups', href: '/follow-ups', icon: CalendarClock, permission: 'followups.read' },
   { name: 'Commissions', href: '/commissions', icon: IndianRupee, permission: 'commissions.read' },
+  { name: 'Reports', href: '/reports', icon: BarChart3, permission: 'policies.read' },
   { name: 'Customer Book', href: '/customers', icon: Users, permission: 'customers.read' },
   { name: 'Family groups', href: '/family-groups', icon: Home, permission: 'familyGroups.read' },
 ];
@@ -83,8 +84,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
     if (policiesOpenByPath) setPoliciesOpen(true);
   }, [policiesOpenByPath]);
 
-  // Agents don't see the company's plan and billing (the backend refuses it too).
-  const workspace = WORKSPACE.filter(allowed).filter((w) => !(role === 'agent' && w.href === '/billing'));
+  // Agents don't see the company's plan and billing, or its insurer list (the backend refuses them too).
+  const workspace = WORKSPACE.filter(allowed).filter((w) => !(role === 'agent' && (w.href === '/billing' || w.href === '/insurers')));
 
   const leaf = (item: Leaf, extra?: string) => {
     const Icon = item.icon;

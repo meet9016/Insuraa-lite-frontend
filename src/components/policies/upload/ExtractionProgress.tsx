@@ -61,7 +61,7 @@ export const ExtractionProgress: React.FC<{ job: ExtractionJob; onCancel?: () =>
           );
         })}
       </ol>
-      {job.cancelRequested && <p className="text-xs text-warn">Cancellation requested. Processing has already started, so the AI credit is not refunded.</p>}
+      {job.cancelRequested && <p className="text-xs text-warn">Cancellation requested. Processing has already started, so the credit is not refunded.</p>}
     </div>
   );
 };

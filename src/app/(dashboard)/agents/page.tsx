@@ -10,6 +10,8 @@
  *   sub-agent; grid or table view (remembered on this device); page size.
  * - Per agent: view, edit details, activate / deactivate, delete (only a record never used: no
  *   login, policies or commission records — the server checks).
+ * - Policy credits (AgentCreditsPanel, #credits): how the plan's credits are shared with agent logins
+ *   (allocate, change, take back unused), so they can upload policies from their portal.
  */
 'use client';
 
@@ -32,6 +34,7 @@ import { CreateSubAgentModal, EditAgentModal } from '../../../components/agents/
 import { control } from '../../../lib/ui';
 import { SortTh, useSort } from '../../../components/ui/Table';
 import { Dropdown } from '../../../components/ui/Dropdown';
+import { AgentCreditsPanel } from '../../../components/credits/AgentCreditsPanel';
 
 const VIEW_KEY = 'insuraa.agents.view';
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
@@ -162,6 +165,10 @@ export default function AgentsPage() {
             {filtered && <p className="mt-auto pt-3 text-xs font-semibold opacity-70">in this filter</p>}
           </div>
         ))}
+      </div>
+
+      <div id="credits" className="scroll-mt-24">
+        <AgentCreditsPanel canManage={canManage} />
       </div>
 
       <Card className="p-4 flex flex-col lg:flex-row gap-3">

@@ -2,10 +2,13 @@
  * Dashboard (Overview): the first page after signing in. Real data only.
  *
  *   Greeting, workspace, plan / trial state and quick actions.
+ *   "Upload a policy PDF" card: the main action, with the credits this member can still use.
+ *   Policy credits: the company's plan total, used, remaining, allocated to agents and unallocated
+ *   (GET /v1/app/policy-credits/me); an agent sees the credits their company allocated to them.
  *   KPI tiles: active policies, premium in force, renewals due in 30 days, customers.
  *   "Policies added" bar chart (last 6 months; count or premium) and "Policy mix" by type.
  *   Renewals due (next 30 days) and the latest policies.
- *   Plan allowances (policy slots, AI credits) from the session (/auth/me).
+ *   Policy slots (trial) from the session (/auth/me).
  *
  * Policy figures come from GET /v1/app/policies/summary (policies.read); the customer count from
  * the customers list total (customers.read). Without those permissions the tiles are left out.
@@ -19,10 +22,12 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { UploadCloud, Files, Users, Sparkles, FileText, Clock3, ArrowRight, ShieldCheck, IndianRupee, CalendarClock, Plus } from 'lucide-react';
+import { UploadCloud, Files, Users, FileText, Clock3, ArrowRight, ShieldCheck, IndianRupee, CalendarClock, Plus, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import api from '../../../lib/api';
-import { AgentDashboard, Allowance, LifecycleState, Permission, PolicySummary, PolicySummaryRow } from '../../../types';
+import { AgentDashboard, Allowance, LifecycleState, Permission, PolicyCredits, PolicySummary, PolicySummaryRow } from '../../../types';
+import { CreditSummary } from '../../../components/credits/CreditSummary';
+import { blockedReason, getMyCredits, num, usableCredits } from '../../../lib/credits';
 import { StatCard } from '../../../components/ui/StatCard';
 import { StatusBadge } from '../../../components/ui/Badge';
 import { cn, formatDate } from '../../../lib/utils';
@@ -177,11 +182,45 @@ const PersonRow = ({ p, right }: { p: PolicySummaryRow; right: React.ReactNode }
 
 const Empty = ({ children }: { children: React.ReactNode }) => <p className="text-[13px] text-slate-500 py-6 text-center">{children}</p>;
 
-const SHORTCUTS: { href: string; title: string; text: string; icon: typeof Files; permission?: Permission }[] = [
+const SHORTCUTS: { href: string; title: string; text: string; icon: typeof Files; permission?: Permission; staffOnly?: boolean }[] = [
   { href: '/policies/upload', title: 'Upload policy PDFs', text: 'The AI reads them and fills in the policy for you.', icon: UploadCloud, permission: 'policies.create' },
   { href: '/customers?new=1', title: 'Add a customer', text: 'Name and mobile are enough to start.', icon: Users, permission: 'customers.create' },
-  { href: '/policies/new', title: 'Enter a policy by hand', text: 'For policies without a PDF.', icon: FileText, permission: 'policies.create' },
+  { href: '/policies/new', title: 'Enter a policy by hand', text: 'For policies without a PDF.', icon: FileText, permission: 'policies.create', staffOnly: true },
 ];
+
+/** The dashboard's main action: a large, clear "Upload policy" card with the credits left. */
+const UploadHero = ({ credits }: { credits: PolicyCredits | null }) => {
+  const blocked = credits ? blockedReason(credits) : null;
+  const usable = credits ? usableCredits(credits) : null;
+  return (
+    <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-primary-600 via-primary-700 to-primary-800 text-white shadow-lift ins-fade-in">
+      <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-16 w-64 h-64 rounded-full bg-white/10" />
+      <span aria-hidden="true" className="pointer-events-none absolute right-24 -bottom-24 w-56 h-56 rounded-full bg-white/[0.06]" />
+      <div className="relative flex flex-col md:flex-row md:items-center gap-5 p-5 sm:p-7">
+        <span className="w-14 h-14 rounded-2xl bg-white/15 ring-1 ring-white/25 flex items-center justify-center shrink-0">
+          <UploadCloud className="w-7 h-7" />
+        </span>
+        <div className="flex-1 min-w-0">
+          <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-tight">Upload a policy PDF</h2>
+          <p className="text-[13.5px] text-white/80 mt-1 max-w-xl">The AI reads the PDF and fills in the policy for you to check and save. Upload one or many at once.</p>
+          {credits && (
+            <p className={cn('mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold', blocked ? 'bg-rose-500/30' : credits.low ? 'bg-amber-400/30' : 'bg-white/15')}>
+              {(blocked || credits.low) && <AlertTriangle className="w-3.5 h-3.5" />}
+              {blocked ? 'No credits available' : usable === null ? 'Unlimited policy credits' : `${num(usable)} ${usable === 1 ? 'credit' : 'credits'} available${credits.low ? ' · running low' : ''}`}
+            </p>
+          )}
+        </div>
+        <Link
+          href="/policies/upload"
+          className="inline-flex items-center justify-center gap-2 h-12 px-7 rounded-full bg-white text-primary-700 text-[14.5px] font-semibold shadow-card transition-all hover:bg-primary-50 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/40 w-full md:w-auto shrink-0"
+        >
+          <UploadCloud className="w-5 h-5" /> Upload policy
+        </Link>
+      </div>
+      {blocked && <p className="relative px-5 sm:px-7 pb-5 -mt-1 text-[13px] text-white/90">{blocked}</p>}
+    </section>
+  );
+};
 
 /* ---------- page ---------- */
 
@@ -192,6 +231,7 @@ export default function DashboardPage() {
   const [failed, setFailed] = useState(false);
   const [metric, setMetric] = useState<'count' | 'premium'>('count');
   const [mine, setMine] = useState<AgentDashboard | null>(null);
+  const [credits, setCredits] = useState<PolicyCredits | null>(null);
   const isAgent = role === 'agent';
 
   const preparing = !!tenant && !['READY', 'LEGACY_SHARED'].includes(tenant.workspaceStatus);
@@ -213,6 +253,7 @@ export default function DashboardPage() {
         .then((res) => live && setMine(res.data.data))
         .catch(() => live && setFailed(true));
     }
+    getMyCredits().then((c) => live && setCredits(c), () => undefined);
     if (canCustomers) {
       api
         .get('/v1/app/customers', { params: { limit: 1 } })
@@ -231,7 +272,8 @@ export default function DashboardPage() {
   const active = summary?.byStatus.Active;
   const nextRenewal = summary?.renewalsDue.policies[0];
   const isEmpty = summary && summary.totals.policies === 0;
-  const shortcuts = SHORTCUTS.filter((s) => !s.permission || can(s.permission));
+  const shortcuts = SHORTCUTS.filter((s) => (!s.permission || can(s.permission)) && !(s.staffOnly && isAgent));
+  const canUpload = can('policies.create');
 
   return (
     <div className="space-y-5">
@@ -260,13 +302,11 @@ export default function DashboardPage() {
               <Plus className="w-4 h-4" /> New customer
             </Link>
           )}
-          {can('policies.create') && (
-            <Link href="/policies/upload" className="inline-flex items-center gap-2 h-10 rounded-full bg-primary-600 px-4 text-[13px] font-semibold text-white hover:bg-primary-700">
-              <UploadCloud className="w-4 h-4" /> Upload policy
-            </Link>
-          )}
         </div>
       </section>
+
+      {/* The main action: upload a policy PDF */}
+      {canUpload && !preparing && <UploadHero credits={credits} />}
 
       {preparing && (
         <p className="ins-card px-5 py-4 text-[13.5px] text-amber-800 bg-amber-50">Your workspace is still being prepared. This usually takes a few minutes; policies and customers open when it is ready.</p>
@@ -445,22 +485,34 @@ export default function DashboardPage() {
         </section>
       )}
 
-      {/* Plan allowances */}
+      {/* Policy credits (+ policy slots on a trial) */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-[18px]">
         <Panel
           className="lg:col-span-2"
-          title="Your plan"
-          note="Allowances set by your plan"
+          title={isAgent ? 'Your policy credits' : 'Policy credits'}
+          note={isAgent ? 'Allocated to you by your company. One credit per policy PDF you upload.' : 'From your plan. One credit per policy PDF read; failed readings are refunded.'}
           action={
-            <Link href="/billing" className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary-700 hover:underline">
-              Billing <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            !isAgent ? (
+              <Link href="/billing" className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary-700 hover:underline">
+                Billing <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            ) : undefined
           }
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            <AllowanceRow icon={FileText} label="Policy slots" allowance={tenant.entitlements?.policies} hint="A slot is used when a policy is created; deleting it does not give it back." />
-            <AllowanceRow icon={Sparkles} label="AI credits" allowance={tenant.entitlements?.aiCredits} hint="One credit per policy PDF read; failed readings on our side are refunded." />
-          </div>
+          {credits ? (
+            <CreditSummary credits={credits} manageHref={can('agents.manage') && credits.scope === 'company' ? '/agents#credits' : undefined} />
+          ) : (
+            <div className="space-y-3" aria-hidden="true">
+              <div className="h-8 w-28 rounded-lg bg-slate-100 animate-pulse" />
+              <div className="h-2 rounded-full bg-slate-100 animate-pulse" />
+              <div className="h-10 rounded-lg bg-slate-100 animate-pulse" />
+            </div>
+          )}
+          {!isAgent && tenant.entitlements?.policies && tenant.entitlements.policies.assigned !== null && (
+            <div className="mt-6 pt-5 border-t border-slate-900/[0.06]">
+              <AllowanceRow icon={FileText} label="Policy slots" allowance={tenant.entitlements.policies} hint="A slot is used when a policy is created; deleting it does not give it back." />
+            </div>
+          )}
         </Panel>
         {shortcuts.length > 0 && !isEmpty && (
           <Panel title="Shortcuts">

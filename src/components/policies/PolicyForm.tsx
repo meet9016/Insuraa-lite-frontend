@@ -248,8 +248,14 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
   const detailFields = detailFieldsFor(f.type || 'Other');
   const extraDetails = Object.keys(f.details).filter((k) => !detailFields.some((d) => d.key === k));
 
+  // Agents can't change the company's insurer list: a new company / plan is added with the policy on save.
   const addCompany = async (name: string) => {
     setServerError(null);
+    if (role === 'agent') {
+      setF((prev) => ({ ...prev, insuranceCompanyId: '', companyPlanId: '', newCompanyName: name.trim(), newPlanName: pdfPlan }));
+      setNewCompany('');
+      return;
+    }
     try {
       const created = await addInsurer(name.trim());
       setInsurers((list) => [...list, created].sort((a, b) => a.name.localeCompare(b.name)));
@@ -262,6 +268,11 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
   const addCompanyPlan = async (name: string) => {
     if (!company) return;
     setServerError(null);
+    if (role === 'agent') {
+      setF((prev) => ({ ...prev, companyPlanId: '', newPlanName: name.trim() }));
+      setNewPlan('');
+      return;
+    }
     try {
       const plan = await addPlan(company.id, name.trim());
       setInsurers((list) => list.map((c) => (c.id === company.id ? { ...c, plans: [...c.plans, plan] } : c)));
@@ -420,6 +431,9 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
             </Field>
             <Field id={id('nc-email')} label="Customer email (optional)" error={errors['newCustomer.email']} info={info('customerEmail')} onShowPage={onShowPage}>
               <input id={id('nc-email')} type="email" placeholder={prefill?.fields.customerEmail?.status === 'MASKED' ? 'Masked in the PDF — enter it if you know it' : ''} className={inputCls(errors['newCustomer.email'])} value={f.newCustomer.email} onChange={(e) => set('newCustomer', { ...f.newCustomer, email: e.target.value })} />
+            </Field>
+            <Field id={id('nc-pan')} label="PAN (optional)" error={errors['newCustomer.pan']} info={info('customerPan')} onShowPage={onShowPage}>
+              <input id={id('nc-pan')} maxLength={10} autoCapitalize="characters" placeholder="ABCDE1234F" className={cn(inputCls(errors['newCustomer.pan']), 'uppercase tracking-wide')} value={f.newCustomer.pan} onChange={(e) => set('newCustomer', { ...f.newCustomer, pan: e.target.value.toUpperCase() })} />
             </Field>
             <Field id={id('nc-address')} label="Customer address" info={info('customerAddress')} onShowPage={onShowPage}>
               <input id={id('nc-address')} className={inputCls()} value={f.newCustomer.address} onChange={(e) => set('newCustomer', { ...f.newCustomer, address: e.target.value })} />

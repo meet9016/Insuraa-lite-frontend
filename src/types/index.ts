@@ -70,8 +70,8 @@ export interface CurrentTenant {
   currentPlanId: string | null;
   limits: { maxUsers: number | null; maxCustomers: number | null };
   usage: { users: number; customers: number };
-  /** Policy quota and AI credits (trial: 50 each). */
-  entitlements: { source: 'none' | 'trial' | 'subscription'; policies: Allowance; aiCredits: Allowance };
+  /** Policy quota and policy credits (trial: 50 each). aiCredits = policy credits (one per PDF read). */
+  entitlements: { source: 'none' | 'trial' | 'subscription'; policies: Allowance; aiCredits: Allowance & { allocated?: number; unallocated?: number | null } };
   workspaceStatus: WorkspaceStatus;
 }
 
@@ -112,7 +112,8 @@ export interface Plan {
   description?: string;
   priceInPaise: number;
   interval: 'month' | 'year';
-  limits: { maxUsers: number | null; maxCustomers: number | null };
+  /** policyCredits: policy uploads per billing period (null = unlimited). */
+  limits: { maxUsers: number | null; policyCredits?: number | null };
   features: string[];
 }
 
@@ -133,6 +134,8 @@ export interface Customer {
   name: string;
   /** Optional (policy PDFs often mask it). */
   email?: string;
+  /** PAN (read from a policy PDF or entered). */
+  pan?: string | null;
   phone: string;
   dateOfBirth?: string;
   gender?: 'Male' | 'Female' | 'Other';
@@ -416,8 +419,57 @@ export interface ExtractionConfig {
   maxFileSizeMb: number;
   insuranceTypes: string[];
   model: string;
+  /** The signed-in member's credits: an agent's allocation, or the company's pool. */
+  credits: PolicyCredits;
   aiCredits: { assigned: number | null; used: number; remaining: number | null };
   resultRetentionMinutes: number;
+}
+
+// ---- Zero-touch save from a PDF (POST /policy-extractions/:id/save) ----
+export interface SetupSummary {
+  customer: { id: string; name: string; action: 'created' | 'matched' | 'chosen'; matchedBy: string | null; filled: string[] };
+  family: { id: string; name: string; action: 'created' | 'joined'; membersAdded: string[] } | null;
+  agent: { id: string; name: string } | null;
+  warnings: string[];
+}
+
+// ---- Policy credits (one per policy PDF uploaded and read) ----
+export interface CompanyCredits {
+  scope?: 'company';
+  /** null = unlimited. */
+  total: number | null;
+  used: number;
+  remaining: number | null;
+  allocatedToAgents: number;
+  usedByAgents: number;
+  usedByCompany: number;
+  /** Not reserved for any agent: what the company can still use or allocate. */
+  unallocated: number | null;
+  low: boolean;
+}
+
+export interface AgentCredits {
+  scope?: 'agent';
+  allocated: number;
+  used: number;
+  remaining: number;
+  low: boolean;
+}
+
+export type PolicyCredits = (CompanyCredits & { scope: 'company' }) | (AgentCredits & { scope: 'agent' });
+
+export interface AgentCreditRow extends AgentCredits {
+  membershipId: string;
+  agentId: string;
+  name: string;
+  email: string | null;
+  agentCode: string | null;
+  status: 'active' | 'inactive' | 'removed';
+}
+
+export interface CreditOverview {
+  company: CompanyCredits;
+  agents: AgentCreditRow[];
 }
 
 export interface ExtractionJob {

@@ -161,7 +161,7 @@ function Policies() {
           {can('policies.create') && (
             <>
               <Link href="/policies/upload"><Button className="space-x-1.5"><UploadCloud className="w-4 h-4" /><span>Upload Policy</span></Button></Link>
-              <Link href="/policies/new"><Button variant="outline" className="space-x-1.5"><Plus className="w-4 h-4" /><span>New policy</span></Button></Link>
+              {!isAgent && <Link href="/policies/new"><Button variant="outline" className="space-x-1.5"><Plus className="w-4 h-4" /><span>New policy</span></Button></Link>}
             </>
           )}
         </div>

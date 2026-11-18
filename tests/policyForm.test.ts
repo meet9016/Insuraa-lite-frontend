@@ -268,7 +268,7 @@ test('premium split: net = plan premium + add-ons; total = net + GST + stamp dut
 });
 
 test('edit policy additions: IMD name and nominee date of birth sent; TP dates, nominee and insured dates of birth checked', () => {
-  const f = { ...fromPrefill(healthPrefill()), customerMode: 'new' as const, newCustomer: { name: 'Ravi', email: '', phone: '9876543210', address: '', dateOfBirth: '', gender: '' }, insuranceCompanyId: 'ic1', policyNumber: 'POL-1', startDate: '2026-04-01', endDate: '2027-03-31', sumInsured: '500000', premium: '42527' };
+  const f = { ...fromPrefill(healthPrefill()), customerMode: 'new' as const, newCustomer: { name: 'Ravi', email: '', phone: '9876543210', address: '', dateOfBirth: '', gender: '', pan: '' }, insuranceCompanyId: 'ic1', policyNumber: 'POL-1', startDate: '2026-04-01', endDate: '2027-03-31', sumInsured: '500000', premium: '42527' };
   const body = toPolicyRequest({ ...f, imdName: ' IMD Surat ', nomineeName: 'Sita', nomineeRelationship: 'Spouse', nomineeDateOfBirth: '1990-05-01' }, 'c');
   assert.equal(body.imdName, 'IMD Surat');
   assert.deepEqual(body.nominee, { name: 'Sita', relationship: 'Spouse', dateOfBirth: '1990-05-01' });
