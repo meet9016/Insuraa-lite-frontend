@@ -18,6 +18,7 @@ import { Modal } from '../ui/Modal';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 import { useToast } from '../ui/Toast';
+import { FieldLabel } from '../ui/FieldLabel';
 
 export function CustomerDocumentsPanel({ customerId, customerName }: { customerId: string; customerName: string }) {
   const { can } = useAuth();
@@ -122,10 +123,10 @@ export function CustomerDocumentsPanel({ customerId, customerName }: { customerI
       <Modal isOpen={open} onClose={() => setOpen(false)} busy={busy} title="Request a document" description={`${customerName} gets a notification in the app and decides whether to share. Nothing is shared until they approve.`}
         footer={<><Button variant="outline" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button><Button type="submit" form="doc-request-form" isLoading={busy}>Send request</Button></>}>
         <form id="doc-request-form" onSubmit={submit} className="space-y-3">
-          <Input label="Document" value={form.title} maxLength={80} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. PAN card" />
+          <Input label="Document *" value={form.title} maxLength={80} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. PAN card" />
           <Select label="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} options={VAULT_CATEGORIES.map((c) => ({ value: c.value, label: c.label }))} />
           <div className="space-y-1.5">
-            <label htmlFor="doc-reason" className="block text-[13px] font-semibold text-slate-600">Why you need it</label>
+            <FieldLabel htmlFor="doc-reason" required>Why you need it</FieldLabel>
             <textarea id="doc-reason" rows={2} maxLength={500} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className="w-full rounded-xl border border-slate-900/[0.12] bg-white px-3.5 py-2 text-[13.5px]" placeholder="e.g. Needed for the health policy renewal" />
           </div>
           <div className="grid grid-cols-2 gap-3">

@@ -15,6 +15,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Menu, ChevronDown, Check, AlertTriangle, Clock, Search, UploadCloud, ChevronRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ThemeSwitch } from './ThemeSwitch';
+import { useToast } from '../ui/Toast';
 
 interface HeaderProps {
   onToggleSidebar: () => void;
@@ -48,6 +49,7 @@ const pageTitle = (path: string) => PAGES.find(([rx]) => rx.test(path))?.[1] ?? 
 
 export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
   const { user, tenant, role, workspaces, switchTenant, can } = useAuth();
+  const toast = useToast();
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -70,9 +72,9 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
     setSwitching(tenantId);
     try {
       await switchTenant(tenantId);
-    } catch {
+    } catch (err) {
       setSwitching(null);
-      alert('Could not switch workspace.');
+      toast.apiError(err, 'Could not switch workspace. Please try again.');
     }
   };
 

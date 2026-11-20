@@ -14,7 +14,6 @@ import { useAuth } from '../../context/AuthContext';
 import { Sidebar } from '../../components/layout/Sidebar';
 import { Header, TrialBanner } from '../../components/layout/Header';
 import { WorkspaceGate, USABLE_WORKSPACE } from '../../components/layout/WorkspaceGate';
-import { ToastProvider } from '../../components/ui/Toast';
 import { Loader2 } from 'lucide-react';
 
 const ALWAYS_OPEN = ['/dashboard', '/billing', '/settings', '/change-password'];
@@ -48,7 +47,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const gated = tenant && !USABLE_WORKSPACE.includes(tenant.workspaceStatus) && !ALWAYS_OPEN.some((p) => pathname.startsWith(p));
 
   return (
-    <ToastProvider>
     <div className="min-h-screen bg-slate-50 flex">
       {/* Sidebar: sticky full height on desktop, a drawer on small screens. */}
       <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
@@ -60,6 +58,5 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <main className="flex-1 w-full px-3 sm:px-5 lg:px-8 pt-4 lg:pt-5 pb-10">{gated ? <WorkspaceGate /> : children}</main>
       </div>
     </div>
-    </ToastProvider>
   );
 }

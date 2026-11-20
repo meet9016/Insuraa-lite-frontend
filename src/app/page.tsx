@@ -48,6 +48,7 @@ import whiteLogoImg from '@/images/white_logo.png';
 import heroImg from '@/images/hero_img.png';
 import getInTouchImg from '@/images/get_in_touch.png';
 import footerBalloonsImg from '@/images/footer_imgs.png';
+import { OptionalTag, RequiredMark } from '../components/ui/FieldLabel';
 
 // WhatsApp icon component (matching official WhatsApp branding)
 function WhatsAppIcon({ className = 'w-5 h-5' }: { className?: string }) {
@@ -298,7 +299,7 @@ export default function HomePage() {
                 {/* Full Name */}
                 <div>
                   <label className="block text-xs sm:text-[13px] font-semibold text-slate-800 mb-1.5">
-                    Full Name <span className="text-red-500">*</span>
+                    Full Name <RequiredMark />
                   </label>
                   <div className="relative">
                     <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -316,7 +317,7 @@ export default function HomePage() {
                 {/* Mobile Number */}
                 <div>
                   <label className="block text-xs sm:text-[13px] font-semibold text-slate-800 mb-1.5">
-                    Mobile Number <span className="text-red-500">*</span>
+                    Mobile Number <RequiredMark />
                   </label>
                   <div className="relative">
                     <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -334,7 +335,7 @@ export default function HomePage() {
                 {/* Message */}
                 <div>
                   <label className="block text-xs sm:text-[13px] font-semibold text-slate-800 mb-1.5">
-                    Message <span className="text-red-500">*</span>
+                    Message <RequiredMark />
                   </label>
                   <textarea
                     rows={4}
@@ -1164,7 +1165,7 @@ export default function HomePage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Full Name <span className="text-red-500">*</span>
+                          Full Name <RequiredMark />
                         </label>
                         <div className="relative">
                           <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1181,7 +1182,7 @@ export default function HomePage() {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Email <span className="text-red-500">*</span>
+                          Email <RequiredMark />
                         </label>
                         <div className="relative">
                           <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1201,7 +1202,7 @@ export default function HomePage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Company Name <span className="text-red-500">*</span>
+                          Company Name <RequiredMark />
                         </label>
                         <div className="relative">
                           <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1218,7 +1219,7 @@ export default function HomePage() {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          GST Number (Optional)
+                          GST Number <OptionalTag />
                         </label>
                         <div className="relative">
                           <FileText className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1237,7 +1238,7 @@ export default function HomePage() {
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <label className="text-xs font-semibold text-slate-700">
-                          Phone Number <span className="text-red-500">*</span>
+                          Phone Number <RequiredMark />
                         </label>
                         <span className="text-[11px] text-blue-600 font-medium">
                           Verify Your Mobile Number Through SMS
@@ -1295,7 +1296,7 @@ export default function HomePage() {
                     {/* Row 4: Company Address */}
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Company Address <span className="text-red-500">*</span>
+                        Company Address <RequiredMark />
                       </label>
                       <div className="relative">
                         <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1314,7 +1315,7 @@ export default function HomePage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Pincode <span className="text-red-500">*</span>
+                          Pincode <RequiredMark />
                         </label>
                         <div className="relative">
                           <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1331,7 +1332,7 @@ export default function HomePage() {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          City <span className="text-red-500">*</span>
+                          City <RequiredMark />
                         </label>
                         <div className="relative">
                           <Building className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1351,7 +1352,7 @@ export default function HomePage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          State <span className="text-red-500">*</span>
+                          State <RequiredMark />
                         </label>
                         <div className="relative">
                           <Globe className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1368,7 +1369,7 @@ export default function HomePage() {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Country <span className="text-red-500">*</span>
+                          Country <RequiredMark />
                         </label>
                         <div className="relative">
                           <Globe className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1688,7 +1689,7 @@ export default function HomePage() {
                   {/* Full Name */}
                   <div>
                     <label className="block text-xs sm:text-[13px] font-semibold text-slate-800 mb-1.5">
-                      Full Name <span className="text-red-500">*</span>
+                      Full Name <RequiredMark />
                     </label>
                     <div className="relative">
                       <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1706,7 +1707,7 @@ export default function HomePage() {
                   {/* Mobile Number */}
                   <div>
                     <label className="block text-xs sm:text-[13px] font-semibold text-slate-800 mb-1.5">
-                      Mobile Number <span className="text-red-500">*</span>
+                      Mobile Number <RequiredMark />
                     </label>
                     <div className="relative">
                       <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1724,7 +1725,7 @@ export default function HomePage() {
                   {/* Message */}
                   <div>
                     <label className="block text-xs sm:text-[13px] font-semibold text-slate-800 mb-1.5">
-                      Message <span className="text-red-500">*</span>
+                      Message <RequiredMark />
                     </label>
                     <textarea
                       rows={4}

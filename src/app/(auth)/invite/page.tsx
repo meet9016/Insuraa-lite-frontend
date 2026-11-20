@@ -16,6 +16,7 @@ import api, { getErrorMessage } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
+import { useConfirm } from '../../../components/ui/ConfirmDialog';
 import { AuthBrand } from '../../../components/layout/AuthShell';
 
 interface Preview {
@@ -31,6 +32,7 @@ function InviteContent() {
   const params = useSearchParams();
   const token = params.get('token') ?? '';
   const { acceptInvitation } = useAuth();
+  const confirm = useConfirm();
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [declined, setDeclined] = useState(false);
@@ -61,13 +63,14 @@ function InviteContent() {
   };
 
   const decline = async () => {
-    if (!confirm('Decline this invitation?')) return;
-    try {
-      await api.post('/v1/auth/invitations/decline', { token });
-      setDeclined(true);
-    } catch (err) {
-      setError(getErrorMessage(err, 'Could not decline the invitation.'));
-    }
+    // The dialog runs the request and shows any error itself.
+    const ok = await confirm({
+      title: 'Decline this invitation?',
+      message: 'You won’t join this organization. Ask them to invite you again if you change your mind.',
+      confirmLabel: 'Decline',
+      action: () => api.post('/v1/auth/invitations/decline', { token }),
+    });
+    if (ok) setDeclined(true);
   };
 
   return (

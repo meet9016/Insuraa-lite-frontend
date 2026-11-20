@@ -30,6 +30,9 @@ import { useToast } from '../../../components/ui/Toast';
 import { control } from '../../../lib/ui';
 import { SortTh, useSort } from '../../../components/ui/Table';
 import { Dropdown } from '../../../components/ui/Dropdown';
+import { Pagination, usePagedRows } from '../../../components/ui/Pagination';
+import { SearchInput } from '../../../components/ui/SearchInput';
+import { TableSkeleton } from '../../../components/ui/States';
 
 type Catalog = { groups: { id: string; code: string; name: string }[]; insurers: CatalogInsurer[] };
 
@@ -83,6 +86,7 @@ export default function CompanyMasterPage() {
     category: (r) => r.catalog?.category,
     policies: (r) => r.usage ?? 0,
   });
+  const { pageRows, pager } = usePagedRows(sorted, 25, `${search}|${group}|${category}|${showInactive}`);
 
   const patch = async (r: InsuranceCompany, body: Record<string, unknown>, message: string) => {
     try {
@@ -116,8 +120,7 @@ export default function CompanyMasterPage() {
 
       <Card className="p-4 flex flex-col lg:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input aria-label="Search insurance companies" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, legal name or alias" className={`${control} w-full pl-9`} />
+          <SearchInput aria-label="Search insurance companies" value={search} onChange={setSearch} placeholder="Name, legal name or alias" />
         </div>
         <Dropdown aria-label="Group" value={group} onChange={(e) => setGroup(e.target.value)} className={control}>
           <option value="">All groups</option>
@@ -139,11 +142,11 @@ export default function CompanyMasterPage() {
           </thead>
           <tbody>
             {rows === null ? (
-              <tr><td colSpan={7} className="py-10 text-center text-slate-500">Loading...</td></tr>
+              <TableSkeleton cols={7} />
             ) : shown.length === 0 ? (
               <tr><td colSpan={7} className="py-12 text-center text-slate-500">{rows.length ? 'Nothing matches.' : 'No insurance companies yet. Add them from the catalogue, or they are added when you save a policy read from a PDF.'}</td></tr>
             ) : (
-              sorted.map((r) => (
+              pageRows.map((r) => (
                 <React.Fragment key={r.id}>
                   <tr className={cn(r.active === false && 'opacity-60')}>
                     <td className="py-3 px-4">
@@ -194,6 +197,7 @@ export default function CompanyMasterPage() {
           </tbody>
         </table>
       </Card>
+      <Pagination {...pager} pageSizeOptions={[25, 50, 100]} itemLabel={shown.length === 1 ? 'insurance company' : 'insurance companies'} />
 
       <AddInsurerModal isOpen={adding} catalog={catalog} onClose={() => setAdding(false)} onAdded={(name) => { setAdding(false); toast.success(`${name} is in your list.`); load(); }} />
       <LinkModal company={linking} catalog={catalog} onClose={() => setLinking(null)} onLinked={() => { setLinking(null); toast.success('Matched to the official insurer.'); load(); }} />
@@ -330,7 +334,7 @@ const EditModal = ({ company, onClose, onSaved }: { company: InsuranceCompany | 
   return (
     <Modal isOpen={!!company} onClose={onClose} busy={busy} title={`Edit ${company?.name}`} footer={<><Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" form="insurer-edit" isLoading={busy}>Save</Button></>}>
       <form id="insurer-edit" onSubmit={save} className="space-y-3">
-        <Input label="Name in your list" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
+        <Input label="Name in your list" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
         <div className="space-y-1.5">
           <label htmlFor="ins-aliases" className="block text-[13px] font-semibold text-slate-600">Other names (one per line)</label>
           <textarea id="ins-aliases" rows={4} value={aliases} onChange={(e) => setAliases(e.target.value)} className="w-full rounded-xl border border-slate-900/[0.12] bg-white px-3.5 py-2 text-[13.5px]" />

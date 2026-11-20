@@ -140,11 +140,25 @@ export interface Customer {
   phone: string;
   dateOfBirth?: string;
   gender?: 'Male' | 'Female' | 'Other';
+  /** Individual (a person) or Corporate (a company); older records are Individual. */
+  customerType?: 'Individual' | 'Corporate';
+  firstName?: string;
+  middleName?: string;
+  lastName?: string;
+  companyName?: string;
+  source?: string;
+  height?: string;
+  weightKg?: number | null;
+  maritalStatus?: 'Single' | 'Married' | 'Divorced' | 'Widowed';
+  education?: string;
+  /** Last 4 digits of the Aadhaar number (the full number is never stored). */
+  aadhaarLast4?: string | null;
   address?: {
     street?: string;
     city?: string;
     state?: string;
     zipCode?: string;
+    country?: string;
   };
   status: CustomerStatus;
   notes?: string;

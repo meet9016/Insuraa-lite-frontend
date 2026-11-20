@@ -7,10 +7,10 @@
  *   management, premium at risk (live policies ending in 30 days), unreachable customers (no usable
  *   mobile), overdue renewals (ended in the last 90 days); an insight line; top customers; policy
  *   status breakdown; new customers per month; book mix by insurer, insurer group or insurance type.
+ *   Layout: the customer list uses the full width; the four insight cards sit below it.
  *   Directory (GET /customers/book): search by name, mobile, email or policy number; All / Multi-
  *   policy / Due soon / Overdue / Unreachable; sort by premium, name, policies, renewal or newest;
  *   grid or table (remembered on this device); page size.
- *   Portal links (GET /customers/portal-links): every customer portal link, its status and use.
  * Add customer (customers.create) checks for possible existing customers first; ?new=1 opens it.
  */
 'use client';
@@ -18,22 +18,23 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertTriangle, Clock3, IndianRupee, LayoutGrid, Layers, Link2, List, PhoneOff, Plus, RefreshCw, Search, Sparkles, Users } from 'lucide-react';
+import { AlertTriangle, Clock3, IndianRupee, LayoutGrid, Layers, List, PhoneOff, Plus, RefreshCw, Sparkles, Users } from 'lucide-react';
 import api, { getErrorMessage } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
-import { BookCustomer, BookSummary, PortalLinkInfo } from '../../../types';
+import { BookCustomer, BookSummary } from '../../../types';
 import { inr } from '../../../lib/workflow';
 import { cn, formatDate } from '../../../lib/utils';
 import { Card } from '../../../components/ui/Card';
 import { Button } from '../../../components/ui/Button';
 import { Badge, StatusBadge } from '../../../components/ui/Badge';
 import { StatCard } from '../../../components/ui/StatCard';
-import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { useToast } from '../../../components/ui/Toast';
 import { CustomerFormModal } from '../../../components/customers/CustomerFormModal';
 import { control } from '../../../lib/ui';
 import { SortTh, useSort, type SortDir, type SortState } from '../../../components/ui/Table';
 import { Dropdown } from '../../../components/ui/Dropdown';
+import { Pagination } from '../../../components/ui/Pagination';
+import { SearchInput } from '../../../components/ui/SearchInput';
 
 const VIEW_KEY = 'insuraa.customers.view';
 const FILTERS = [
@@ -66,7 +67,6 @@ function CustomerBook() {
   const [summary, setSummary] = useState<BookSummary | null>(null);
   const [rows, setRows] = useState<BookCustomer[] | null>(null);
   const [meta, setMeta] = useState({ total: 0, totalPages: 1 });
-  const [links, setLinks] = useState<PortalLinkInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [sort, setSort] = useState('premium');
@@ -83,8 +83,6 @@ function CustomerBook() {
   const [view, setView] = useState<'grid' | 'table'>('grid');
   const [mix, setMix] = useState<'insurer' | 'group' | 'type'>('insurer');
   const [adding, setAdding] = useState(false);
-  const [revoking, setRevoking] = useState<PortalLinkInfo | null>(null);
-  const [linkSearch, setLinkSearch] = useState('');
 
   useEffect(() => {
     if (params.get('new') === '1' && can('customers.create')) setAdding(true);
@@ -108,7 +106,6 @@ function CustomerBook() {
 
   const loadSummary = useCallback(() => {
     api.get('/v1/app/customers/book/summary').then((r) => setSummary(r.data.data), (err) => setError(getErrorMessage(err, 'Could not load the customer book.')));
-    api.get('/v1/app/customers/portal-links').then((r) => setLinks(r.data.data), () => setLinks([]));
   }, []);
   const loadRows = useCallback(async () => {
     try {
@@ -143,13 +140,6 @@ function CustomerBook() {
   const mixTotal = mixRows.reduce((n, r) => n + r.premiumPaise, 0) || 1;
   const maxMonth = Math.max(1, ...(summary?.newCustomersByMonth.map((m) => m.count) ?? [1]));
   const statusTotal = Object.values(summary?.statusBreakdown ?? {}).reduce((n, x) => n + (x ?? 0), 0) || 1;
-  const linksFiltered = links.filter((l) => !linkSearch.trim() || (l.customer?.name ?? '').toLowerCase().includes(linkSearch.trim().toLowerCase()) || (l.customer?.phone ?? '').includes(linkSearch.trim()));
-  const { sorted: shownLinks, sort: linkSort, setSort: setLinkSort } = useSort(linksFiltered, {
-    customer: (l) => l.customer?.name,
-    created: (l) => new Date(l.createdAt),
-    opened: (l) => (l.lastAccessAt ? new Date(l.lastAccessAt) : null),
-    opens: (l) => l.accessCount,
-  });
 
   if (!can('customers.read')) return <p className="text-[13.5px] text-slate-600">Your role can’t view customers.</p>;
 
@@ -183,8 +173,7 @@ function CustomerBook() {
         <StatCard tone={2} icon={<AlertTriangle />} title="Overdue renewals" value={summary?.overdue.policies ?? '—'} subtitle={summary ? `${compact(summary.overdue.premiumPaise)} ended in 90 days` : ''} />
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-3">
-        <Card className="p-5 xl:col-span-2 space-y-4">
+      <Card className="p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-[15px] font-semibold text-slate-900">Customers <span className="text-slate-500 font-normal">· {meta.total}</span></h2>
             <div role="group" aria-label="View" className="inline-flex rounded-xl border border-slate-900/[0.12] bg-white p-0.5">
@@ -207,8 +196,7 @@ function CustomerBook() {
             </Dropdown>
           </div>
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input aria-label="Search customers" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, mobile, email or policy number" className={`${control} w-full pl-9`} />
+            <SearchInput aria-label="Search customers" value={search} onChange={setSearch} placeholder="Name, mobile, email or policy number" />
           </div>
 
           {rows === null ? (
@@ -273,19 +261,11 @@ function CustomerBook() {
             </div>
           )}
           {rows && rows.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-slate-600">
-              <span>Showing {(page - 1) * limit + 1}–{Math.min(page * limit, meta.total)} of {meta.total}</span>
-              <div className="flex items-center gap-2">
-                <label htmlFor="cb-limit">Show</label>
-                <Dropdown id="cb-limit" value={limit} onChange={(e) => setLimit(Number(e.target.value))} className={control}>{[12, 24, 48].map((n) => <option key={n} value={n}>{n}</option>)}</Dropdown>
-                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
-                <Button variant="outline" size="sm" disabled={page >= meta.totalPages} onClick={() => setPage(page + 1)}>Next</Button>
-              </div>
-            </div>
+            <Pagination page={page} totalPages={meta.totalPages} total={meta.total} pageSize={limit} pageSizeOptions={[12, 24, 48]} onPageChange={setPage} onPageSizeChange={(n) => { setLimit(n); setPage(1); }} itemLabel="customers" />
           )}
-        </Card>
+      </Card>
 
-        <div className="space-y-5">
+      <div className="grid gap-5 xl:grid-cols-2">
           <Card className="p-5">
             <h2 className="text-[15px] font-semibold text-slate-900 mb-3">Top customers <span className="text-slate-500 font-normal">· by premium</span></h2>
             {summary && summary.top.length ? (
@@ -315,10 +295,6 @@ function CustomerBook() {
               {summary && !Object.keys(summary.statusBreakdown).length && <li className="text-[13px] text-slate-500">No policies yet.</li>}
             </ul>
           </Card>
-        </div>
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-2">
         <Card className="p-5">
           <h2 className="text-[15px] font-semibold text-slate-900">New customers by month <span className="text-slate-500 font-normal">· last 12 months</span></h2>
           <div className="mt-4 flex h-40 items-end gap-1.5" role="img" aria-label="New customers per month">
@@ -352,43 +328,8 @@ function CustomerBook() {
         </Card>
       </div>
 
-      <Card className="p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><Link2 className="w-4 h-4 text-primary-600" />Customer portal links</h2>
-          <input aria-label="Search links" value={linkSearch} onChange={(e) => setLinkSearch(e.target.value)} placeholder="Search by customer" className={`${control} w-full sm:w-64`} />
-        </div>
-        {links.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-900/[0.15] p-4 text-[13px] text-slate-600">
-            <p className="font-semibold text-slate-900">Give customers their own policy portal</p>
-            <p className="mt-1">Open a customer and choose <strong>Create portal link</strong>. They get a private page with their policies (and PDFs), opened with a PIN. The link and PIN are shown once; regenerate to replace them.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto -mx-5">
-            <table className="ins-table w-full text-left text-[13px] whitespace-nowrap">
-              <thead>
-                <tr><SortTh className="py-3 px-4" label="Customer" sortKey="customer" sort={linkSort} onSort={setLinkSort} /><th className="py-3 px-4">Link</th><th className="py-3 px-4">Status</th><SortTh className="py-3 px-4" label="Created" sortKey="created" sort={linkSort} onSort={setLinkSort} /><SortTh className="py-3 px-4" label="Last opened" sortKey="opened" sort={linkSort} onSort={setLinkSort} /><SortTh className="py-3 px-4" align="right" label="Opens" sortKey="opens" sort={linkSort} onSort={setLinkSort} /><th className="py-3 px-4" /></tr>
-              </thead>
-              <tbody>
-                {shownLinks.map((l) => (
-                  <tr key={l._id}>
-                    <td className="py-3 px-4">{l.customer ? <Link href={`/customers/${l.customer._id}`} className="font-semibold text-primary-700 hover:underline">{l.customer.name}</Link> : '—'}</td>
-                    <td className="py-3 px-4 font-mono text-slate-600">{l.linkHint}</td>
-                    <td className="py-3 px-4"><Badge variant={l.status === 'active' ? (l.locked ? 'warning' : 'success') : 'neutral'}>{l.status === 'active' ? (l.locked ? 'Locked (wrong PINs)' : 'Active') : 'Revoked'}</Badge></td>
-                    <td className="py-3 px-4">{formatDate(l.createdAt)}{l.createdBy ? ` · ${l.createdBy.name}` : ''}</td>
-                    <td className="py-3 px-4">{l.lastAccessAt ? formatDate(l.lastAccessAt) : 'Never'}</td>
-                    <td className="py-3 px-4 text-right tabular-nums">{l.accessCount}</td>
-                    <td className="py-3 px-4 text-right">{l.status === 'active' && can('customers.update') && <Button size="sm" variant="ghost" className="text-rose-700" onClick={() => setRevoking(l)}>Revoke</Button>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
 
       <CustomerFormModal isOpen={adding} onClose={() => setAdding(false)} onSaved={(c) => { setAdding(false); toast.success(`${c.name} was added.`); router.push(`/customers/${c._id}`); }} />
-      <ConfirmDialog isOpen={!!revoking} title="Revoke this portal link?" message={<>The link for <strong>{revoking?.customer?.name}</strong> stops working at once. You can create a new one from the customer.</>} confirmLabel="Revoke link" tone="danger"
-        onConfirm={async () => { await api.post(`/v1/app/customers/portal-links/${revoking!._id}/revoke`); toast.success('Portal link revoked.'); loadSummary(); }} onClose={() => setRevoking(null)} />
     </div>
   );
 }

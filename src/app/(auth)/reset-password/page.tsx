@@ -49,8 +49,8 @@ function ResetForm() {
           </div>
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <Input label="New password" icon={Lock} type="password" {...register('newPassword')} error={errors.newPassword?.message} />
-            <Input label="Repeat new password" icon={Lock} type="password" {...register('confirm')} error={errors.confirm?.message} />
+            <Input label="New password *" icon={Lock} type="password" {...register('newPassword')} error={errors.newPassword?.message} />
+            <Input label="Repeat new password *" icon={Lock} type="password" {...register('confirm')} error={errors.confirm?.message} />
             <Button type="submit" className="w-full" isLoading={isSubmitting} disabled={!token}>Update password</Button>
           </form>
         )}

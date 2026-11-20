@@ -201,14 +201,39 @@ const UploadHero = ({ credits }: { credits: PolicyCredits | null }) => {
           <UploadCloud className="w-7 h-7" />
         </span>
         <div className="flex-1 min-w-0">
-          <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-tight">Upload a policy PDF</h2>
-          <p className="text-[13.5px] text-white/80 mt-1 max-w-xl">The AI reads the PDF and fills in the policy for you to check and save. Upload one or many at once.</p>
-          {credits && (
-            <p className={cn('mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold', blocked ? 'bg-rose-500/30' : credits.low ? 'bg-amber-400/30' : 'bg-white/15')}>
-              {(blocked || credits.low) && <AlertTriangle className="w-3.5 h-3.5" />}
-              {blocked ? 'No credits available' : usable === null ? 'Unlimited policy credits' : `${num(usable)} ${usable === 1 ? 'credit' : 'credits'} available${credits.low ? ' · running low' : ''}`}
-            </p>
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-tight leading-tight">
+              Upload a policy PDF
+            </h2>
+
+            {credits && (
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold whitespace-nowrap',
+                  blocked
+                    ? 'bg-rose-500/20 text-rose-100 ring-1 ring-rose-400/30'
+                    : credits.low
+                      ? 'bg-amber-400/20 text-amber-100 ring-1 ring-amber-300/30'
+                      : 'bg-white/10 text-white/90 ring-1 ring-white/15'
+                )}
+              >
+                {(blocked || credits.low) && (
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                )}
+
+                {blocked
+                  ? 'No credits available'
+                  : usable === null
+                    ? 'Unlimited policy credits'
+                    : `${num(usable)} ${usable === 1 ? 'credit' : 'credits'} available${credits.low ? ' · running low' : ''}`}
+              </span>
+            )}
+          </div>
+
+          <p className="text-[13.5px] text-white/75 mt-2 leading-relaxed max-w-3xl">
+            Upload one or multiple policy PDFs. AI extracts the policy details
+            automatically, so you can review and save them with ease.
+          </p>
         </div>
         <Link
           href="/policies/upload"

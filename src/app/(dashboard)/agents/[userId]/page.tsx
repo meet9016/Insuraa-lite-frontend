@@ -26,7 +26,7 @@ import { Input } from '../../../../components/ui/Input';
 import { Modal } from '../../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
 import { useToast } from '../../../../components/ui/Toast';
-import { AgentFields, AgentFormValues, EMPTY_AGENT, agentBody, agentToForm, useParentOptions, validateAgent } from '../../../../components/agents/AgentForm';
+import { AgentFields, AgentFormValues, EMPTY_AGENT, agentBody, agentToForm, mobileDigits, useAgentFormErrors, useParentOptions } from '../../../../components/agents/AgentForm';
 
 export default function AgentPage() {
   const { userId } = useParams<{ userId: string }>();
@@ -35,7 +35,7 @@ export default function AgentPage() {
   const [agent, setAgent] = useState<Agent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<AgentFormValues>(EMPTY_AGENT);
-  const [errors, setErrors] = useState<Partial<Record<keyof AgentFormValues, string>>>({});
+  const v = useAgentFormErrors('agent');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [toggling, setToggling] = useState(false);
@@ -64,16 +64,16 @@ export default function AgentPage() {
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    const found = validateAgent(form);
-    setErrors(found);
-    if (Object.keys(found).length) return;
-    setSaving(true);
     setFormError(null);
+    if (!v.check(form)) return;
+    setSaving(true);
     try {
-      show((await api.put(`/v1/app/agents/${userId}/profile`, agentBody(form, false))).data.data);
+      const body = { ...agentBody(form, false), workPhone: form.workPhone.trim() ? mobileDigits(form.workPhone) : '' };
+      show((await api.put(`/v1/app/agents/${userId}/profile`, body)).data.data);
+      v.reset();
       toast.success('Agent details saved.');
     } catch (err) {
-      setFormError(getErrorMessage(err, 'Could not save the agent.'));
+      setFormError(v.fromServer(err));
     } finally {
       setSaving(false);
     }
@@ -146,7 +146,7 @@ export default function AgentPage() {
         <Card className="p-5 lg:col-span-2">
           <h2 className="text-[15px] font-semibold text-slate-900 mb-4">Agent details</h2>
           <form onSubmit={save} className="space-y-4" noValidate>
-            <AgentFields value={form} onChange={setForm} errors={errors} parents={parents} disabled={!canManage} hasSubAgents={agent.subAgentCount > 0} idPrefix="agent" />
+            <AgentFields value={form} onChange={(next, changed) => { setForm(next); v.recheck(next, false, changed); }} errors={v.errors} parents={parents} disabled={!canManage} hasSubAgents={agent.subAgentCount > 0} idPrefix="agent" />
             {formError && <p role="alert" className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[13px]">{formError}</p>}
             {canManage && <div className="flex justify-end"><Button type="submit" isLoading={saving}>Save details</Button></div>}
           </form>

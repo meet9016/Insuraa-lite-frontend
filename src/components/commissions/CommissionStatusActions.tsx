@@ -14,6 +14,8 @@ import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useToast } from '../ui/Toast';
 import { field } from '../../lib/ui';
+import { DatePicker } from '../ui/DatePicker';
+import { FieldLabel } from '../ui/FieldLabel';
 
 const ACTIONS: Record<CommissionStatus, { to: CommissionStatus; label: string; tone: 'primary' | 'danger' }[]> = {
   Pending: [{ to: 'Approved', label: 'Approve', tone: 'primary' }, { to: 'Cancelled', label: 'Cancel', tone: 'danger' }],
@@ -61,19 +63,16 @@ export const CommissionStatusActions = ({ commission, onChanged, size = 'sm' }: 
       >
         {action?.to === 'Paid' && (
           <div className="grid grid-cols-2 gap-3">
+            <DatePicker id="cm-paid-on" label="Paid on" max={indiaToday()} value={paidOn} onChange={setPaidOn} />
             <div>
-              <label htmlFor="cm-paid-on" className="block text-[13px] font-semibold text-slate-600 mb-1.5">Paid on</label>
-              <input id="cm-paid-on" type="date" max={indiaToday()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} className={field} />
-            </div>
-            <div>
-              <label htmlFor="cm-ref" className="block text-[13px] font-semibold text-slate-600 mb-1.5">Reference (optional)</label>
+              <FieldLabel htmlFor="cm-ref" optional className="mb-1.5">Reference</FieldLabel>
               <input id="cm-ref" value={reference} maxLength={120} onChange={(e) => setReference(e.target.value)} placeholder="UTR / cheque no." className={field} />
             </div>
           </div>
         )}
         {action?.to === 'Cancelled' && (
           <div>
-            <label htmlFor="cm-reason" className="block text-[13px] font-semibold text-slate-600 mb-1.5">Reason (optional)</label>
+            <FieldLabel htmlFor="cm-reason" optional className="mb-1.5">Reason</FieldLabel>
             <input id="cm-reason" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} className={field} />
           </div>
         )}

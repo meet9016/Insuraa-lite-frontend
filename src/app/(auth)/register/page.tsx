@@ -188,20 +188,20 @@ export default function RegisterPage() {
         {!pending ? (
           <form onSubmit={handleSubmit(onStart)} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input label="Full Name" icon={User} placeholder="Asha Shah" error={errors.fullName?.message} {...register('fullName')} />
-              <Input label="Company Name" icon={Building2} placeholder="Shah Insurance Brokers" error={errors.companyName?.message} {...register('companyName')} />
-              <Input label="Email" icon={Mail} type="email" placeholder="you@company.in" error={errors.email?.message} {...register('email')} />
-              <Input label="Mobile Number" icon={Phone} type="tel" placeholder="9876543210" error={errors.phone?.message} {...register('phone')} />
-              <Input label="Password" icon={Lock} type="password" placeholder="At least 8 characters" error={errors.password?.message} {...register('password')} />
+              <Input label="Full Name *" icon={User} placeholder="Asha Shah" error={errors.fullName?.message} {...register('fullName')} />
+              <Input label="Company Name *" icon={Building2} placeholder="Shah Insurance Brokers" error={errors.companyName?.message} {...register('companyName')} />
+              <Input label="Email *" icon={Mail} type="email" placeholder="you@company.in" error={errors.email?.message} {...register('email')} />
+              <Input label="Mobile Number *" icon={Phone} type="tel" placeholder="9876543210" error={errors.phone?.message} {...register('phone')} />
+              <Input label="Password *" icon={Lock} type="password" placeholder="At least 8 characters" error={errors.password?.message} {...register('password')} />
               <p className="text-[12px] text-slate-500 -mt-2">Already have an Insuraa account with this email? Your existing password stays the same; confirm the email to add the company to your account.</p>
-              <Input label="GST Number (optional)" icon={FileText} placeholder="27ABCDE1234F1Z5" error={errors.gstNumber?.message} {...register('gstNumber')} />
+              <Input label="GST Number" optional icon={FileText} placeholder="27ABCDE1234F1Z5" error={errors.gstNumber?.message} {...register('gstNumber')} />
             </div>
-            <Input label="Company Address" icon={MapPin} placeholder="Building, street" error={errors.address?.line1?.message} {...register('address.line1')} />
-            <Input label="Address Line 2 (optional)" placeholder="Area, landmark" error={errors.address?.line2?.message} {...register('address.line2')} />
+            <Input label="Company Address *" icon={MapPin} placeholder="Building, street" error={errors.address?.line1?.message} {...register('address.line1')} />
+            <Input label="Address Line 2" optional placeholder="Area, landmark" error={errors.address?.line2?.message} {...register('address.line2')} />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Input label="Pincode" icon={MapPin} inputMode="numeric" placeholder="400001" error={errors.address?.pincode?.message} helperText={pinHint ?? undefined} {...register('address.pincode')} />
-              <Input label="City" error={errors.address?.city?.message} {...register('address.city')} />
-              <Input label="State" error={errors.address?.state?.message} {...register('address.state')} />
+              <Input label="Pincode *" icon={MapPin} inputMode="numeric" placeholder="400001" error={errors.address?.pincode?.message} helperText={pinHint ?? undefined} {...register('address.pincode')} />
+              <Input label="City *" error={errors.address?.city?.message} {...register('address.city')} />
+              <Input label="State *" error={errors.address?.state?.message} {...register('address.state')} />
             </div>
             <Button type="submit" variant="primary" size="md" isLoading={isSubmitting} className="w-full">
               Continue
@@ -231,7 +231,7 @@ export default function RegisterPage() {
                   <p className="text-emerald-700 flex items-center gap-1 mt-1"><CheckCircle2 className="w-3.5 h-3.5" /> Verified</p>
                 ) : (
                   <form onSubmit={verifyPhone} className="flex items-end gap-2 mt-2">
-                    <Input label="6-digit code" icon={KeyRound} inputMode="numeric" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} />
+                    <Input label="6-digit code *" icon={KeyRound} inputMode="numeric" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} />
                     <Button type="submit" size="sm" isLoading={busy} disabled={otp.length !== 6}>Verify</Button>
                     <button type="button" className="text-primary-600 underline pb-2" onClick={() => resend('sms')}>Send a new code</button>
                   </form>

@@ -41,10 +41,12 @@ export interface SearchSelectProps {
   size?: 'sm' | 'md';
   /** Red outline, like an input with an error. */
   invalid?: boolean;
+  /** Announced to screen readers as required (the label shows the red star). */
+  required?: boolean;
   title?: string;
 }
 
-export const SearchSelect = ({ value, onChange, options, placeholder = 'Selectâ€¦', id, className, disabled, clearable, searchable, emptyText = 'No matches', size = 'md', invalid, title, ...rest }: SearchSelectProps) => {
+export const SearchSelect = ({ value, onChange, options, placeholder = 'Selectâ€¦', id, className, disabled, clearable, searchable, emptyText = 'No matches', size = 'md', invalid, required, title, ...rest }: SearchSelectProps) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -61,13 +63,26 @@ export const SearchSelect = ({ value, onChange, options, placeholder = 'Selectâ€
     return q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
   }, [options, query]);
 
+  // Wide enough for the longest label on one line (words are never split), at most 360px or the
+  // screen width; very long labels wrap between words.
+  const contentWidth = useMemo(() => {
+    if (typeof document === 'undefined') return 0;
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (!ctx) return 0;
+    const family = (button.current && getComputedStyle(button.current).fontFamily) || 'sans-serif';
+    ctx.font = `600 13px ${family}`;
+    const longest = options.reduce((w, o) => Math.max(w, ctx.measureText(o.label).width), 0);
+    return Math.ceil(longest) + 62; // list + option padding, tick, scrollbar
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options, open]);
+
   const place = () => {
     const r = button.current?.getBoundingClientRect();
     if (!r) return;
     const below = window.innerHeight - r.bottom - 8;
     const above = r.top - 8;
-    const width = Math.max(r.width, size === 'sm' ? 120 : 200);
-    const left = Math.min(r.left, window.innerWidth - width - 8);
+    const width = Math.min(Math.max(r.width, size === 'sm' ? 120 : 200, Math.min(contentWidth, 360)), window.innerWidth - 16);
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
     if (below >= 240 || below >= above) setPos({ left, width, top: r.bottom + 4, maxHeight: Math.min(400, below - 4) });
     else setPos({ left, width, bottom: window.innerHeight - r.top + 4, maxHeight: Math.min(400, above - 4) });
   };
@@ -144,6 +159,7 @@ export const SearchSelect = ({ value, onChange, options, placeholder = 'Selectâ€
         type="button"
         role="combobox"
         aria-label={rest['aria-label']}
+        aria-required={required || undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
@@ -173,6 +189,8 @@ export const SearchSelect = ({ value, onChange, options, placeholder = 'Selectâ€
           <div
             ref={panel}
             tabIndex={-1}
+            // Lets a surrounding popover (e.g. the DatePicker calendar) treat clicks here as inside it.
+            data-floating-panel=""
             onKeyDown={onKey}
             style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom }}
             className="fixed z-[65] flex flex-col overflow-hidden rounded-xl border border-slate-900/[0.08] bg-white shadow-lift outline-none ins-pop"
@@ -214,7 +232,7 @@ export const SearchSelect = ({ value, onChange, options, placeholder = 'Selectâ€
                         isSel && 'font-semibold text-primary-700'
                       )}
                     >
-                      <span className="min-w-0 flex-1 break-words">{o.label}</span>
+                      <span className="min-w-0 flex-1 [overflow-wrap:break-word] [word-break:normal] hyphens-none">{o.label}</span>
                       {isSel && <Check aria-hidden="true" className="mt-0.5 w-3.5 h-3.5 shrink-0 text-primary-600" />}
                     </li>
                   );

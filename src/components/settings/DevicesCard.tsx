@@ -12,9 +12,11 @@ import { DeviceSession } from '../../types';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { formatDate } from '../../lib/utils';
+import { useConfirm } from '../ui/ConfirmDialog';
 
 export const DevicesCard: React.FC = () => {
   const { logout } = useAuth();
+  const confirm = useConfirm();
   const [sessions, setSessions] = useState<DeviceSession[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,17 +33,12 @@ export const DevicesCard: React.FC = () => {
   }, [load]);
 
   const revoke = async (id: string) => {
-    if (!confirm('Sign out this device?')) return;
-    try {
-      await api.delete(`/v1/auth/sessions/${id}`);
-      await load();
-    } catch (err) {
-      setError(getErrorMessage(err, 'Could not sign out that device.'));
-    }
+    const ok = await confirm({ title: 'Sign out this device?', message: 'It will need to sign in again to use Insuraa.', confirmLabel: 'Sign out', action: () => api.delete(`/v1/auth/sessions/${id}`) });
+    if (ok) await load();
   };
 
   const everywhere = async () => {
-    if (!confirm('Sign out on every device, including this one?')) return;
+    if (!(await confirm({ title: 'Sign out everywhere?', message: 'Every device, including this one, is signed out. You’ll need to sign in again.', confirmLabel: 'Sign out everywhere' }))) return;
     try {
       await api.post('/v1/auth/logout-all');
     } finally {

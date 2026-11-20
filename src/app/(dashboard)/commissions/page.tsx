@@ -29,6 +29,10 @@ import { control } from '../../../lib/ui';
 import { SortTh, useSort, type SortState } from '../../../components/ui/Table';
 import { SearchSelect } from '../../../components/ui/SearchSelect';
 import { Dropdown } from '../../../components/ui/Dropdown';
+import { DatePicker } from '../../../components/ui/DatePicker';
+import { Pagination } from '../../../components/ui/Pagination';
+import { SearchInput } from '../../../components/ui/SearchInput';
+import { TableSkeleton } from '../../../components/ui/States';
 
 const STATUSES: CommissionStatus[] = ['Pending', 'Approved', 'Paid', 'Cancelled'];
 type ByAgent = { agent: AgentRef | null; byStatus: CommissionTotals }[];
@@ -148,8 +152,7 @@ function Commissions() {
 
       <Card className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="relative lg:col-span-2">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input aria-label="Policy number" value={filters.search} onChange={set('search')} placeholder="Policy number" className={`${control} w-full pl-9`} />
+          <SearchInput aria-label="Policy number" value={filters.search} onChange={(v) => pick('search', v)} placeholder="Policy number" />
         </div>
         <Dropdown aria-label="Status" value={filters.status} onChange={set('status')} className={control}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</Dropdown>
         <Dropdown aria-label="Product" value={filters.product} onChange={set('product')} className={control}><option value="">All products</option>{productTypes.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}</Dropdown>
@@ -170,9 +173,9 @@ function Commissions() {
         )}
         <SearchSelect aria-label="Insurance company" value={filters.insuranceCompanyId} onChange={(v) => pick('insuranceCompanyId', v)} clearable emptyText="No insurance company matches" options={[{ value: '', label: 'All insurance companies' }, ...insurers.map((c) => ({ value: c.id, label: c.name }))]} />
         <div className="flex items-center gap-1.5 lg:col-span-2">
-          <input type="date" aria-label="Added from" value={filters.from} max={filters.to || undefined} onChange={set('from')} className={`${control} w-full`} />
+          <DatePicker aria-label="Added from" placeholder="From" value={filters.from} max={filters.to || undefined} onChange={(v) => pick('from', v)} />
           <span className="text-slate-400 text-xs">to</span>
-          <input type="date" aria-label="Added to" value={filters.to} min={filters.from || undefined} onChange={set('to')} className={`${control} w-full`} />
+          <DatePicker aria-label="Added to" placeholder="To" value={filters.to} min={filters.from || undefined} onChange={(v) => pick('to', v)} />
         </div>
       </Card>
 
@@ -216,14 +219,7 @@ function Commissions() {
               </tbody>
             </table>
           </Card>
-          <div className="flex items-center justify-between text-[13px] text-slate-600">
-            <span>{meta.total} record{meta.total === 1 ? '' : 's'}</span>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
-              <span>Page {meta.page} of {meta.totalPages}</span>
-              <Button variant="outline" size="sm" disabled={page >= meta.totalPages} onClick={() => setPage(page + 1)}>Next</Button>
-            </div>
-          </div>
+          <Pagination page={page} totalPages={meta.totalPages} total={meta.total} pageSize={20} onPageChange={setPage} itemLabel={meta.total === 1 ? 'record' : 'records'} />
         </>
       ) : (
         <Card className="p-0 overflow-x-auto">
@@ -233,7 +229,7 @@ function Commissions() {
             </thead>
             <tbody>
               {byAgent === null ? (
-                <tr><td colSpan={6} className="py-10 text-center text-slate-500">Loading...</td></tr>
+                <TableSkeleton cols={6} />
               ) : byAgent.length === 0 ? (
                 <tr><td colSpan={6} className="py-12 text-center text-slate-500">No commission records.</td></tr>
               ) : (

@@ -25,6 +25,8 @@ import { Badge } from '../ui/Badge';
 import { GroupFields, GroupValues, checkGroup, emptyGroup, groupBody, useCustomerSearch } from './FamilyGroupForms';
 import { field as control } from '../../lib/ui';
 import { Dropdown } from '../ui/Dropdown';
+import { SearchInput } from '../../components/ui/SearchInput';
+import { RequiredMark } from '../ui/FieldLabel';
 
 export interface DraftMember {
   key: string;
@@ -213,8 +215,7 @@ export const CreateFamilyWizard: React.FC<{ isOpen: boolean; seed?: WizardSeed |
             <section className="space-y-2">
               <h3 className="text-[13.5px] font-semibold text-slate-900">Add a customer</h3>
               <div className="relative">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input aria-label="Search customers" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search customer by name or mobile" className={cn(control, 'pl-9')} />
+                <SearchInput aria-label="Search customers" value={query} onChange={setQuery} placeholder="Search customer by name or mobile" />
               </div>
               <ul className="max-h-52 overflow-y-auto divide-y divide-slate-900/[0.06] rounded-xl border border-slate-900/[0.08]">
                 {customers.length === 0 && <li className="p-3 text-center text-[13px] text-slate-500">No customers found.</li>}
@@ -250,7 +251,7 @@ export const CreateFamilyWizard: React.FC<{ isOpen: boolean; seed?: WizardSeed |
             <div className="overflow-x-auto rounded-xl border border-slate-900/[0.08]">
               <table className="ins-table w-full text-left text-[13px]">
                 <thead>
-                  <tr><th className="py-2 px-3">Member</th><th className="py-2 px-3">Relationship (to Self) *</th><th className="py-2 px-3">Primary contact</th><th className="py-2 px-3" /></tr>
+                  <tr><th className="py-2 px-3">Member</th><th className="py-2 px-3">Relationship (to Self)<RequiredMark /></th><th className="py-2 px-3">Primary contact</th><th className="py-2 px-3" /></tr>
                 </thead>
                 <tbody>
                   {members.map((m) => (

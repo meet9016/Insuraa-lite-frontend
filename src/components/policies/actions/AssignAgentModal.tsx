@@ -16,6 +16,7 @@ import { Modal } from '../../ui/Modal';
 import { Button } from '../../ui/Button';
 import { useToast } from '../../ui/Toast';
 import { cn } from '../../../lib/utils';
+import { SearchInput } from '../../../components/ui/SearchInput';
 
 export const AssignAgentModal = ({ policy, onClose, onSaved }: { policy: Policy; onClose: () => void; onSaved: (p: Policy) => void }) => {
   const toast = useToast();
@@ -86,8 +87,7 @@ export const AssignAgentModal = ({ policy, onClose, onSaved }: { policy: Policy;
         ) : (
           <>
             <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input aria-label="Search agents" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, mobile or agent code" className="w-full h-10 rounded-xl border border-slate-900/[0.12] pl-9 pr-3 text-[13.5px]" />
+              <SearchInput aria-label="Search agents" value={query} onChange={setQuery} placeholder="Search by name, mobile or agent code" />
             </div>
             <div role="radiogroup" aria-label="Agents" className="max-h-72 overflow-y-auto space-y-1.5">
               {shown.map((o) => (

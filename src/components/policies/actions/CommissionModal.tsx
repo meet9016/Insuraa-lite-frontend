@@ -24,6 +24,8 @@ import { useToast } from '../../ui/Toast';
 import { CommissionStatusActions } from '../../commissions/CommissionStatusActions';
 import { field } from '../../../lib/ui';
 import { Dropdown } from '../../ui/Dropdown';
+import { LoadingBlock } from '../../ui/States';
+import { FieldLabel } from '../../ui/FieldLabel';
 
 const label = 'block text-[13px] font-semibold text-slate-600 mb-1.5';
 
@@ -31,9 +33,9 @@ const policyPremium = (p: Policy, basis: PremiumBasis): number | null => (basis 
 const rupees = (paise: number | null | undefined) => (paise === null || paise === undefined ? '' : String(paise / 100));
 const pct = (bp: number | null | undefined) => (bp === null || bp === undefined ? '' : String(bp / 100));
 
-const Field = ({ id, text, children, error }: { id: string; text: string; children: React.ReactNode; error?: string }) => (
+const Field = ({ id, text, children, error, required }: { id: string; text: string; children: React.ReactNode; error?: string; required?: boolean }) => (
   <div>
-    <label htmlFor={id} className={label}>{text}</label>
+    <FieldLabel htmlFor={id} required={required} className="mb-1.5">{text}</FieldLabel>
     {children}
     {error && <p className="mt-1 text-xs text-rose-600 font-medium">{error}</p>}
   </div>
@@ -138,7 +140,7 @@ export const CommissionModal = ({ policy, onClose }: { policy: Policy; onClose: 
         </>
       }>
       {records === null ? (
-        <p className="text-[13px] text-slate-500 py-6 text-center">Loading...</p>
+        <LoadingBlock lines={4} />
       ) : (
         <div className="space-y-5">
           {open && (
@@ -157,7 +159,7 @@ export const CommissionModal = ({ policy, onClose }: { policy: Policy; onClose: 
                 {policy.type === 'Motor' && <option value="OD">OD premium</option>}
               </Dropdown>
             </Field>
-            <Field id="cm-premium" text="Premium (₹)" error={errors.premium}>
+            <Field id="cm-premium" text="Premium (₹)" error={errors.premium} required>
               <input id="cm-premium" type="number" min={0} step="0.01" className={field} value={premium} disabled={!editable} onChange={(e) => setPremium(e.target.value)} />
               {policyPremium(policy, basis) === null && editable && <p className="mt-1 text-xs text-amber-700">This policy has no {basis === 'OD' ? 'OD' : 'net'} premium recorded; enter it here.</p>}
             </Field>
@@ -168,11 +170,11 @@ export const CommissionModal = ({ policy, onClose }: { policy: Policy; onClose: 
               </Dropdown>
             </Field>
             {calculation === 'Percentage' ? (
-              <Field id="cm-rate" text="Percentage (%)" error={errors.rate}><input id="cm-rate" type="number" min={0} max={100} step="0.01" className={field} value={rate} disabled={!editable} onChange={(e) => setRate(e.target.value)} /></Field>
+              <Field id="cm-rate" text="Percentage (%)" error={errors.rate} required><input id="cm-rate" type="number" min={0} max={100} step="0.01" className={field} value={rate} disabled={!editable} onChange={(e) => setRate(e.target.value)} /></Field>
             ) : (
-              <Field id="cm-fixed" text="Commission amount (₹)" error={errors.fixed}><input id="cm-fixed" type="number" min={0} step="0.01" className={field} value={fixed} disabled={!editable} onChange={(e) => setFixed(e.target.value)} /></Field>
+              <Field id="cm-fixed" text="Commission amount (₹)" error={errors.fixed} required><input id="cm-fixed" type="number" min={0} step="0.01" className={field} value={fixed} disabled={!editable} onChange={(e) => setFixed(e.target.value)} /></Field>
             )}
-            <Field id="cm-tds" text="TDS (%)" error={errors.tds}><input id="cm-tds" type="number" min={0} max={100} step="0.01" className={field} value={tds} disabled={!editable} onChange={(e) => setTds(e.target.value)} /></Field>
+            <Field id="cm-tds" text="TDS (%)" error={errors.tds} required><input id="cm-tds" type="number" min={0} max={100} step="0.01" className={field} value={tds} disabled={!editable} onChange={(e) => setTds(e.target.value)} /></Field>
           </div>
           <dl className="grid grid-cols-3 gap-3 rounded-xl border border-slate-900/[0.08] px-4 py-3" aria-live="polite">
             <div><dt className="text-[12.5px] text-slate-500">Payout</dt><dd className="text-[15px] font-semibold tabular-nums text-slate-900">{inr(preview.commissionPaise)}</dd></div>
@@ -181,7 +183,7 @@ export const CommissionModal = ({ policy, onClose }: { policy: Policy; onClose: 
           </dl>
           {editable && (
             <div>
-              <label htmlFor="cm-notes" className={label}>Notes (optional)</label>
+              <FieldLabel htmlFor="cm-notes" optional className="mb-1.5">Notes</FieldLabel>
               <textarea id="cm-notes" rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full rounded-xl border border-slate-900/[0.12] px-3 py-2 text-[13.5px]" />
             </div>
           )}

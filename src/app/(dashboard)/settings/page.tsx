@@ -30,6 +30,7 @@ type PasswordFormData = z.infer<typeof passwordFormSchema>;
 export default function SettingsPage() {
   const { user, refreshUser, applyTokens } = useAuth();
   const [profileSuccess, setProfileSuccess] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
@@ -51,13 +52,13 @@ export default function SettingsPage() {
     try {
       setProfileSaving(true);
       setProfileSuccess(false);
+      setProfileError(null);
       await api.patch('/v1/auth/me', { name, phone });
       await refreshUser();
       setProfileSuccess(true);
       setTimeout(() => setProfileSuccess(false), 3000);
     } catch (err) {
-      console.error('Failed to update profile:', err);
-      alert('Failed to update profile.');
+      setProfileError(getErrorMessage(err, 'Could not save your details. Please try again.'));
     } finally {
       setProfileSaving(false);
     }
@@ -106,10 +107,19 @@ export default function SettingsPage() {
                 <span>Profile updated successfully!</span>
               </div>
             )}
+            {profileError && (
+              <div role="alert" className="mb-4 flex items-center space-x-2 p-2.5 rounded-lg bg-rose-50 text-rose-700 text-xs">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{profileError}</span>
+              </div>
+            )}
 
             <form onSubmit={handleUpdateProfile} className="space-y-4">
               <Input
                 label="Full Name"
+                required
+                minLength={2}
+                maxLength={100}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="John Doe"
@@ -163,7 +173,7 @@ export default function SettingsPage() {
 
             <form onSubmit={handlePasswordSubmit(onPasswordSubmit)} className="space-y-4">
               <Input
-                label="Current Password"
+                label="Current Password *"
                 type="password"
                 placeholder="••••••••"
                 error={passwordErrors.currentPassword?.message}
@@ -171,7 +181,7 @@ export default function SettingsPage() {
               />
 
               <Input
-                label="New Password"
+                label="New Password *"
                 type="password"
                 placeholder="At least 8 characters"
                 error={passwordErrors.newPassword?.message}
@@ -179,7 +189,7 @@ export default function SettingsPage() {
               />
 
               <Input
-                label="Confirm New Password"
+                label="Confirm New Password *"
                 type="password"
                 placeholder="Type the new password again"
                 error={passwordErrors.confirmPassword?.message}

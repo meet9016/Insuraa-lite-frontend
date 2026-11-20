@@ -42,11 +42,11 @@ export default function EditPolicyPage() {
   if (data.policy.status === 'Cancelled') return <p className="text-sm text-slate-600">Cancelled policies can’t be edited.</p>;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="space-y-6">
       <Link href={`/policies/${id}`} className="inline-flex items-center text-xs text-slate-500 hover:text-slate-800"><ArrowLeft className="w-4 h-4 mr-1" /> Policy {data.policy.policyNumber}</Link>
       <h1 className="text-2xl font-bold text-slate-900 flex items-center space-x-2"><FileText className="w-6 h-6 text-primary-600" /><span>Edit policy {data.policy.policyNumber}</span></h1>
       {!data.customer && <p className="text-xs text-slate-500">Customer: {data.policy.customer?.name ?? '—'} (their contact details can’t be edited with your role).</p>}
-      <PolicyForm idPrefix="edit" editing={data} onSaved={() => { toast.success(`Policy ${data.policy.policyNumber} saved.`); router.push(`/policies/${id}`); }} onCancel={() => router.push(`/policies/${id}`)} />
+      <PolicyForm wide idPrefix="edit" editing={data} onSaved={() => { toast.success(`Policy ${data.policy.policyNumber} saved.`); router.push(`/policies/${id}`); }} onCancel={() => router.push(`/policies/${id}`)} />
     </div>
   );
 }

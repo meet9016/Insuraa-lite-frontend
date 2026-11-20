@@ -18,6 +18,9 @@ import { Input } from '../ui/Input';
 import { field } from '../../lib/ui';
 import { SearchSelect } from '../ui/SearchSelect';
 import { Dropdown } from '../ui/Dropdown';
+import { DatePicker } from '../ui/DatePicker';
+import { todayISO } from '../../lib/dates';
+import { FieldLabel } from '../ui/FieldLabel';
 
 export interface GroupValues {
   name: string;
@@ -55,8 +58,8 @@ export const GroupFields = ({ values, onChange, errors }: { values: GroupValues;
       <div className="sm:col-span-2"><Input label="Family group name *" value={values.name} onChange={set('name')} error={errors.name} maxLength={120} placeholder="e.g. Kapadia's Family, Sharma Family" helperText="Your own name for the household; it never changes by itself." /></div>
       <Input label="Primary contact name" value={values.primaryContactName} onChange={set('primaryContactName')} maxLength={120} />
       <Input label="Primary mobile" inputMode="tel" value={values.primaryContactMobile} onChange={set('primaryContactMobile')} error={errors.primaryContactMobile} maxLength={20} helperText={/[x*]/i.test(values.primaryContactMobile) ? 'Masked as printed on the PDF; replace it with the full number when you have it.' : undefined} />
-      <Input label="Secondary mobile (optional)" inputMode="tel" value={values.secondaryMobile} onChange={set('secondaryMobile')} error={errors.secondaryMobile} maxLength={20} />
-      <Input label="Email (optional)" type="email" value={values.email} onChange={set('email')} error={errors.email} maxLength={120} />
+      <Input label="Secondary mobile" optional inputMode="tel" value={values.secondaryMobile} onChange={set('secondaryMobile')} error={errors.secondaryMobile} maxLength={20} />
+      <Input label="Email" optional type="email" value={values.email} onChange={set('email')} error={errors.email} maxLength={120} />
       <div className="sm:col-span-2"><label htmlFor="fg-address" className={label}>Address</label><textarea id="fg-address" rows={2} maxLength={300} value={values.address} onChange={set('address')} className={textarea} /></div>
       <div className="sm:col-span-2"><label htmlFor="fg-desc" className={label}>Description</label><textarea id="fg-desc" rows={2} maxLength={1000} value={values.description} onChange={set('description')} className={textarea} /></div>
     </div>
@@ -114,7 +117,7 @@ export const MemberModal = ({ groupId, member, initial, onClose, onSaved }: { gr
     const found: Record<string, string> = {};
     if (!v.name.trim()) found.name = 'Enter the name.';
     if (!v.relationship) found.relationship = 'Choose the relationship.';
-    if (v.dateOfBirth && v.dateOfBirth > new Date().toISOString().slice(0, 10)) found.dateOfBirth = 'Date of birth is in the future.';
+    if (v.dateOfBirth && v.dateOfBirth > todayISO()) found.dateOfBirth = 'Date of birth is in the future.';
     if (v.mobile.trim() && !MOBILE.test(v.mobile.trim())) found.mobile = 'Enter a valid mobile number.';
     if (v.email.trim() && !EMAIL.test(v.email.trim())) found.email = 'Enter a valid email.';
     setErrors(found);
@@ -139,7 +142,7 @@ export const MemberModal = ({ groupId, member, initial, onClose, onSaved }: { gr
       <form id="member-form" onSubmit={save} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {can('customers.read') && (
           <div className="sm:col-span-2 space-y-2">
-            <label htmlFor="m-customer-search" className={label}>Existing customer (optional)</label>
+            <FieldLabel htmlFor="m-customer-search" optional>Existing customer</FieldLabel>
             <input id="m-customer-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search customers by name or mobile" className={select} />
             <SearchSelect
               id="m-customer"
@@ -159,7 +162,7 @@ export const MemberModal = ({ groupId, member, initial, onClose, onSaved }: { gr
         )}
         <Input label="Full name *" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} error={errors.name} maxLength={120} />
         <div>
-          <label htmlFor="m-rel" className={label}>Relationship *</label>
+          <FieldLabel htmlFor="m-rel" required>Relationship</FieldLabel>
           <Dropdown id="m-rel" className={select} value={v.relationship} onChange={(e) => setV({ ...v, relationship: e.target.value })} aria-invalid={!!errors.relationship}>
             <option value="">Choose…</option>
             {relationshipOptions(member?.relationship).map((r) => <option key={r} value={r}>{r}</option>)}
@@ -173,7 +176,7 @@ export const MemberModal = ({ groupId, member, initial, onClose, onSaved }: { gr
             {['Male', 'Female', 'Other'].map((g) => <option key={g} value={g}>{g}</option>)}
           </Dropdown>
         </div>
-        <Input label="Date of birth" type="date" max={new Date().toISOString().slice(0, 10)} value={v.dateOfBirth} onChange={(e) => setV({ ...v, dateOfBirth: e.target.value })} error={errors.dateOfBirth} />
+        <DatePicker label="Date of birth" max={todayISO()} value={v.dateOfBirth} onChange={(d) => setV({ ...v, dateOfBirth: d })} error={errors.dateOfBirth} />
         <Input label="Mobile" inputMode="tel" value={v.mobile} onChange={(e) => setV({ ...v, mobile: e.target.value })} error={errors.mobile} maxLength={20} />
         <Input label="Email" type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} error={errors.email} maxLength={120} />
         <div className="sm:col-span-2"><label htmlFor="m-notes" className={label}>Notes</label><textarea id="m-notes" rows={2} maxLength={500} value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} className={textarea} /></div>

@@ -10,17 +10,19 @@
  *   sub-agent; grid or table view (remembered on this device); page size.
  * - Per agent: view, edit details, activate / deactivate, delete (only a record never used: no
  *   login, policies or commission records — the server checks).
- * - Policy credits (AgentCreditsPanel, #credits): how the plan's credits are shared with agent logins
- *   (allocate, change, take back unused), so they can upload policies from their portal.
+ * - Summary card: agents (active, sub-agents, can sign in) and the plan's policy credits (given to
+ *   agents, free, remaining) in one card.
+ * - Policy credits per agent: a Credits column / line and a "Credits" action on each agent with a
+ *   login (allocate, change, take back unused), so they can upload policies from their portal.
  */
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { BadgeCheck, Eye, LayoutGrid, List, Mail, MapPin, Pencil, Phone, Plus, Power, RefreshCw, Search, Trash2, UserPlus, Users } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Coins, Eye, LayoutGrid, List, Mail, MapPin, Pencil, Phone, Plus, Power, RefreshCw, Search, Trash2, UserPlus, Users } from 'lucide-react';
 import api, { getErrorMessage } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
-import { Agent, Invitation } from '../../../types';
+import { Agent, AgentCreditRow, Invitation } from '../../../types';
 import { inr } from '../../../lib/workflow';
 import { cn, formatDate } from '../../../lib/utils';
 import { Card } from '../../../components/ui/Card';
@@ -34,7 +36,10 @@ import { CreateSubAgentModal, EditAgentModal } from '../../../components/agents/
 import { control } from '../../../lib/ui';
 import { SortTh, useSort } from '../../../components/ui/Table';
 import { Dropdown } from '../../../components/ui/Dropdown';
-import { AgentCreditsPanel } from '../../../components/credits/AgentCreditsPanel';
+import { AllocateCreditsModal, CreditUsage, useCreditOverview } from '../../../components/credits/AgentCreditsPanel';
+import { num } from '../../../lib/credits';
+import { Pagination } from '../../../components/ui/Pagination';
+import { SearchInput } from '../../../components/ui/SearchInput';
 
 const VIEW_KEY = 'insuraa.agents.view';
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
@@ -60,6 +65,10 @@ export default function AgentsPage() {
   const [toggling, setToggling] = useState<Agent | null>(null);
   const [deleting, setDeleting] = useState<Agent | null>(null);
   const [inviting, setInviting] = useState(false);
+  const credits = useCreditOverview();
+  const [allocating, setAllocating] = useState<AgentCreditRow | null>(null);
+  const company = credits.data?.company;
+  const unlimited = company?.total === null;
 
   useEffect(() => {
     try {
@@ -127,8 +136,13 @@ export default function AgentsPage() {
 
   if (!can('agents.read')) return <p className="text-[13.5px] text-slate-600">Your role can’t view agents.</p>;
 
-  const actions = (a: Agent) => (
+  const actions = (a: Agent) => {
+    const creditRow = credits.byAgent.get(a.userId);
+    return (
     <>
+      {canManage && creditRow && company && (
+        <button type="button" onClick={() => setAllocating(creditRow)} aria-label={`Policy credits for ${a.name}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-2.5 text-[12.5px] font-semibold text-primary-700 hover:bg-primary-100"><Coins className="w-3.5 h-3.5" />Credits</button>
+      )}
       <Link href={`/agents/${a.userId}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-900/[0.1] px-2.5 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-100"><Eye className="w-3.5 h-3.5" />View</Link>
       {canManage && <button type="button" onClick={() => setEditing(a)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-900/[0.1] px-2.5 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-100"><Pencil className="w-3.5 h-3.5" />Edit</button>}
       {canManage && <button type="button" onClick={() => setToggling(a)} aria-label={`${a.status === 'active' ? 'Deactivate' : 'Activate'} ${a.name}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-900/[0.1] px-2.5 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-100"><Power className="w-3.5 h-3.5" />{a.status === 'active' ? 'Deactivate' : 'Activate'}</button>}
@@ -136,7 +150,13 @@ export default function AgentsPage() {
         <button type="button" onClick={() => setDeleting(a)} aria-label={`Delete ${a.name}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-rose-200 px-2.5 text-[12.5px] font-semibold text-rose-700 hover:bg-rose-50"><Trash2 className="w-3.5 h-3.5" />Delete</button>
       )}
     </>
-  );
+    );
+  };
+
+  const refreshAll = () => {
+    void load();
+    void credits.load();
+  };
 
   return (
     <div className="space-y-6">
@@ -146,35 +166,46 @@ export default function AgentsPage() {
           <p className="text-[13px] text-slate-500 mt-1">Assign policies to them; with a login they see only their own business (and a main agent also their sub-agents’).</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={load}><RefreshCw className="w-4 h-4 mr-1.5" />Refresh</Button>
+          <Button variant="outline" onClick={refreshAll}><RefreshCw className="w-4 h-4 mr-1.5" />Refresh</Button>
           {can('team.invite') && <Button variant="outline" onClick={() => setInviting(true)}><UserPlus className="w-4 h-4 mr-1.5" />Invite by email</Button>}
           {canManage && <Button onClick={() => setCreating(true)}><Plus className="w-4 h-4 mr-1.5" />Create sub-agent</Button>}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: 'Agents listed', value: totals.all, tone: 'bg-tile-1' },
-          { label: 'Active', value: totals.active, tone: 'bg-tile-2' },
-          { label: 'Sub-agents', value: totals.sub, tone: 'bg-tile-3' },
-          { label: 'Can sign in', value: totals.login, tone: 'bg-tile-4' },
-        ].map((t) => (
-          <div key={t.label} className={`ins-kpi ${t.tone}`}>
-            <p className="text-[13px] font-semibold opacity-70">{t.label}</p>
-            <p className="mt-3 text-[24px] font-semibold tracking-tight leading-none tabular-nums">{agents ? t.value : '—'}</p>
-            {filtered && <p className="mt-auto pt-3 text-xs font-semibold opacity-70">in this filter</p>}
+      <Card id="credits" className="scroll-mt-24 p-0">
+        <div className="grid grid-cols-2 lg:grid-cols-4 lg:divide-x divide-slate-900/[0.06] py-1">
+          {[
+            { label: filtered ? 'Agents in this filter' : 'Agents', value: agents ? String(totals.all) : '—', note: agents ? `${totals.active} active · ${totals.sub} sub-agent${totals.sub === 1 ? '' : 's'}` : '' },
+            { label: 'Can sign in', value: agents ? String(totals.login) : '—', note: invites.length ? `${invites.length} invitation${invites.length === 1 ? '' : 's'} pending` : 'Agents with a login' },
+            { label: 'Credits given to agents', value: company ? num(company.allocatedToAgents) : '—', note: company ? `${num(company.usedByAgents)} used by agents` : '' },
+            { label: 'Credits free to allocate', value: !company ? '—' : unlimited ? 'Unlimited' : num(company.unallocated ?? 0), note: !company || unlimited ? '' : `${num(company.remaining ?? 0)} of ${num(company.total!)} left in your plan`, strong: true },
+          ].map((t) => (
+            <div key={t.label} className="px-5 py-4">
+              <p className={cn('text-[12.5px] font-semibold', t.strong ? 'text-primary-700' : 'text-slate-500')}>{t.label}</p>
+              <p className="mt-1.5 text-[24px] font-semibold tracking-tight leading-none tabular-nums text-slate-900">{t.value}</p>
+              {t.note && <p className="mt-1.5 text-[12px] text-slate-500">{t.note}</p>}
+            </div>
+          ))}
+        </div>
+        {(credits.error || company?.low || credits.removed.length > 0) && (
+          <div className="border-t border-slate-900/[0.06] px-5 py-3 space-y-2 text-[13px]">
+            {credits.error && (
+              <p role="alert" className="text-rose-700">{credits.error} <button type="button" onClick={credits.load} className="font-semibold underline">Retry</button></p>
+            )}
+            {company?.low && <p className="flex items-start gap-2 text-amber-800"><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />Your plan is running low on credits. Contact Insuraa to upgrade before uploads stop.</p>}
+            {credits.removed.map((r) => (
+              <p key={r.membershipId} className="flex flex-wrap items-center gap-2 text-slate-600">
+                <span><span className="font-semibold text-slate-800">{r.name}</span> (removed) still holds {num(r.remaining)} unused credits.</span>
+                {canManage && <button type="button" onClick={() => setAllocating(r)} className="font-semibold text-primary-700 hover:underline">Take back</button>}
+              </p>
+            ))}
           </div>
-        ))}
-      </div>
-
-      <div id="credits" className="scroll-mt-24">
-        <AgentCreditsPanel canManage={canManage} />
-      </div>
+        )}
+      </Card>
 
       <Card className="p-4 flex flex-col lg:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input aria-label="Search agents" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, mobile, email, agent code or pincode" className={`${control} w-full pl-9`} />
+          <SearchInput aria-label="Search agents" value={search} onChange={setSearch} placeholder="Name, mobile, email, agent code or pincode" />
         </div>
         <div className="flex flex-wrap gap-3">
           <Dropdown aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={control}>
@@ -227,6 +258,13 @@ export default function AgentsPage() {
                 <LoginBadge a={a} />
                 <span className="ml-auto tabular-nums">{a.stats.policies} polic{a.stats.policies === 1 ? 'y' : 'ies'} · {inr(a.stats.premiumPaise)}</span>
               </div>
+              {credits.data && (
+                <div className="flex items-center gap-3 rounded-xl border border-slate-900/[0.06] px-3 py-2">
+                  <Coins className="w-4 h-4 shrink-0 text-primary-600" />
+                  <span className="text-[12.5px] font-semibold text-slate-600">Policy credits</span>
+                  <div className="ml-auto"><CreditUsage row={credits.byAgent.get(a.userId)} /></div>
+                </div>
+              )}
               <div className="mt-auto flex flex-wrap gap-2 border-t border-slate-900/[0.06] pt-3">{actions(a)}</div>
             </Card>
           ))}
@@ -246,6 +284,7 @@ export default function AgentsPage() {
                 <SortTh className="py-3 px-4" align="right" label="Policies" sortKey="policies" sort={sort} onSort={setSort} />
                 <SortTh className="py-3 px-4" align="right" label="Premium" sortKey="premium" sort={sort} onSort={setSort} />
                 <SortTh className="py-3 px-4" align="right" label="Commission due" sortKey="due" sort={sort} onSort={setSort} />
+                <th className="py-3 px-4">Policy credits</th>
                 <SortTh className="py-3 px-4" label="Joined" sortKey="joined" sort={sort} onSort={setSort} />
                 <th className="py-3 px-4" />
               </tr>
@@ -263,6 +302,7 @@ export default function AgentsPage() {
                   <td className="py-3 px-4 text-right tabular-nums">{a.stats.activePolicies} / {a.stats.policies}</td>
                   <td className="py-3 px-4 text-right tabular-nums">{inr(a.stats.premiumPaise)}</td>
                   <td className="py-3 px-4 text-right tabular-nums">{inr((a.stats.commission.Pending?.payoutPaise ?? 0) + (a.stats.commission.Approved?.payoutPaise ?? 0))}</td>
+                  <td className="py-3 px-4">{credits.data ? <CreditUsage row={credits.byAgent.get(a.userId)} /> : <span className="text-slate-400">—</span>}</td>
                   <td className="py-3 px-4 text-slate-600">{a.joinedAt ? formatDate(a.joinedAt) : '—'}</td>
                   <td className="py-3 px-4"><div className="flex gap-1.5">{actions(a)}</div></td>
                 </tr>
@@ -273,19 +313,9 @@ export default function AgentsPage() {
       )}
 
       {agents && agents.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-slate-600">
-          <span>Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, agents.length)} of {agents.length}</span>
-          <div className="flex items-center gap-2">
-            <label htmlFor="agents-page-size">Show</label>
-            <Dropdown id="agents-page-size" value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} className={control}>
-              {[12, 24, 48].map((n) => <option key={n} value={n}>{n}</option>)}
-            </Dropdown>
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
-            <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Next</Button>
-          </div>
-        </div>
+        <Pagination page={page} totalPages={pages} total={agents.length} pageSize={pageSize} pageSizeOptions={[12, 24, 48]} onPageChange={setPage} onPageSizeChange={setPageSize} itemLabel={agents.length === 1 ? 'agent' : 'agents'} />
       )}
-      {view === 'table' && agents && agents.length > 0 && <p className="text-[12.5px] text-slate-500">Policies: active / all assigned. Commission due: pending and approved payouts.</p>}
+      {view === 'table' && agents && agents.length > 0 && <p className="text-[12.5px] text-slate-500">Policies: active / all assigned. Commission due: pending and approved payouts. Policy credits: left / allocated (one credit per PDF read; agents need a login to get credits).</p>}
 
       {invites.length > 0 && (
         <Card className="p-5 space-y-3">
@@ -303,6 +333,7 @@ export default function AgentsPage() {
 
       <CreateSubAgentModal isOpen={creating} onClose={() => setCreating(false)} onCreated={(a) => { setCreating(false); toast.success(`${a.name} was added${a.login === 'invited' ? ' and invited to sign in' : ''}.`); load(); }} />
       <EditAgentModal agent={editing} onClose={() => setEditing(null)} onSaved={(a) => { setEditing(null); toast.success(`${a.name} was saved.`); load(); }} />
+      {company && <AllocateCreditsModal row={allocating} unallocated={company.unallocated} onClose={() => setAllocating(null)} onSaved={credits.saved} />}
       <InviteByEmailModal isOpen={inviting} onClose={() => setInviting(false)} onSent={(email) => { setInviting(false); toast.success(`Invitation sent to ${email}.`); load(); }} />
       <ConfirmDialog
         isOpen={!!toggling}

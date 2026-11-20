@@ -29,6 +29,8 @@ import { CreateFamilyWizard, WizardSeed, fromProposal } from '../../../component
 import { control } from '../../../lib/ui';
 import { SortTh, type SortState } from '../../../components/ui/Table';
 import { Dropdown } from '../../../components/ui/Dropdown';
+import { Pagination } from '../../../components/ui/Pagination';
+import { SearchInput } from '../../../components/ui/SearchInput';
 
 const VIEW_KEY = 'insuraa.families.view';
 
@@ -194,8 +196,7 @@ function FamilyGroups() {
 
       <Card className="p-4 flex flex-col lg:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input aria-label="Search family groups" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Family name, contact, member name or mobile" className={`${control} w-full pl-9`} />
+          <SearchInput aria-label="Search family groups" value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Family name, contact, member name or mobile" />
         </div>
         <div className="flex flex-wrap gap-3">
           <Dropdown aria-label="Family size" value={size} onChange={(e) => { setSize(e.target.value as typeof size); setPage(1); }} className={control}>
@@ -271,14 +272,7 @@ function FamilyGroups() {
       )}
 
       {rows && rows.length > 0 && (
-        <div className="flex items-center justify-between text-[13px] text-slate-600">
-          <span>{meta.total} famil{meta.total === 1 ? 'y' : 'ies'}</span>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
-            <span>Page {meta.page} of {meta.totalPages}</span>
-            <Button variant="outline" size="sm" disabled={page >= meta.totalPages} onClick={() => setPage(page + 1)}>Next</Button>
-          </div>
-        </div>
+        <Pagination page={page} totalPages={meta.totalPages} total={meta.total} pageSize={24} onPageChange={setPage} itemLabel={meta.total === 1 ? 'family' : 'families'} />
       )}
 
       <CreateFamilyWizard

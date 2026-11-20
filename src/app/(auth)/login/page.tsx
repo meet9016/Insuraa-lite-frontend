@@ -126,7 +126,7 @@ export default function LoginPage() {
         {/* Form */}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Input
-            label="Email Address" icon={Mail}
+            label="Email Address *" icon={Mail}
             type="email"
             placeholder="agent@insuraa.com"
             error={errors.email?.message}
@@ -134,7 +134,7 @@ export default function LoginPage() {
           />
 
           <Input
-            label="Password" icon={Lock}
+            label="Password *" icon={Lock}
             type="password"
             placeholder="••••••••"
             error={errors.password?.message}

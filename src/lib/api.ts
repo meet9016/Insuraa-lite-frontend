@@ -18,6 +18,8 @@
  * Also exports the storage helpers and getErrorMessage()/getErrorCode() for forms.
  */
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { friendlyMessage, logErrorForDevelopers } from './errors';
+import { flash } from './flash';
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
@@ -128,12 +130,14 @@ api.interceptors.response.use(
       // (the backend did not touch the refresh cookie), so the person's other companies still work.
       const blocked = lastRefreshError?.code && BLOCKED_CODES.includes(lastRefreshError.code) ? lastRefreshError : null;
       if (blocked) window.sessionStorage.setItem(BLOCKED_MESSAGE_KEY, JSON.stringify({ code: blocked.code, message: blocked.message ?? '' }));
+      else flash('warning', 'Your session has expired. Please sign in again.');
       window.location.href = blocked ? '/account-paused' : '/login';
     }
 
     if ((status === 409 && code === 'TENANT_MISMATCH') || (status === 428 && code === 'TENANT_HEADER_REQUIRED')) {
       if (typeof window !== 'undefined') {
-        alert('This tab was showing a different organization. Nothing was saved. The page will reload.');
+        // Shown as a toast after the reload (lib/flash.ts), instead of a blocking browser alert.
+        flash('warning', 'This tab was showing a different organization, so nothing was saved. The page was reloaded; please try again.');
         window.location.reload();
       }
     }
@@ -153,11 +157,14 @@ api.interceptors.response.use(
   }
 );
 
-/** The backend's error message (or field errors), or a fallback. */
-export const getErrorMessage = (err: unknown, fallback = 'Something went wrong.'): string => {
-  const data = (err as AxiosError<{ message?: string; errors?: Array<{ field: string; message: string }> }>)?.response?.data;
-  if (Array.isArray(data?.errors) && data.errors.length) return data.errors.map((e) => e.message).join(', ');
-  return data?.message || fallback;
+/**
+ * A short, safe sentence for this error (lib/errors.ts): the backend's own wording when it is meant
+ * for people, standard wording for connection, timeout, permission and server errors, `fallback`
+ * when nothing more specific is known. Raw detail is logged to the console outside production.
+ */
+export const getErrorMessage = (err: unknown, fallback = 'Something went wrong. Please try again.'): string => {
+  logErrorForDevelopers(err);
+  return friendlyMessage(err, fallback);
 };
 
 /** The backend's machine-readable error code, e.g. PLAN_LIMIT_REACHED. */

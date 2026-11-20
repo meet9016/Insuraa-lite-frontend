@@ -14,6 +14,8 @@ import { REPORT_META, ReportChart, ReportView, exportReport, formatCell, getRepo
 import { StatCard } from '../../../../components/ui/StatCard';
 import { useToast } from '../../../../components/ui/Toast';
 import { cn } from '../../../../lib/utils';
+import { Pagination } from '../../../../components/ui/Pagination';
+import { SearchInput } from '../../../../components/ui/SearchInput';
 
 const PAGE_SIZES = [25, 50, 100];
 const STATUS_TONE: Record<string, string> = {
@@ -171,8 +173,7 @@ export default function ReportPage() {
       <section className="ins-card overflow-hidden" aria-label="Report rows">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-900/[0.06]">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input aria-label="Search this report" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search any column…" className="w-full h-10 rounded-xl border border-slate-900/[0.12] bg-white pl-9 pr-3 text-[13px] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20" />
+            <SearchInput aria-label="Search this report" value={search} onChange={setSearch} placeholder="Search any column…" />
           </div>
           <p className="sm:ml-auto text-[12.5px] text-slate-500 tabular-nums">
             {data ? `${data.total.toLocaleString('en-IN')} ${data.total === 1 ? 'row' : 'rows'}${query ? ` matching “${query}”` : ''}` : ''}
@@ -181,7 +182,7 @@ export default function ReportPage() {
         </div>
         <div className="overflow-x-auto relative">
           {loading && data && <div className="absolute inset-x-0 top-0 h-0.5 bg-primary-600 animate-pulse" aria-hidden="true" />}
-          <table className="w-full text-left text-[13px] text-slate-700">
+          <table className="ins-table w-full text-left text-[13px] text-slate-700">
             <thead className="bg-slate-100/70 text-slate-500 font-semibold text-[12px] whitespace-nowrap">
               <tr>
                 {(data?.columns ?? []).map((c) => (
@@ -217,17 +218,7 @@ export default function ReportPage() {
           </table>
         </div>
         {data && data.total > 0 && (
-          <div className="flex flex-wrap items-center gap-3 px-4 sm:px-5 py-3 border-t border-slate-900/[0.06] text-[12.5px] text-slate-600">
-            <label className="flex items-center gap-2">
-              Rows
-              <select value={limit} onChange={(e) => { setLimit(Number(e.target.value)); setPage(1); }} className="h-8 rounded-lg border border-slate-900/[0.12] bg-white px-2">
-                {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </label>
-            <span className="ml-auto tabular-nums">Page {page} of {pages}</span>
-            <button type="button" aria-label="Previous page" disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)} className="w-8 h-8 rounded-lg border border-slate-900/[0.1] flex items-center justify-center hover:bg-slate-100 disabled:opacity-40"><ChevronLeft className="w-4 h-4" /></button>
-            <button type="button" aria-label="Next page" disabled={page >= pages || loading} onClick={() => setPage((p) => p + 1)} className="w-8 h-8 rounded-lg border border-slate-900/[0.1] flex items-center justify-center hover:bg-slate-100 disabled:opacity-40"><ChevronRight className="w-4 h-4" /></button>
-          </div>
+          <Pagination className="px-4 sm:px-5 py-3 border-t border-slate-900/[0.06]" page={page} totalPages={pages} total={data?.total} pageSize={limit} pageSizeOptions={[...PAGE_SIZES]} onPageChange={setPage} onPageSizeChange={(n) => { setLimit(n); setPage(1); }} itemLabel="rows" disabled={loading} />
         )}
       </section>
     </div>

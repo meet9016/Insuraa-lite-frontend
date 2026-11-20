@@ -1,6 +1,6 @@
 /**
  * Root layout for the client panel: page metadata, global CSS, the font, the theme and the
- * AuthProvider that wraps every page.
+ * ToastProvider and AuthProvider that wrap every page (toasts work on sign-in pages too).
  *
  * Theme: a tiny inline script sets data-theme on <html> before first paint from the saved choice
  * (light / dark / system), so a reload never flashes the wrong colours (src/lib/themeBoot.ts).
@@ -9,6 +9,8 @@ import type { Metadata, Viewport } from 'next';
 import { Urbanist } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '../context/AuthContext';
+import { ToastProvider } from '../components/ui/Toast';
+import { ConfirmProvider } from '../components/ui/ConfirmDialog';
 import { THEME_BOOT_SCRIPT } from '../lib/themeBoot';
 
 // Open-source typeface (SIL Open Font License), self-hosted by Next.js at build time.
@@ -33,7 +35,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       <body className="antialiased">
-        <AuthProvider>{children}</AuthProvider>
+        <ToastProvider>
+          <ConfirmProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </ConfirmProvider>
+        </ToastProvider>
       </body>
     </html>
   );

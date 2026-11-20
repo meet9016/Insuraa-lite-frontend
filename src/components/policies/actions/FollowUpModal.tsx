@@ -21,19 +21,19 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { useToast } from '../../ui/Toast';
 import { field } from '../../../lib/ui';
 import { Dropdown } from '../../ui/Dropdown';
+import { DatePicker } from '../../ui/DatePicker';
+import { LoadingBlock } from '../../ui/States';
+import { FieldLabel } from '../../ui/FieldLabel';
 
 const label = 'block text-[13px] font-semibold text-slate-600 mb-1.5';
 
 /** Date + time inputs shared by "schedule" and "reschedule". */
 export const WhenFields = ({ idPrefix, date, time, onDate, onTime, error }: { idPrefix: string; date: string; time: string; onDate: (v: string) => void; onTime: (v: string) => void; error?: string | null }) => (
   <div className="grid grid-cols-2 gap-3">
+    <DatePicker id={`${idPrefix}-date`} label="Follow-up date" required min={indiaToday()} value={date} onChange={onDate} error={error ? ' ' : undefined} />
     <div>
-      <label htmlFor={`${idPrefix}-date`} className={label}>Follow-up date <span className="text-rose-600">*</span></label>
-      <input id={`${idPrefix}-date`} type="date" required min={indiaToday()} value={date} onChange={(e) => onDate(e.target.value)} className={field} aria-invalid={!!error} />
-    </div>
-    <div>
-      <label htmlFor={`${idPrefix}-time`} className={label}>Time <span className="text-rose-600">*</span></label>
-      <input id={`${idPrefix}-time`} type="time" required value={time} onChange={(e) => onTime(e.target.value)} className={field} aria-invalid={!!error} />
+      <FieldLabel htmlFor={`${idPrefix}-time`} required className="mb-1.5">Time</FieldLabel>
+      <input id={`${idPrefix}-time`} type="time" aria-required="true" value={time} onChange={(e) => onTime(e.target.value)} className={field} aria-invalid={!!error} />
     </div>
     {error && <p className="col-span-2 text-xs text-rose-600 font-medium">{error}</p>}
   </div>
@@ -154,7 +154,7 @@ export const FollowUpModal = ({ policy, onClose, onChanged }: { policy: Policy; 
                 </div>
               </div>
               <div>
-                <label htmlFor="fu-notes" className={label}>Notes (optional)</label>
+                <FieldLabel htmlFor="fu-notes" optional className="mb-1.5">Notes</FieldLabel>
                 <textarea id="fu-notes" rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Call about renewal, collect KYC documents" className="w-full rounded-xl border border-slate-900/[0.12] px-3 py-2 text-[13.5px] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20" />
               </div>
               {error && <p role="alert" className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[13px]">{error}</p>}
@@ -167,7 +167,7 @@ export const FollowUpModal = ({ policy, onClose, onChanged }: { policy: Policy; 
           <section className="space-y-2" aria-label="Follow-up history">
             <h3 className="text-[14px] font-semibold text-slate-900">Follow-up history</h3>
             {history === null ? (
-              <p className="text-[13px] text-slate-500 py-4">Loading...</p>
+              <LoadingBlock lines={3} />
             ) : history.length === 0 ? (
               <p className="text-[13px] text-slate-500 py-4">No follow-ups for this policy yet.</p>
             ) : (
@@ -214,7 +214,7 @@ export const FollowUpModal = ({ policy, onClose, onChanged }: { policy: Policy; 
         onConfirm={close}
         onClose={() => setClosing(null)}
       >
-        <label htmlFor="fu-outcome" className={label}>{closing?.to === 'complete' ? 'Outcome (optional)' : 'Reason (optional)'}</label>
+        <FieldLabel htmlFor="fu-outcome" optional className="mb-1.5">{closing?.to === 'complete' ? 'Outcome' : 'Reason'}</FieldLabel>
         <textarea id="fu-outcome" rows={2} maxLength={1000} value={outcome} onChange={(e) => setOutcome(e.target.value)} className="w-full rounded-xl border border-slate-900/[0.12] px-3 py-2 text-[13.5px]" />
       </ConfirmDialog>
     </>

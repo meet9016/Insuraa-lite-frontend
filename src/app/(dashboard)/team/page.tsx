@@ -24,6 +24,7 @@ import { formatDate } from '../../../lib/utils';
 import { controlSm } from '../../../lib/ui';
 import { SortTh, useSort } from '../../../components/ui/Table';
 import { Dropdown } from '../../../components/ui/Dropdown';
+import { useConfirm } from '../../../components/ui/ConfirmDialog';
 
 const ASSIGNABLE: TenantRole[] = ['admin', 'manager', 'staff', 'agent', 'viewer'];
 const ALL_PERMISSIONS: Permission[] = [
@@ -37,6 +38,7 @@ const ALL_PERMISSIONS: Permission[] = [
 
 export default function TeamPage() {
   const { user, role, can, refreshSession } = useAuth();
+  const confirm = useConfirm();
   const canInvite = can('team.invite');
   const canManage = can('team.manage');
   const [members, setMembers] = useState<TeamMember[]>([]);
@@ -99,15 +101,19 @@ export default function TeamPage() {
       setNotice(done);
       await Promise.all([load(), refreshSession()]);
     } catch (err) {
-      setError(getErrorMessage(err, 'That did not work.'));
+      setError(getErrorMessage(err, 'That didn’t work. Please try again.'));
     }
   };
 
   const changeRole = (m: TeamMember, newRole: TenantRole) =>
     act(() => api.patch(`/v1/app/team/${m._id}/role`, { role: newRole }), `${m.userId.name} is now ${newRole}.`);
-  const remove = (m: TeamMember) => {
-    if (!confirm(`Remove ${m.userId.name} from this workspace? Their account and other workspaces are not affected.`)) return;
+  const remove = async (m: TeamMember) => {
+    if (!(await confirm({ title: `Remove ${m.userId.name}?`, message: 'They lose access to this workspace. Their account and their other workspaces are not affected.', confirmLabel: 'Remove' }))) return;
     act(() => api.delete(`/v1/app/team/${m._id}`), `${m.userId.name} was removed.`);
+  };
+  const revokeInvite = async (i: { id: string; email: string }) => {
+    if (!(await confirm({ title: 'Revoke this invitation?', message: <>The link sent to <strong>{i.email}</strong> stops working. You can invite them again later.</>, confirmLabel: 'Revoke' }))) return;
+    act(() => api.delete(`/v1/app/team/invitations/${i.id}`), 'Invitation revoked.');
   };
 
   const pending = invitations.filter((i) => i.status === 'PENDING' || i.status === 'EXPIRED');
@@ -134,7 +140,7 @@ export default function TeamPage() {
         <Card className="p-5">
           <form onSubmit={invite} className="grid grid-cols-1 sm:grid-cols-[1fr_180px_auto] gap-3 items-end">
             <Input label="Email" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="colleague@company.com" />
-            <Select label="Role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as TenantRole })} options={grantable.map((r) => ({ label: r, value: r }))} />
+            <Select label="Role" required value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as TenantRole })} options={grantable.map((r) => ({ label: r, value: r }))} />
             <Button type="submit" isLoading={saving} className="space-x-1.5">
               <UserPlus className="w-4 h-4" />
               <span>Send invitation</span>
@@ -226,7 +232,7 @@ export default function TeamPage() {
                       <>
                         <button className="text-primary-600 hover:underline" onClick={() => act(() => api.post(`/v1/app/team/invitations/${i.id}/resend`), `Invitation sent again to ${i.email}.`)}>Resend</button>
                         {i.status === 'PENDING' && (
-                          <button className="text-rose-600 hover:underline" onClick={() => confirm(`Revoke the invitation for ${i.email}?`) && act(() => api.delete(`/v1/app/team/invitations/${i.id}`), 'Invitation revoked.')}>Revoke</button>
+                          <button className="text-rose-600 hover:underline" onClick={() => revokeInvite(i)}>Revoke</button>
                         )}
                       </>
                     )}

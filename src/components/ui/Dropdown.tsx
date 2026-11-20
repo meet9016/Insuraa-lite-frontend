@@ -12,6 +12,7 @@
 'use client';
 
 import React from 'react';
+import { useNativeInvalid } from './FieldLabel';
 import { SearchSelect, type SearchSelectOption } from './SearchSelect';
 
 export interface DropdownProps {
@@ -22,8 +23,13 @@ export interface DropdownProps {
   id?: string;
   name?: string;
   disabled?: boolean;
-  /** Like a native required select: the form won't submit while the value is empty. */
+  /**
+   * Like a native required select: the form won't submit while the value is empty, and an inline
+   * "Please select a …" message appears under it instead of the browser's bubble.
+   */
   required?: boolean;
+  /** The field's name for that message (defaults to aria-label), e.g. "gender". */
+  fieldLabel?: string;
   title?: string;
   'aria-label'?: string;
   'aria-invalid'?: boolean | 'true' | 'false';
@@ -54,13 +60,15 @@ const optionsOf = (children: React.ReactNode): SearchSelectOption[] => {
 
 const LAYOUT = /(^|:)(w-|min-w-|max-w-|flex-1|flex-none|grow|shrink|basis-|col-span|row-span|self-|justify-self-|order-|m[trblxy]?-|-m[trblxy]?-|hidden$|block$|inline-flex$)/;
 
-export const Dropdown = ({ value, onChange, children, className = '', id, name, disabled, required, title, searchable, emptyText, ...rest }: DropdownProps) => {
+export const Dropdown = ({ value, onChange, children, className = '', id, name, disabled, required, fieldLabel, title, searchable, emptyText, ...rest }: DropdownProps) => {
+  const native = useNativeInvalid(fieldLabel ?? rest['aria-label'] ?? title, 'select');
   const options = optionsOf(children);
   const tokens = className.split(/\s+/).filter(Boolean);
   const layout = tokens.filter((t) => LAYOUT.test(t)).join(' ');
   const small = tokens.includes('h-8');
-  const invalid = rest['aria-invalid'] === true || rest['aria-invalid'] === 'true' || tokens.some((t) => /^border-rose-500/.test(t));
-  const fire = (v: string) => onChange?.({ target: { value: v, name }, currentTarget: { value: v, name } } as unknown as React.ChangeEvent<HTMLSelectElement>);
+  const outsideInvalid = rest['aria-invalid'] === true || rest['aria-invalid'] === 'true' || tokens.some((t) => /^border-rose-500/.test(t));
+  const invalid = outsideInvalid || !!native.message;
+  const fire = (v: string) => (native.clear(), onChange?.({ target: { value: v, name }, currentTarget: { value: v, name } } as unknown as React.ChangeEvent<HTMLSelectElement>));
   const box = (
     <SearchSelect
       id={id}
@@ -73,16 +81,31 @@ export const Dropdown = ({ value, onChange, children, className = '', id, name, 
       searchable={searchable}
       emptyText={emptyText}
       invalid={invalid}
+      required={required}
       size={small ? 'sm' : 'md'}
       className={layout || (small ? 'min-w-[4.5rem]' : 'min-w-[9rem]')}
     />
   );
   if (!required) return box;
-  // A hidden required field keeps the browser's "please select" check on submit.
+  // A hidden required field keeps the browser's "please select" check on submit (message inline).
   return (
     <span className={`relative ${layout.includes('w-full') ? 'block w-full' : 'inline-block'}`}>
       {box}
-      <input tabIndex={-1} aria-hidden="true" required value={String(value ?? '')} onChange={() => undefined} className="pointer-events-none absolute bottom-0 left-1/2 h-px w-px opacity-0" />
+      <input
+        tabIndex={-1}
+        aria-hidden="true"
+        required
+        value={String(value ?? '')}
+        onChange={() => undefined}
+        onInvalid={(e) => {
+          native.onInvalid(e);
+          // Put the person on the dropdown, as the browser would for a native select.
+          (e.currentTarget.parentElement?.querySelector('button') as HTMLButtonElement | null)?.focus();
+        }}
+        className="pointer-events-none absolute bottom-0 left-1/2 h-px w-px opacity-0"
+      />
+      {/* The page's own error (aria-invalid) wins; otherwise the browser check's message. */}
+      {!outsideInvalid && native.message && <span role="alert" className="mt-1.5 block text-xs font-medium text-rose-600">{native.message}</span>}
     </span>
   );
 };

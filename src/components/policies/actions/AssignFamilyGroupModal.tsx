@@ -19,6 +19,7 @@ import { Badge } from '../../ui/Badge';
 import { useToast } from '../../ui/Toast';
 import { cn } from '../../../lib/utils';
 import { CreateFamilyWizard, WizardSeed } from '../../familyGroups/CreateFamilyWizard';
+import { SearchInput } from '../../../components/ui/SearchInput';
 
 export const AssignFamilyGroupModal = ({ policy, onClose, onSaved }: { policy: Policy; onClose: () => void; onSaved: () => void }) => {
   const toast = useToast();
@@ -142,8 +143,7 @@ export const AssignFamilyGroupModal = ({ policy, onClose, onSaved }: { policy: P
               </div>
             )}
             <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input aria-label="Search family groups" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by group, contact or member" className="w-full h-10 rounded-xl border border-slate-900/[0.12] pl-9 pr-3 text-[13.5px]" />
+              <SearchInput aria-label="Search family groups" value={search} onChange={setSearch} placeholder="Search by group, contact or member" />
             </div>
             <div role="radiogroup" aria-label="Family groups" className="max-h-72 overflow-y-auto space-y-1.5">
               {(groups ?? []).map((g) => (

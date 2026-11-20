@@ -31,6 +31,8 @@ import { AssignAgentModal } from '../../../../components/policies/actions/Assign
 import { AssignFamilyGroupModal } from '../../../../components/policies/actions/AssignFamilyGroupModal';
 import { FollowUpModal } from '../../../../components/policies/actions/FollowUpModal';
 import { CommissionModal } from '../../../../components/policies/actions/CommissionModal';
+import { useConfirm } from '../../../../components/ui/ConfirmDialog';
+import { useToast } from '../../../../components/ui/Toast';
 
 
 const DAY = 86_400_000;
@@ -94,6 +96,8 @@ const Tile = ({ label, value }: { label: string; value: React.ReactNode }) => (
 export default function PolicyDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const confirm = useConfirm();
+  const toast = useToast();
   const justSaved = useSearchParams().get('saved') === '1';
   const { can } = useAuth();
   const [policy, setPolicy] = useState<Policy | null>(null);
@@ -115,7 +119,7 @@ export default function PolicyDetailPage() {
   }, [load]);
 
   const activate = async () => {
-    if (!confirm('Activate this policy? The server checks that its details are complete.')) return;
+    if (!(await confirm({ title: 'Activate this policy?', message: 'It becomes an active policy in reports and renewals. Insuraa first checks that its details are complete.', confirmLabel: 'Activate', tone: 'primary' }))) return;
     setBusy(true);
     setError(null);
     try {
@@ -129,12 +133,15 @@ export default function PolicyDetailPage() {
   };
 
   const remove = async () => {
-    if (!confirm('Delete this draft policy? This cannot be undone.')) return;
-    try {
-      await api.delete(`/v1/app/policies/${id}`);
+    const ok = await confirm({
+      title: 'Delete this draft policy?',
+      message: 'The draft and its uploaded details are removed. This cannot be undone.',
+      confirmLabel: 'Delete draft',
+      action: () => api.delete(`/v1/app/policies/${id}`),
+    });
+    if (ok) {
+      toast.success('Draft policy deleted.');
       router.push('/policies');
-    } catch (err) {
-      setError(getErrorMessage(err, 'Could not delete the policy.'));
     }
   };
 

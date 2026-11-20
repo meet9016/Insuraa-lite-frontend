@@ -20,6 +20,7 @@ import { Badge } from '../../../../../components/ui/Badge';
 import { Button } from '../../../../../components/ui/Button';
 import { Select } from '../../../../../components/ui/Select';
 import { useToast } from '../../../../../components/ui/Toast';
+import { FieldLabel } from '../../../../../components/ui/FieldLabel';
 
 export default function ClaimAssistancePage() {
   const { id } = useParams<{ id: string }>();
@@ -135,7 +136,7 @@ export default function ClaimAssistancePage() {
             </ol>
             {manage && (
               <form onSubmit={send} className="space-y-2 border-t border-slate-900/[0.06] pt-4">
-                <label htmlFor="assist-message" className="block text-[13px] font-semibold text-slate-600">Reply to the customer</label>
+                <FieldLabel htmlFor="assist-message" required>Reply to the customer</FieldLabel>
                 <textarea id="assist-message" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className="w-full rounded-xl border border-slate-900/[0.12] bg-white px-3.5 py-2 text-[13.5px] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20" placeholder="e.g. Please share the hospital bill and discharge summary." />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="flex items-center gap-2 text-[13px] text-slate-700"><input type="checkbox" checked={askInfo} onChange={(e) => setAskInfo(e.target.checked)} />Ask the customer for more information</label>
@@ -151,7 +152,7 @@ export default function ClaimAssistancePage() {
             <Card className="p-5">
               <form onSubmit={changeStatus} className="space-y-3">
                 <h2 className="text-[15px] font-semibold text-slate-900">Update status</h2>
-                <Select label="New status" value={nextStatus} onChange={(e) => setNextStatus(e.target.value as ClaimAssistStatus)} placeholder="Choose..." options={nextStatuses(data.status).map((s) => ({ value: s, label: ASSIST_STATUS[s].label }))} />
+                <Select label="New status" required value={nextStatus} onChange={(e) => setNextStatus(e.target.value as ClaimAssistStatus)} placeholder="Choose..." options={nextStatuses(data.status).map((s) => ({ value: s, label: ASSIST_STATUS[s].label }))} />
                 <textarea aria-label="Note for the customer" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className="w-full rounded-xl border border-slate-900/[0.12] bg-white px-3.5 py-2 text-[13.5px]" placeholder="Note for the customer (optional)" />
                 {nextStatus === 'Closed' && <p className="text-[12.5px] text-amber-700">Closing ends your access to the documents attached to this request.</p>}
                 <Button type="submit" size="sm" disabled={!nextStatus} isLoading={busy === 'status'}>Update</Button>

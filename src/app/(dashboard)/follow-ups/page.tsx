@@ -15,7 +15,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, List, Search } from 'lucide-react';
+import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, List, Plus, Search } from 'lucide-react';
 import api, { getErrorMessage } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
 import { FOLLOW_UP_PRIORITIES, FOLLOW_UP_TYPES, FollowUp, Policy } from '../../../types';
@@ -25,9 +25,12 @@ import { Card } from '../../../components/ui/Card';
 import { Button } from '../../../components/ui/Button';
 import { StatusBadge } from '../../../components/ui/Badge';
 import { FollowUpModal } from '../../../components/policies/actions/FollowUpModal';
+import { ChoosePolicyModal } from '../../../components/policies/actions/ChoosePolicyModal';
 import { control } from '../../../lib/ui';
 import { SortTh, type SortState } from '../../../components/ui/Table';
 import { Dropdown } from '../../../components/ui/Dropdown';
+import { SearchInput } from '../../../components/ui/SearchInput';
+import { Pagination } from '../../../components/ui/Pagination';
 
 const VIEWS = [
   { key: 'today', label: 'Today', help: 'Pending follow-ups due later today.' },
@@ -71,6 +74,9 @@ export default function FollowUpsPage() {
   const sortParams: Record<string, string> = sort.key ? { sortBy: sort.key, sortDir: sort.dir } : {};
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<FollowUp | null>(null);
+  // Add follow-up: choose the policy, then the usual follow-up dialog for it.
+  const [choosing, setChoosing] = useState(false);
+  const [newFor, setNewFor] = useState<Policy | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -127,11 +133,14 @@ export default function FollowUpsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-[26px] sm:text-[28px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5"><CalendarClock className="w-6 h-6 text-primary-600" />Follow-ups</h1>
-          <p className="text-[13px] text-slate-500 mt-1">{role === 'agent' ? 'Follow-ups of the policies assigned to you.' : 'Calls and visits planned for your policies.'} Schedule new ones from a policy’s Follow-up action.</p>
+          <p className="text-[13px] text-slate-500 mt-1">{role === 'agent' ? 'Follow-ups of the policies assigned to you.' : 'Calls and visits planned for your policies.'}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        {can('followups.manage') && <Button onClick={() => setChoosing(true)}><Plus className="w-4 h-4 mr-1.5" />Add follow-up</Button>}
         <div className="inline-flex rounded-xl bg-slate-100 p-1" role="tablist" aria-label="View">
           <button role="tab" aria-selected={mode === 'list'} onClick={() => setMode('list')} className={cn('inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[13px] font-semibold', mode === 'list' ? 'bg-white shadow-card text-slate-900' : 'text-slate-600')}><List className="w-4 h-4" />List</button>
           <button role="tab" aria-selected={mode === 'calendar'} onClick={() => setMode('calendar')} className={cn('inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[13px] font-semibold', mode === 'calendar' ? 'bg-white shadow-card text-slate-900' : 'text-slate-600')}><CalendarDays className="w-4 h-4" />Calendar</button>
+        </div>
         </div>
       </div>
 
@@ -192,8 +201,7 @@ export default function FollowUpsPage() {
         )}
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input aria-label="Search follow-ups" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Policy number, insured name or notes" className={`${control} w-full pl-9`} />
+            <SearchInput aria-label="Search follow-ups" value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Policy number, insured name or notes" />
           </div>
           <Dropdown aria-label="Type" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} className={control}>
             <option value="">All types</option>
@@ -237,15 +245,12 @@ export default function FollowUpsPage() {
         </table>
       </Card>
 
-      <div className="flex items-center justify-between text-[13px] text-slate-600">
-        <span>{meta.total} follow-up{meta.total === 1 ? '' : 's'}</span>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
-          <span>Page {meta.page} of {meta.totalPages}</span>
-          <Button variant="outline" size="sm" disabled={page >= meta.totalPages} onClick={() => setPage(page + 1)}>Next</Button>
-        </div>
-      </div>
+      <Pagination page={page} totalPages={meta.totalPages} total={meta.total} pageSize={20} onPageChange={setPage} itemLabel={meta.total === 1 ? 'follow-up' : 'follow-ups'} />
 
+      <ChoosePolicyModal isOpen={choosing} onClose={() => setChoosing(false)} onChoose={(p) => { setChoosing(false); setNewFor(p); }} />
+      {newFor && (
+        <FollowUpModal policy={newFor} onClose={() => setNewFor(null)} onChanged={() => { load(); if (mode === 'calendar') loadCalendar(); }} />
+      )}
       {open?.policy && (
         <FollowUpModal
           policy={{ ...open.policy, customer: open.policy.customer ? { _id: '', ...open.policy.customer } : null } as unknown as Policy}

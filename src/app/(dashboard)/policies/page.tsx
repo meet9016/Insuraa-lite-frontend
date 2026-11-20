@@ -39,6 +39,9 @@ import { SearchSelect } from '../../../components/ui/SearchSelect';
 import { SortTh, type SortState } from '../../../components/ui/Table';
 import { control, controlSm } from '../../../lib/ui';
 import { Dropdown } from '../../../components/ui/Dropdown';
+import { DatePicker } from '../../../components/ui/DatePicker';
+import { Pagination } from '../../../components/ui/Pagination';
+import { SearchInput } from '../../../components/ui/SearchInput';
 
 const STATUSES = ['Draft', 'Active', 'Lapsed', 'Cancelled', 'Expired'];
 const PAGE_SIZES = [10, 20, 50, 100];
@@ -170,8 +173,7 @@ function Policies() {
       <Card className="p-4 space-y-3">
         <div className="flex flex-col lg:flex-row gap-3">
           <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input aria-label="Search this list" value={typing.search} onChange={(e) => { setPage(1); setTyping((t) => ({ ...t, search: e.target.value })); }} placeholder="Policy number, insured name, insurance company or plan..." className={cn(control, 'w-full pl-9')} />
+            <SearchInput aria-label="Search this list" value={typing.search} onChange={(v) => { setPage(1); setTyping((t) => ({ ...t, search: v })); }} placeholder="Policy number, insured name, insurance company or plan..." />
           </div>
           <div className="grid grid-cols-2 sm:flex gap-3">
             <Dropdown aria-label="Product" value={filters.insuranceType} onChange={(e) => set('insuranceType', e.target.value)} className={control}>
@@ -246,9 +248,9 @@ function Policies() {
               <fieldset key={k} className="sm:col-span-1 lg:col-span-1">
                 <legend className={lbl}>{text}</legend>
                 <div className="flex items-center gap-1.5">
-                  <input type="date" aria-label={`${text} from`} value={filters[`${k}From`]} max={filters[`${k}To`] || undefined} onChange={(e) => set(`${k}From`, e.target.value)} className={cn(control, 'w-full px-2')} />
+                  <DatePicker aria-label={`${text} from`} placeholder="From" value={filters[`${k}From`]} max={filters[`${k}To`] || undefined} onChange={(v) => set(`${k}From`, v)} />
                   <span className="text-slate-400 text-xs">to</span>
-                  <input type="date" aria-label={`${text} to`} value={filters[`${k}To`]} min={filters[`${k}From`] || undefined} onChange={(e) => set(`${k}To`, e.target.value)} className={cn(control, 'w-full px-2')} />
+                  <DatePicker aria-label={`${text} to`} placeholder="To" value={filters[`${k}To`]} min={filters[`${k}From`] || undefined} onChange={(v) => set(`${k}To`, v)} />
                 </div>
               </fieldset>
             ))}
@@ -330,21 +332,7 @@ function Policies() {
         </table>
       </Card>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13px] text-slate-600">
-        <span className="flex items-center gap-2">
-          {meta.total} polic{meta.total === 1 ? 'y' : 'ies'} ·
-          <label htmlFor="page-size">Show</label>
-          <Dropdown id="page-size" value={limit} onChange={(e) => { setPage(1); setLimit(Number(e.target.value)); }} className={controlSm}>
-            {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-          </Dropdown>
-          per page
-        </span>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage(page - 1)}>Previous</Button>
-          <span>Page {meta.page} of {meta.totalPages}</span>
-          <Button variant="outline" size="sm" disabled={page >= meta.totalPages || loading} onClick={() => setPage(page + 1)}>Next</Button>
-        </div>
-      </div>
+      <Pagination page={page} totalPages={meta.totalPages} total={meta.total} pageSize={limit} pageSizeOptions={[...PAGE_SIZES]} onPageChange={setPage} onPageSizeChange={(n) => { setPage(1); setLimit(n); }} itemLabel={meta.total === 1 ? 'policy' : 'policies'} disabled={loading} />
 
       {action?.kind === 'agent' && <AssignAgentModal policy={action.policy} onClose={() => setAction(null)} onSaved={replaceRow} />}
       {action?.kind === 'family' && <AssignFamilyGroupModal policy={action.policy} onClose={() => setAction(null)} onSaved={load} />}

@@ -18,6 +18,8 @@ import { Select } from '../../../components/ui/Select';
 import { Badge } from '../../../components/ui/Badge';
 import { formatDate } from '../../../lib/utils';
 import { SortTh, useSort } from '../../../components/ui/Table';
+import { DatePicker } from '../../../components/ui/DatePicker';
+import { todayISO } from '../../../lib/dates';
 
 const EMPLOYMENT = ['Active', 'OnLeave', 'Resigned', 'Terminated'];
 type ProfileForm = { designation: string; employeeCode: string; branch: string; department: string; joiningDate: string; employmentStatus: StaffProfile['employmentStatus']; workPhone: string };
@@ -109,7 +111,7 @@ export default function StaffPage() {
               <Input label="Employee code" value={form.employeeCode} onChange={(e) => setForm({ ...form, employeeCode: e.target.value })} />
               <Input label="Branch" value={form.branch} onChange={(e) => setForm({ ...form, branch: e.target.value })} />
               <Input label="Department" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} />
-              <Input label="Joining date" type="date" value={form.joiningDate} onChange={(e) => setForm({ ...form, joiningDate: e.target.value })} />
+              <DatePicker label="Joining date" value={form.joiningDate} onChange={(v) => setForm({ ...form, joiningDate: v })} max={todayISO()} />
               <Select label="Employment status" value={form.employmentStatus} onChange={(e) => setForm({ ...form, employmentStatus: e.target.value as ProfileForm['employmentStatus'] })} options={EMPLOYMENT.map((s) => ({ label: s, value: s }))} />
               <Input label="Work phone" value={form.workPhone} onChange={(e) => setForm({ ...form, workPhone: e.target.value })} />
             </div>

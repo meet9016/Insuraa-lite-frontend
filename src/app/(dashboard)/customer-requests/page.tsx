@@ -24,6 +24,9 @@ import { Button } from '../../../components/ui/Button';
 import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { useToast } from '../../../components/ui/Toast';
+import { Pagination, usePagedRows } from '../../../components/ui/Pagination';
+import { ErrorState, LoadingBlock } from '../../../components/ui/States';
+import { FieldLabel } from '../../../components/ui/FieldLabel';
 
 type Tab = 'changes' | 'claims' | 'documents';
 
@@ -89,9 +92,9 @@ function useList<T>(url: string, params: Record<string, string>) {
 
 const ListState = ({ error, onRetry }: { error: string | null; onRetry: () => void }) =>
   error ? (
-    <Card className="p-5 space-y-2"><p className="text-[13px] text-rose-700">{error}</p><Button size="sm" variant="outline" onClick={onRetry}><RotateCw className="w-3.5 h-3.5 mr-1" />Try again</Button></Card>
+    <ErrorState message={error} onRetry={onRetry} />
   ) : (
-    <Card className="p-5"><p className="text-[13px] text-slate-500">Loading...</p></Card>
+    <Card className="p-5"><LoadingBlock lines={4} /></Card>
   );
 
 function ChangeRequests({ status }: { status: 'open' | 'closed' }) {
@@ -103,6 +106,7 @@ function ChangeRequests({ status }: { status: 'open' | 'closed' }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [rejectError, setRejectError] = useState<string | null>(null);
+  const { pageRows, pager } = usePagedRows(rows, 10);
 
   if (!rows) return <ListState error={error} onRetry={load} />;
   if (rows.length === 0) return <Card><Empty text={status === 'open' ? 'No pending requests. You’re all caught up.' : 'No decided requests yet.'} /></Card>;
@@ -126,7 +130,7 @@ function ChangeRequests({ status }: { status: 'open' | 'closed' }) {
 
   return (
     <div className="space-y-3">
-      {rows.map((r) => {
+      {pageRows.map((r) => {
         const st = REQUEST_STATUS[r.status];
         const mayDecide = r.status === 'Pending' && can('customerRequests.manage') && can(approvalPermission(r.type) as never);
         return (
@@ -160,6 +164,7 @@ function ChangeRequests({ status }: { status: 'open' | 'closed' }) {
           </Card>
         );
       })}
+      <Pagination {...pager} pageSizeOptions={[10, 20, 50]} itemLabel={rows.length === 1 ? 'request' : 'requests'} />
       <ConfirmDialog isOpen={!!approving} title="Approve and apply this change?" tone="primary" confirmLabel="Approve & apply"
         message={approving ? <>The change is applied to {approving.customerName}’s {approving.type === 'profile_update' ? 'customer record' : 'family group'} with the usual checks, and the customer is notified.</> : ''}
         onConfirm={async () => { await api.post(`/v1/app/customer-requests/${approving!.id}/approve`, {}); toast.success('Approved and applied.'); load(); }}
@@ -167,7 +172,7 @@ function ChangeRequests({ status }: { status: 'open' | 'closed' }) {
       <Modal isOpen={!!rejecting} onClose={() => setRejecting(null)} busy={busy} title="Reject the request" description="The customer sees this reason in the app."
         footer={<><Button variant="outline" onClick={() => setRejecting(null)} disabled={busy}>Cancel</Button><Button variant="danger" type="submit" form="reject-form" isLoading={busy}>Reject request</Button></>}>
         <form id="reject-form" onSubmit={reject} className="space-y-2">
-          <label htmlFor="reject-reason" className="block text-[13px] font-semibold text-slate-600">Reason</label>
+          <FieldLabel htmlFor="reject-reason" required>Reason</FieldLabel>
           <textarea id="reject-reason" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className="w-full rounded-xl border border-slate-900/[0.12] bg-white px-3.5 py-2 text-[13.5px] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20" placeholder="e.g. Please share an address proof for the new address." />
           {rejectError && <p className="text-[13px] text-rose-700">{rejectError}</p>}
         </form>
@@ -178,14 +183,16 @@ function ChangeRequests({ status }: { status: 'open' | 'closed' }) {
 
 function ClaimHelp({ status }: { status: 'open' | 'closed' }) {
   const { rows, error, load } = useList<ClaimAssistance>('/v1/app/claim-assistance', { status });
+  const { pageRows, pager } = usePagedRows(rows, 20);
   if (!rows) return <ListState error={error} onRetry={load} />;
   if (rows.length === 0) return <Card><Empty text={status === 'open' ? 'No open claim help requests.' : 'No closed requests yet.'} /></Card>;
   return (
+    <div className="space-y-3">
     <Card className="p-0 overflow-x-auto">
       <table className="ins-table w-full text-left text-[13px] whitespace-nowrap">
         <thead><tr><th className="py-3 px-4">Reference</th><th className="py-3 px-4">Customer</th><th className="py-3 px-4">Policy</th><th className="py-3 px-4">Type</th><th className="py-3 px-4">Incident</th><th className="py-3 px-4">Status</th><th className="py-3 px-4">Updated</th></tr></thead>
         <tbody>
-          {rows.map((r) => (
+          {pageRows.map((r) => (
             <tr key={r.id}>
               <td className="py-3 px-4"><Link href={`/customer-requests/claims/${r.id}`} className="font-mono font-semibold text-primary-700 hover:underline">{r.reference}</Link></td>
               <td className="py-3 px-4">{r.customerName}</td>
@@ -199,6 +206,8 @@ function ClaimHelp({ status }: { status: 'open' | 'closed' }) {
         </tbody>
       </table>
     </Card>
+    <Pagination {...pager} itemLabel={rows.length === 1 ? 'request' : 'requests'} />
+    </div>
   );
 }
 
@@ -221,7 +230,7 @@ function DocumentWork({ status }: { status: 'open' | 'closed' }) {
       {can('documents.request') && (
         <Card className="p-5 space-y-3">
           <h2 className="text-[15px] font-semibold text-slate-900">Requests you sent</h2>
-          {!visible ? <p className="text-[13px] text-slate-500">{requests.error ?? 'Loading...'}</p> : visible.length === 0 ? <Empty text="No document requests here. Ask for a document from a customer’s page." /> : (
+          {!visible ? (requests.error ? <ErrorState compact message={requests.error} onRetry={requests.load} /> : <LoadingBlock />) : visible.length === 0 ? <Empty text="No document requests here. Ask for a document from a customer’s page." /> : (
             <ul className="divide-y divide-slate-900/[0.06] text-[13px]">
               {visible.map((r) => (
                 <li key={r.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -237,7 +246,7 @@ function DocumentWork({ status }: { status: 'open' | 'closed' }) {
         <Card className="p-5 space-y-3">
           <h2 className="text-[15px] font-semibold text-slate-900">Documents shared with you</h2>
           <p className="text-[12.5px] text-slate-500">Customers decide who sees their documents. Access ends when it expires or the customer revokes it.</p>
-          {!shared.rows ? <p className="text-[13px] text-slate-500">{shared.error ?? 'Loading...'}</p> : shared.rows.length === 0 ? <Empty text="Nothing shared with you right now." /> : (
+          {!shared.rows ? (shared.error ? <ErrorState compact message={shared.error} onRetry={shared.load} /> : <LoadingBlock />) : shared.rows.length === 0 ? <Empty text="Nothing shared with you right now." /> : (
             <ul className="divide-y divide-slate-900/[0.06] text-[13px]">
               {shared.rows.map((d) => (
                 <li key={d.grantId} className="py-2.5 flex flex-wrap items-center justify-between gap-2">

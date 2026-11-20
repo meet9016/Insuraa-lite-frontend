@@ -4,6 +4,7 @@
  * request body for POST /v1/app/policies. Amounts are rupees in the form and paise in the API.
  */
 import { Customer, Policy, PolicyPrefill, PolicyType } from '../types';
+import { todayISO } from './dates';
 
 export interface PersonRow {
   name: string;
@@ -200,6 +201,106 @@ export const detailFieldsFor = (type: string) => DETAIL_FIELDS[type] ?? DETAIL_F
 /** Motor details shown in their own "Vehicle information" section (the rest stay under Policy details). */
 export const VEHICLE_KEYS = ['vehicle_category', 'registration_number', 'vehicle_make', 'vehicle_model', 'vehicle_variant', 'make_model_variant', 'vehicle_type', 'class_of_vehicle', 'mfy_year_of_manufacture', 'fuel_type', 'cubic_capacity', 'gross_vehicle_weight', 'seating_capacity', 'engine_number', 'chasis_no'];
 
+/**
+ * Which set of fields the form shows. The insurance type decides it: Life, Health and Motor have
+ * their own fields; Fire (an Other-form type with the Fire category) adds the shop / building
+ * fields; every other type (Travel, Home, Marine, Personal Accident, Commercial, Other) uses the
+ * basic set. Fields of other layouts are hidden, never deleted.
+ */
+export type FormLayout = 'Life' | 'Health' | 'Motor' | 'Fire' | 'Basic';
+export const layoutFor = (type: string, details: Record<string, string>, masterCategory?: string | null): FormLayout => {
+  if (type === 'Life' || type === 'Health' || type === 'Motor') return type;
+  const category = (masterCategory || details.policy_category || '').toLowerCase();
+  return category === 'fire' ? 'Fire' : 'Basic';
+};
+
+export interface ExtraField {
+  key: string;
+  label: string;
+  kind?: 'text' | 'number' | 'date' | 'select' | 'yesno' | 'textarea';
+  options?: string[];
+  placeholder?: string;
+  /** Required for a new policy of this layout. */
+  required?: boolean;
+  /** Spans both columns. */
+  wide?: boolean;
+}
+
+/** Health: extra cover details (stored in policy.details). */
+export const HEALTH_FIELDS: ExtraField[] = [
+  { key: 'inspection_date', label: 'Policy inspection date', kind: 'date' },
+  { key: 'bonus_amount', label: 'Bonus (₹)', kind: 'number', placeholder: 'No-claim bonus' },
+  { key: 'health_checkup', label: 'Health check-up', kind: 'yesno' },
+  { key: 'health_checkup_amount', label: 'Health check-up amount (₹)', kind: 'number' },
+  { key: 'deductible_amount', label: 'Deductible (₹)', kind: 'number' },
+  { key: 'claim_amount', label: 'Claim (₹)', kind: 'number', placeholder: 'Claims made so far' },
+];
+
+/** Motor: the vehicle (vehicle_category is the master sub-type: Two Wheeler, Private Car, ...). */
+export const MOTOR_FIELDS: ExtraField[] = [
+  { key: 'class_of_vehicle', label: 'Class of vehicle', kind: 'select', options: ['Private', 'Commercial', 'Goods carrying', 'Passenger carrying', 'Miscellaneous'], required: true },
+  { key: 'motor_cover_type', label: 'Insurance type', kind: 'select', options: ['Package', 'Comprehensive', 'Liability', 'OD'], required: true },
+  { key: 'registration_number', label: 'Registration number / RTO', placeholder: 'e.g. GJ01AB1234', required: true },
+  { key: 'engine_number', label: 'Engine number' },
+  { key: 'chasis_no', label: 'Chassis number' },
+  { key: 'mfy_year_of_manufacture', label: 'Year of manufacture', kind: 'number', placeholder: 'e.g. 2021' },
+  { key: 'make_model_variant', label: 'Make / model / variant', placeholder: 'e.g. Maruti Swift VXi' },
+  { key: 'ncb_percent', label: 'NCB %', kind: 'select', options: ['0', '20', '25', '35', '45', '50'] },
+  { key: 'cng_value', label: 'CNG kit value (₹)', kind: 'number' },
+];
+
+/** Motor: validity of the vehicle's documents (start and end of each). */
+export const VEHICLE_DOCUMENTS: { key: string; label: string }[] = [
+  { key: 'state_permit', label: 'State permit' },
+  { key: 'national_permit', label: 'National permit' },
+  { key: 'fitness', label: 'Fitness' },
+  { key: 'puc', label: 'PUC' },
+  { key: 'rc', label: 'RC' },
+  { key: 'rto_tax', label: 'RTO tax' },
+];
+
+/** Life: the bank account printed on the policy (for maturity / claim payouts). */
+export const BANK_FIELDS: ExtraField[] = [
+  { key: 'bank_name', label: 'Bank name' },
+  { key: 'bank_account_type', label: 'Account type', kind: 'select', options: ['Savings', 'Current', 'NRE', 'NRO'] },
+  { key: 'bank_account_number', label: 'Account number' },
+  { key: 'bank_ifsc', label: 'IFSC code', placeholder: 'e.g. HDFC0001234' },
+  { key: 'bank_account_holder', label: 'Account holder name' },
+];
+
+/** Fire: the insured premises. */
+export const FIRE_FIELDS: ExtraField[] = [
+  { key: 'shop_address', label: 'Shop / premises address', kind: 'textarea', required: true, wide: true },
+  { key: 'building_name', label: 'Building name' },
+  { key: 'building_sum_insured', label: 'Building covered (sum insured)', kind: 'yesno', required: true },
+];
+
+/** Detail keys holding amounts (sent as numbers). */
+export const NUMBER_DETAIL_KEYS = new Set([...HEALTH_FIELDS, ...MOTOR_FIELDS].filter((f) => f.kind === 'number').map((f) => f.key));
+
+/** GST the form suggests (editable): 18% of the net premium for Health and Motor. */
+export const autoGstFor = (layout: FormLayout) => layout === 'Health' || layout === 'Motor';
+
+const num = (v: string) => (v.trim() === '' || Number.isNaN(Number(v)) ? null : Number(v));
+const round2 = (n: number) => String(Math.round(n * 100) / 100);
+/**
+ * Totals the form fills in (each can still be typed over): Life total net = net + riders; Motor
+ * net = OD + TP; GST 18% for Health and Motor; total = net + GST (+ stamp duty if printed).
+ * `null` means "typed by hand, not calculated".
+ */
+export const computedTotals = (f: PolicyFormValues, layout: FormLayout) => {
+  const riders = f.addons.reduce((t, a) => t + (num(a.premium) ?? 0), 0);
+  const net: string | null =
+    layout === 'Life' ? (num(f.basePremium) !== null || riders ? round2((num(f.basePremium) ?? 0) + riders) : '')
+    : layout === 'Motor' ? (num(f.odPremium) !== null || num(f.tpPremium) !== null ? round2((num(f.odPremium) ?? 0) + (num(f.tpPremium) ?? 0)) : '')
+    : null;
+  const netValue = net ?? f.netPremium;
+  const gst = autoGstFor(layout) && num(netValue) !== null ? round2(num(netValue)! * 0.18) : null;
+  const gstValue = gst ?? f.gstAmount;
+  const total = num(netValue) !== null ? round2(num(netValue)! + (num(gstValue) ?? 0) + (num(f.stampDuty) ?? 0)) : '';
+  return { net, gst, total, riders };
+};
+
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 
 /** Form values from an AI extraction's prefill (nothing is selected for the user except exact matches). */
@@ -352,9 +453,48 @@ export const indianMobile = (v: string): string | null => {
 /** The digits left visible in a masked number ("XXXXXX5365" -> "5365", "98******05" -> "05"). */
 export const visibleDigits = (masked: string) => (/[x*]/i.test(masked) ? (masked.match(/(\d+)$/)?.[1] ?? '') : '');
 
-/** Client-side checks; returns field -> message. */
-export const validatePolicyForm = (f: PolicyFormValues): Record<string, string> => {
+/** Fields a NEW policy of each layout must have (besides customer, company, plan, number, dates, amounts). */
+export const requiredFor = (layout: FormLayout): string[] => [
+  'loginDate',
+  'planType',
+  ...(layout === 'Life' ? ['premiumFrequency', 'premiumTermYears', 'policyTermYears', 'premiumEndDate', 'basePremium'] : ['netPremium']),
+  ...(layout === 'Health' ? ['premiumFrequency', 'details.health_cover_type'] : []),
+  ...(layout === 'Motor' ? ['details.vehicle_category', ...MOTOR_FIELDS.filter((m) => m.required).map((m) => `details.${m.key}`)] : []),
+  ...(layout === 'Fire' ? FIRE_FIELDS.filter((m) => m.required).map((m) => `details.${m.key}`) : []),
+];
+const REQUIRED_MESSAGE: Record<string, string> = {
+  loginDate: 'Please select the policy login date.',
+  planType: 'Please select the plan type.',
+  premiumFrequency: 'Please select the payment mode.',
+  premiumTermYears: 'Premium term is required.',
+  policyTermYears: 'Policy term is required.',
+  premiumEndDate: 'Please select the premium end date.',
+  basePremium: 'Net premium is required.',
+  netPremium: 'Net premium is required.',
+  'details.health_cover_type': 'Please select the insurance type.',
+  'details.vehicle_category': 'Please select the vehicle type.',
+  'details.class_of_vehicle': 'Please select the class of vehicle.',
+  'details.motor_cover_type': 'Please select the insurance type.',
+  'details.registration_number': 'Registration number is required.',
+  'details.shop_address': 'Shop address is required.',
+  'details.building_sum_insured': 'Please choose Yes or No.',
+};
+
+/**
+ * Client-side checks; returns field -> message. `isNew` adds the fields a new policy of this layout
+ * must have (shown with a red star); editing an older policy keeps the original rules, so a record
+ * saved before these fields existed can still be corrected.
+ */
+export const validatePolicyForm = (f: PolicyFormValues, opts: { isNew?: boolean; layout?: FormLayout } = {}): Record<string, string> => {
   const e: Record<string, string> = {};
+  const layout = opts.layout ?? layoutFor(f.type, f.details);
+  if (opts.isNew) {
+    for (const k of requiredFor(layout)) {
+      const v = k.startsWith('details.') ? f.details[k.slice(8)] ?? '' : String((f as unknown as Record<string, unknown>)[k] ?? '');
+      if (!v.trim()) e[k] = REQUIRED_MESSAGE[k] ?? 'This field is required.';
+    }
+    if (!f.companyPlanId && !f.newPlanName.trim()) e.companyPlanId = 'Please select the plan (or add it).';
+  }
   if (f.customerMode === 'existing' && !f.customerId) e.customerId = 'Select a customer, or create a new one.';
   if (f.customerMode === 'new') {
     if (f.newCustomer.name.trim().length < 2) e['newCustomer.name'] = 'Enter the customer name.';
@@ -384,7 +524,7 @@ export const validatePolicyForm = (f: PolicyFormValues): Record<string, string> 
   if (f.startDate && f.endDate && f.endDate <= f.startDate) e.endDate = 'The end date must be after the start date.';
   for (const k of ['sumInsured', 'premium'] as const) {
     const n = money(f[k]);
-    if (n === null || !(n > 0)) e[k] = k === 'premium' ? 'Enter the total premium.' : 'Enter the sum assured.';
+    if (n === null || !(n > 0)) e[k] = k === 'premium' ? 'Total premium is required.' : layout === 'Motor' ? 'Vehicle value (IDV) is required.' : 'Sum assured is required.';
   }
   for (const k of ['maturityAmount', 'netPremium', 'odPremium', 'tpPremium', 'addonPremium', 'basePremium', 'gstAmount', 'stampDuty'] as const) {
     if (!appliesTo(k, f.type)) continue;
@@ -393,8 +533,8 @@ export const validatePolicyForm = (f: PolicyFormValues): Record<string, string> 
   }
   if (f.gstPercent.trim() && (Number.isNaN(Number(f.gstPercent)) || Number(f.gstPercent) < 0 || Number(f.gstPercent) > 100)) e.gstPercent = 'From 0 to 100.';
   if (f.commissionPercent.trim() && (Number.isNaN(Number(f.commissionPercent)) || Number(f.commissionPercent) < 0 || Number(f.commissionPercent) > 100)) e.commissionPercent = 'From 0 to 100.';
-  if (f.newCustomer.dateOfBirth && f.newCustomer.dateOfBirth > new Date().toISOString().slice(0, 10)) e['newCustomer.dateOfBirth'] = 'Date of birth is in the future.';
-  const today = new Date().toISOString().slice(0, 10);
+  if (f.newCustomer.dateOfBirth && f.newCustomer.dateOfBirth > todayISO()) e['newCustomer.dateOfBirth'] = 'Date of birth is in the future.';
+  const today = todayISO();
   if (f.nomineeDateOfBirth && f.nomineeDateOfBirth > today) e.nomineeDateOfBirth = 'Date of birth is in the future.';
   if (f.issueDate && f.endDate && f.issueDate > f.endDate) e.issueDate = 'The issue date is after the end date.';
   const tpStart = f.details.tp_start_date ?? '';
@@ -438,12 +578,14 @@ const paise = (v: string) => (v.trim() === '' ? null : Math.round(Number(v) * 10
 /** The body for POST /v1/app/policies (fields that don't apply to the type are left out). */
 export const toPolicyRequest = (f: PolicyFormValues, customerId: string, extractionJobId?: string) => {
   const has = (k: string) => appliesTo(k, f.type);
-  const numberDetails = new Set(detailFieldsFor(f.type).filter((d) => d.kind === 'number').map((d) => d.key));
+  const numberDetails = new Set([...detailFieldsFor(f.type).filter((d) => d.kind === 'number').map((d) => d.key), ...NUMBER_DETAIL_KEYS]);
   const details: Record<string, string | number> = {};
   for (const [k, v] of Object.entries(f.details)) {
     if (!v.trim()) continue;
     details[k] = numberDetails.has(k) && !Number.isNaN(Number(v)) ? Number(v) : v.trim();
   }
+  // Motor: the sum insured is the vehicle's IDV; keep the vehicle detail in step with it.
+  if (f.type === 'Motor' && f.sumInsured.trim() && !Number.isNaN(Number(f.sumInsured))) details.vehicle_value_idv = Number(f.sumInsured);
   const body: Record<string, unknown> = {
     policyNumber: f.policyNumber.trim(),
     customerId,
