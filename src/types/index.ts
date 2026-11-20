@@ -47,7 +47,8 @@ export type WorkspaceStatus = 'NOT_STARTED' | 'PENDING' | 'PROVISIONING' | 'READ
 
 /** Permission identifiers (same list as the backend's memberships/permissions.ts). */
 export type Permission =
-  | 'customers.read' | 'customers.create' | 'customers.update' | 'customers.delete'
+  | 'customers.read' | 'customers.create' | 'customers.update' | 'customers.delete' | 'customers.appInvite'
+  | 'documents.request' | 'documents.sharedRead' | 'customerRequests.read' | 'customerRequests.manage'
   | 'policies.read' | 'policies.create' | 'policies.update' | 'policies.delete' | 'policies.assign' | 'policies.team'
   | 'agents.read' | 'agents.manage'
   | 'followups.read' | 'followups.manage'

@@ -5,7 +5,7 @@
  * Shows: personal and contact details, address, owner / agents, totals, every policy (type,
  * insurer, premium, status, agent, insured persons, nominee), insured persons across policies,
  * family groups, renewal history (policy terms in date order), follow-ups, possible duplicates and
- * the customer portal.
+ * the customer portal and the Insuraa Customer app access (AppAccessPanel).
  * Actions: Edit (customers.update; agents can't rename company customers), Merge a duplicate into
  * this customer (customers.delete, with confirmation), Create / regenerate / revoke the portal link
  * (customers.update): the link and PIN are shown once.
@@ -29,6 +29,8 @@ import { Input } from '../../../../components/ui/Input';
 import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
 import { useToast } from '../../../../components/ui/Toast';
 import { CustomerFormModal } from '../../../../components/customers/CustomerFormModal';
+import { AppAccessPanel } from '../../../../components/customers/AppAccessPanel';
+import { CustomerDocumentsPanel } from '../../../../components/customers/CustomerDocumentsPanel';
 
 const Section = ({ title, icon, children, action }: { title: string; icon?: React.ReactNode; children: React.ReactNode; action?: React.ReactNode }) => (
   <Card className="p-5 space-y-3">
@@ -168,6 +170,8 @@ export default function CustomerProfilePage() {
           )}
           {data.portalLinks.filter((l) => l.status === 'revoked').length > 0 && <p className="text-[12px] text-slate-500">{data.portalLinks.filter((l) => l.status === 'revoked').length} earlier link(s) revoked.</p>}
         </Section>
+        <AppAccessPanel key={`${c._id}-${c.email ?? ''}`} customerId={c._id} customerName={c.name} />
+        <CustomerDocumentsPanel customerId={c._id} customerName={c.name} />
       </div>
 
       <Card className="p-0 overflow-x-auto">

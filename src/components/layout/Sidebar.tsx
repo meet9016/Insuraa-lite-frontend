@@ -15,7 +15,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Users, UserCog, FileText, IdCard, CreditCard, Settings, LogOut, Shield, LayoutDashboard, ChevronDown, UploadCloud, Files, X, CalendarClock, IndianRupee, Home, BadgeCheck, Building2, BarChart3 } from 'lucide-react';
+import { Users, UserCog, FileText, IdCard, CreditCard, Settings, LogOut, Shield, LayoutDashboard, ChevronDown, UploadCloud, Files, X, CalendarClock, IndianRupee, Home, BadgeCheck, Building2, BarChart3, Inbox } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/utils';
 import { Permission } from '../../types';
@@ -46,6 +46,7 @@ const MENU: Item[] = [
   { name: 'Reports', href: '/reports', icon: BarChart3, permission: 'policies.read' },
   { name: 'Customer Book', href: '/customers', icon: Users, permission: 'customers.read' },
   { name: 'Family groups', href: '/family-groups', icon: Home, permission: 'familyGroups.read' },
+  { name: 'Customer requests', href: '/customer-requests', icon: Inbox, permission: 'customerRequests.read' },
 ];
 
 const WORKSPACE: Leaf[] = [
