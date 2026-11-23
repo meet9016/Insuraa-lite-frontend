@@ -49,11 +49,12 @@ export type WorkspaceStatus = 'NOT_STARTED' | 'PENDING' | 'PROVISIONING' | 'READ
 export type Permission =
   | 'customers.read' | 'customers.create' | 'customers.update' | 'customers.delete' | 'customers.appInvite'
   | 'documents.request' | 'documents.sharedRead' | 'customerRequests.read' | 'customerRequests.manage'
-  | 'policies.read' | 'policies.create' | 'policies.update' | 'policies.delete' | 'policies.assign' | 'policies.team'
+  | 'policies.read' | 'policies.create' | 'policies.update' | 'policies.delete' | 'policies.assign' | 'policies.team' | 'policies.export'
   | 'agents.read' | 'agents.manage'
   | 'followups.read' | 'followups.manage'
-  | 'familyGroups.read' | 'familyGroups.manage'
-  | 'commissions.read' | 'commissions.manage' | 'commissions.approve'
+  | 'familyGroups.read' | 'familyGroups.manage' | 'familyGroups.export'
+  | 'commissions.read' | 'commissions.manage' | 'commissions.approve' | 'commissions.export'
+  | 'reports.export'
   | 'claims.read' | 'claims.create' | 'claims.update' | 'claims.decide'
   | 'staff.read' | 'staff.update'
   | 'team.read' | 'team.invite' | 'team.manage'
@@ -104,6 +105,15 @@ export interface TeamMember {
   permissions: Permission[];
   permissionGrants: Permission[];
   permissionDenials: Permission[];
+  /** The member's organization profile (present with staff.read). */
+  profile?: StaffProfile | null;
+}
+
+/** GET /v1/app/team/permission-catalog: what the Staff and Team page offers. */
+export interface PermissionCatalog {
+  roles: ('admin' | 'staff' | 'agent')[];
+  modules: { key: string; label: string; actions: { label: string; permissions: Permission[] }[] }[];
+  staffDefaults: Permission[];
 }
 
 export interface Plan {
@@ -378,15 +388,6 @@ export interface StaffProfile {
   notes?: string;
 }
 
-export interface StaffMember {
-  userId: string;
-  name: string;
-  email: string;
-  role: TenantRole;
-  joinedAt: string | null;
-  profile: StaffProfile | null;
-}
-
 export interface Invitation {
   id: string;
   email: string;
@@ -425,7 +426,8 @@ export interface ApiResponse<T = unknown> {
 
 // ---- AI policy extraction (Upload Policy) ----
 export type ExtractionStatus = 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
-export type ExtractionStage = 'QUEUED' | 'CHECKING_PDF' | 'LIMITING_PAGES' | 'READING_TEXT' | 'AI_READING' | 'VALIDATING' | 'DONE';
+export type ExtractionStage = 'QUEUED' | 'CHECKING_PDF' | 'LIMITING_PAGES' | 'READING_TEXT' | 'AI_READING' | 'VALIDATING' | 'SAVING_DRAFT' | 'DONE';
+export type ExtractionLifecycle = 'queued' | 'processing' | 'review_ready' | 'review_in_progress' | 'completed' | 'failed' | 'cancelled';
 
 export interface ExtractionConfig {
   available: boolean;
@@ -437,7 +439,6 @@ export interface ExtractionConfig {
   /** The signed-in member's credits: an agent's allocation, or the company's pool. */
   credits: PolicyCredits;
   aiCredits: { assigned: number | null; used: number; remaining: number | null };
-  resultRetentionMinutes: number;
 }
 
 // ---- Zero-touch save from a PDF (POST /policy-extractions/:id/save) ----
@@ -490,6 +491,8 @@ export interface CreditOverview {
 export interface ExtractionJob {
   id: string;
   status: ExtractionStatus;
+  /** Where this reading is, as people see it (worked out by the backend). */
+  lifecycle: ExtractionLifecycle;
   stage: ExtractionStage;
   /** Detected from the PDF by the AI (null until read, or when it can't be told). */
   insuranceType: string | null;
@@ -498,7 +501,11 @@ export interface ExtractionJob {
   method: 'text' | 'ai-vision' | null;
   result: { ai_data: Record<string, unknown>; sourcePages: Record<string, number> | null; missingFields: string[]; warnings: string[] } | null;
   error: { code: string; message: string } | null;
-  credit: { charged: boolean; refunded: boolean };
+  credit: { charged: boolean; refunded: boolean; settled: boolean };
+  /** The review draft: the form as the user last left it (null until they change something). */
+  review: { status: 'PENDING' | 'IN_PROGRESS' | 'SAVED'; values: Record<string, unknown> | null };
+  /** A failed reading whose file is kept and can be read again. */
+  canRetry: boolean;
   /** Set once a policy was saved from this PDF. */
   savedPolicyId: string | null;
   documentAvailable: boolean;
@@ -685,13 +692,29 @@ export interface Commission {
   insurer: string;
   premiumBasis: PremiumBasis;
   premiumPaise: number;
-  calculation: 'Percentage' | 'Fixed';
+  calculation: CommissionCalculation;
   rateBp?: number | null;
   fixedPaise?: number | null;
   commissionPaise: number;
   tdsBp: number;
   tdsPaise: number;
   payoutPaise: number;
+  customer?: string | null;
+  distribution?: 'unset' | 'agency' | 'shared';
+  agentShareType?: 'Percentage' | 'Fixed' | 'Manual' | null;
+  agentShareBp?: number | null;
+  agentFixedPaise?: number | null;
+  agentGrossPaise?: number;
+  agentTdsBp?: number;
+  agentTdsPaise?: number;
+  agentNetPaise?: number;
+  agencyAdjustmentPaise?: number;
+  agentAdjustmentPaise?: number;
+  onHold?: boolean;
+  holdReason?: string | null;
+  ledger: CommissionLedger;
+  allocations?: CommissionAllocationRow[];
+  adjustments?: { at: string; by: { name: string } | null; agencyPaise: number; agentPaise: number; reason: string }[];
   status: CommissionStatus;
   notes?: string | null;
   approvedAt?: string | null;
@@ -705,6 +728,87 @@ export interface Commission {
   history?: { at: string; by: { name: string } | null; action: string; from?: string | null; to?: string | null }[];
   createdAt: string;
   updatedAt: string;
+}
+export type CommissionCalculation = 'Percentage' | 'Fixed' | 'Manual' | 'Override';
+export type AgencySettlement = 'Pending' | 'Partially Settled' | 'Settled' | 'On Hold' | 'Cancelled' | 'Paid Earlier';
+export type AgentSettlement = 'Payable' | 'Partially Paid' | 'Paid' | 'On Hold' | 'Cancelled';
+/** Insurer -> agency and agency -> agent, always separate. Agents get only their own side. */
+export interface CommissionLedger {
+  distribution: 'unset' | 'agency' | 'shared';
+  needsShare: boolean;
+  grossPaise: number | null;
+  retainedPaise: number | null;
+  agency: { expectedPaise: number; receivedPaise: number; outstandingPaise: number; status: AgencySettlement } | null;
+  agent: { payablePaise: number; paidPaise: number; outstandingPaise: number; status: AgentSettlement } | null;
+}
+export interface CommissionAllocationRow {
+  _id: string;
+  paymentId: string;
+  commissionId: string;
+  policyId: string;
+  policyNumber: string;
+  direction: 'incoming' | 'outgoing';
+  amountPaise: number;
+  state: 'Active' | 'Reversed';
+  reversalReason?: string | null;
+  createdAt: string;
+  createdBy?: { name: string } | null;
+  payment?: { reference: string; paymentDate: string; mode: string; transactionRef?: string | null; insurerName?: string | null } | null;
+}
+export type CommissionPaymentStatus = 'Unallocated' | 'Partially Allocated' | 'Fully Allocated' | 'Reversed';
+export interface CommissionPayment {
+  _id: string;
+  direction: 'incoming' | 'outgoing';
+  reference: string;
+  party: string;
+  insuranceCompanyId?: string | null;
+  agentId?: string | null;
+  amountPaise: number;
+  allocatedPaise: number;
+  unallocatedPaise: number;
+  paymentStatus: CommissionPaymentStatus;
+  paymentDate: string;
+  mode: string;
+  transactionRef?: string | null;
+  bankRef?: string | null;
+  notes?: string | null;
+  attachment?: { fileName: string; sizeBytes: number } | null;
+  state: 'Active' | 'Reversed';
+  reversalReason?: string | null;
+  reversedAt?: string | null;
+  createdBy?: { name: string } | null;
+  createdAt: string;
+  allocations?: CommissionAllocationRow[];
+  history?: { at: string; by: { name: string } | null; action: string; from?: string | null; to?: string | null }[];
+}
+export interface EligibleCommission {
+  commissionId: string;
+  policyId: string;
+  policyNumber: string;
+  customer: string | null;
+  product: string;
+  insurer: string;
+  expectedPaise: number;
+  settledPaise: number;
+  remainingPaise: number;
+}
+export interface CommissionSummary {
+  records: number;
+  agency: { expectedPaise: number; receivedPaise: number; outstandingPaise: number } | null;
+  agent: { payablePaise: number; paidPaise: number; outstandingPaise: number };
+  unallocated: { incoming: { amountPaise: number; count: number }; outgoing: { amountPaise: number; count: number } };
+  paidEarlier: { count: number; payoutPaise: number } | null;
+  needsShare: number;
+  hasAgentCommission: boolean;
+}
+export interface AgentCommissionRow {
+  agent: AgentRef | null;
+  policies: number;
+  payablePaise: number;
+  paidPaise: number;
+  outstandingPaise: number;
+  needsShare: number;
+  paymentStatus: string;
 }
 export type CommissionTotals = Partial<Record<CommissionStatus, { count: number; commissionPaise: number; tdsPaise: number; payoutPaise: number }>>;
 

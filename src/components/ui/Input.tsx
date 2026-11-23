@@ -12,6 +12,7 @@
 import React, { InputHTMLAttributes, TextareaHTMLAttributes, forwardRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { FIELD_FORMATS, FieldFormat, blockNumberKeys } from '../../lib/validation';
 import { FieldError, OptionalTag, RequiredMark, labelClass, splitStar, useNativeInvalid } from './FieldLabel';
 
 export { RequiredMark } from './FieldLabel';
@@ -24,6 +25,8 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   optional?: boolean;
   /** Optional icon shown inside the field on the left (e.g. a mail icon for an email field). */
   icon?: React.ComponentType<{ className?: string }>;
+  /** A known field type: only valid characters can be typed, and a wrong value shows its message on blur. */
+  format?: FieldFormat;
 }
 
 const fieldBase =
@@ -31,14 +34,16 @@ const fieldBase =
 const fieldError = 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20';
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type = 'text', label, error, helperText, optional, id, icon: Icon, onChange, onInvalid, ...props }, ref) => {
+  ({ className, type = 'text', label, error, helperText, optional, id, icon: Icon, format, onChange, onBlur, onKeyDown, onInvalid, ...props }, ref) => {
     const { text, starred } = splitStar(label);
     const inputId = id || (text ? text.toLowerCase().replace(/\s+/g, '-') : undefined);
     const isPassword = type === 'password';
     const [shown, setShown] = useState(false);
+    const [formatError, setFormatError] = useState<string | null>(null);
+    const rule = format ? FIELD_FORMATS[format] : null;
     const native = useNativeInvalid(text || props['aria-label'], type === 'date' ? 'date' : undefined);
     const required = !!props.required || starred;
-    const shownError = error || native.message || undefined;
+    const shownError = error || native.message || formatError || undefined;
     const errorId = inputId ? `${inputId}-error` : undefined;
 
     return (
@@ -58,9 +63,20 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             aria-invalid={shownError ? true : undefined}
             aria-required={required || undefined}
             aria-describedby={shownError ? errorId : undefined}
+            inputMode={rule?.inputMode}
             onChange={(e) => {
               native.clear();
+              setFormatError(null);
+              if (rule) e.target.value = rule.clean(e.target.value);
               onChange?.(e);
+            }}
+            onBlur={(e) => {
+              if (rule) setFormatError(e.target.value.trim() && !rule.valid(e.target.value) ? rule.message : null);
+              onBlur?.(e);
+            }}
+            onKeyDown={(e) => {
+              if (type === 'number') blockNumberKeys(e);
+              onKeyDown?.(e);
             }}
             onInvalid={(e) => {
               native.onInvalid(e);

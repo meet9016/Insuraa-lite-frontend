@@ -1,41 +1,29 @@
 /**
  * Business Intelligence & Reports hub: one card per report this member may open (GET /v1/app/reports),
- * each with its live count, "View report" and a direct "Excel (.csv)" download. Agents only see the
+ * each with its live count, "View report" and a direct Export. Agents only see the
  * reports about their own business.
  */
 'use client';
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, BarChart3, Download, Loader2, RefreshCw } from 'lucide-react';
+import { ArrowRight, BarChart3, RefreshCw } from 'lucide-react';
+import { ExportButton } from '../../../components/ui/ExportButton';
 import { getErrorMessage } from '../../../lib/api';
-import { ReportCard, REPORT_META, exportReport, getReports } from '../../../lib/reports';
-import { useToast } from '../../../components/ui/Toast';
+import { ReportCard, REPORT_META, getReports, reportExport } from '../../../lib/reports';
+import { useAuth } from '../../../context/AuthContext';
 import { cn } from '../../../lib/utils';
 
 export default function ReportsHubPage() {
-  const toast = useToast();
+  const { can } = useAuth();
   const [reports, setReports] = useState<ReportCard[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [downloading, setDownloading] = useState<string | null>(null);
 
   const load = () => {
     setError(null);
     getReports().then(setReports, (err) => setError(getErrorMessage(err, 'Could not load the reports.')));
   };
   useEffect(load, []);
-
-  const download = async (r: ReportCard) => {
-    setDownloading(r.key);
-    try {
-      const truncated = await exportReport(r.key);
-      toast.success(truncated ? `${r.title}: the first 10,000 rows were exported.` : `${r.title} downloaded.`);
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not download the report.'));
-    } finally {
-      setDownloading(null);
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -83,14 +71,7 @@ export default function ReportsHubPage() {
                 </div>
                 <p className="text-[13.5px] text-slate-500 leading-relaxed flex-1">{r.description}</p>
                 <div className="flex items-center gap-2 pt-4 border-t border-slate-900/[0.06]">
-                  <button
-                    type="button"
-                    onClick={() => download(r)}
-                    disabled={downloading === r.key}
-                    className="inline-flex items-center gap-1.5 h-9 rounded-full border border-slate-900/[0.1] px-3.5 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60"
-                  >
-                    {downloading === r.key ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}Excel (.csv)
-                  </button>
+                  {can('reports.export') && <ExportButton size="sm" disabled={r.count === 0} request={reportExport(r.key, r.title)} />}
                   <Link href={`/reports/${r.key}`} className="ml-auto inline-flex items-center gap-1.5 h-9 rounded-full bg-primary-600 px-4 text-[12.5px] font-semibold text-white hover:bg-primary-700">
                     View report<ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                   </Link>

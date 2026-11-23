@@ -56,7 +56,7 @@ import { AlertTriangle, Calculator, Check, CheckCircle2, ChevronDown, EyeOff, Fi
 import api, { getErrorMessage } from '../../lib/api';
 import { createPolicyFromForm, updatePolicyFromForm } from '../../lib/policySave';
 import { addInsurer, addPlan, listInsurers } from '../../lib/insurers';
-import { BANK_FIELDS, CUSTOMER_PAYMENT_MODES, ExtraField, FIRE_FIELDS, FormLayout, GENDERS, HEALTH_FIELDS, MOTOR_FIELDS, PAYMENT_MODES, PLAN_TYPES, PersonRow, PolicyFormValues, RELATIONSHIP_OPTIONS, VEHICLE_DOCUMENTS, addYearsMinusDay, autoGstFor, computedTotals, emptyPerson, fromPolicy, detailFieldsFor, emptyPolicyForm, fromPrefill, layoutFor, premiumMismatch, requiredFor, validatePolicyForm } from '../../lib/policyForm';
+import { BANK_FIELDS, CUSTOMER_PAYMENT_MODES, ExtraField, FIRE_FIELDS, FormLayout, GENDERS, HEALTH_FIELDS, MOTOR_FIELDS, PAYMENT_MODES, PLAN_TYPES, PersonRow, PolicyFormValues, RELATIONSHIP_OPTIONS, VEHICLE_DOCUMENTS, addYearsMinusDay, autoGstFor, computedTotals, emptyPerson, fromPolicy, detailFieldsFor, newPolicyForm, fromPrefill, layoutFor, premiumMismatch, requiredFor, validatePolicyForm } from '../../lib/policyForm';
 import { ageFrom, agentLabel } from '../../lib/workflow';
 import { useAuth } from '../../context/AuthContext';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -72,6 +72,8 @@ import { Dropdown } from '../ui/Dropdown';
 import { DatePicker } from '../ui/DatePicker';
 import { todayISO } from '../../lib/dates';
 import { OptionalTag, RequiredMark } from '../ui/FieldLabel';
+import { FIELD_FORMATS, blockNumberKeys } from '../../lib/validation';
+import { mergeDraft } from '../../lib/extractionJobs';
 
 export interface PolicyFormProps {
   /** Prefilled from an AI extraction (Upload Policy); absent for a manual "Add policy". */
@@ -87,6 +89,10 @@ export interface PolicyFormProps {
   editing?: { policy: Policy; customer: Customer | null } | null;
   /** The form has the whole page width (Add / Edit policy): fields in 3–4 columns. */
   wide?: boolean;
+  /** A reviewed PDF: the corrections saved earlier, put back over the PDF's values. */
+  draftValues?: Record<string, unknown> | null;
+  /** A reviewed PDF: called (debounced, and when leaving) with the form so the draft is kept. */
+  onDraftChange?: (values: PolicyFormValues) => void;
 }
 
 const NEW = '__new__';
@@ -166,13 +172,13 @@ const Section = ({ title, children, hint }: { n?: number; title: string; childre
   );
 };
 
-export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, initialCustomerId, onSaved, onCancel, idPrefix = 'pf', onShowPage, editing, wide = false }) => {
+export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, initialCustomerId, onSaved, onCancel, idPrefix = 'pf', onShowPage, editing, wide = false, draftValues, onDraftChange }) => {
   const [f, setF] = useState<PolicyFormValues>(() => {
     if (editing) return fromPolicy(editing.policy, editing.customer);
-    const base = prefill ? fromPrefill(prefill) : emptyPolicyForm();
+    const base = prefill ? fromPrefill(prefill) : newPolicyForm();
     // Life: the printed net premium goes in "Net premium" (riders are added on top for the total net).
-    const life = base.type === 'Life' && !base.basePremium && base.netPremium && !base.addons.some((a) => a.premium.trim()) ? { ...base, basePremium: base.netPremium } : base;
-    // A manual entry starts with no type: choosing it first shows only that type's fields.
+    const life0 = base.type === 'Life' && !base.basePremium && base.netPremium && !base.addons.some((a) => a.premium.trim()) ? { ...base, basePremium: base.netPremium } : base;
+    const life = mergeDraft(life0, draftValues);
     if (initialCustomerId) return { ...life, customerId: initialCustomerId, customerMode: 'existing' };
     return life;
   });
@@ -222,9 +228,35 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
     if (canPickAgent) loadAgents();
   }, [canPickAgent]);
 
+  // A reviewed PDF keeps its corrections on the backend, so leaving loses nothing. The figures the form
+  // works out when it opens are not a change by the user: only what differs after that is saved.
+  const latest = useRef(f);
+  latest.current = f;
+  const draftChange = useRef(onDraftChange);
+  draftChange.current = onDraftChange;
+  const lastDraft = useRef<string | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => { lastDraft.current = JSON.stringify(latest.current); }, 400);
+    return () => {
+      clearTimeout(t);
+      const json = JSON.stringify(latest.current);
+      if (lastDraft.current !== null && json !== lastDraft.current && !saved.current) draftChange.current?.(latest.current);
+    };
+  }, []);
+  useEffect(() => {
+    if (!onDraftChange || lastDraft.current === null || saved.current) return;
+    const json = JSON.stringify(f);
+    if (json === lastDraft.current) return;
+    const t = setTimeout(() => {
+      lastDraft.current = json;
+      draftChange.current?.(f);
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [f, onDraftChange]);
+
   // Warn before leaving with unsaved changes: closing / reloading the tab, and links inside the app.
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || onDraftChange) return;
     const onUnload = (e: BeforeUnloadEvent) => {
       if (saved.current) return;
       e.preventDefault();
@@ -248,10 +280,10 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
       window.removeEventListener('beforeunload', onUnload);
       document.removeEventListener('click', onClick, true);
     };
-  }, [dirty]);
+  }, [dirty, onDraftChange]);
   const cancel = () => {
     if (!onCancel) return;
-    if (dirty) setLeaving(() => () => { saved.current = true; onCancel(); });
+    if (dirty && !onDraftChange) setLeaving(() => () => { saved.current = true; onCancel(); });
     else onCancel();
   };
 
@@ -389,7 +421,7 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
       {opts.type === 'date' ? (
         <DatePicker id={id(k)} aria-label={label} value={f[k] as string} onChange={(v) => set(k, v as never)} {...dateLimits(k)} className={dateCls(errors[k])} />
       ) : (
-        <input id={id(k)} type={opts.type ?? 'text'} step={opts.type === 'number' ? 'any' : undefined} placeholder={opts.placeholder} className={inputCls(errors[k])} value={f[k] as string} onChange={(e) => set(k, e.target.value as never)} />
+        <input id={id(k)} type={opts.type ?? 'text'} step={opts.type === 'number' ? 'any' : undefined} min={opts.type === 'number' ? 0 : undefined} onKeyDown={opts.type === 'number' ? blockNumberKeys : undefined} placeholder={opts.placeholder} className={inputCls(errors[k])} value={f[k] as string} onChange={(e) => set(k, e.target.value as never)} />
       )}
     </Field>
   );
@@ -539,7 +571,7 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
               {GENDERS.map((g) => <option key={g} value={g}>{g}</option>)}
             </Dropdown>
             <DatePicker aria-label={`Member ${i + 1} date of birth`} placeholder="Date of birth" max={todayISO()} className={dateCls()} value={p.dateOfBirth} onChange={(v) => setPerson(i, 'dateOfBirth', v)} />
-            <input aria-label={`Member ${i + 1} age`} type="number" min={0} max={120} placeholder="Age" className={inputCls()} value={p.age} onChange={(e) => setPerson(i, 'age', e.target.value)} />
+            <input aria-label={`Member ${i + 1} age`} type="number" min={0} max={120} onKeyDown={blockNumberKeys} placeholder="Age" className={inputCls()} value={p.age} onChange={(e) => setPerson(i, 'age', e.target.value)} />
           </div>
           {errors[`insuredPersons.${i}`] && <p className="text-xs text-rose-600 font-medium">{errors[`insuredPersons.${i}`]}</p>}
         </div>
@@ -567,7 +599,7 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
         <div key={i} className="space-y-1">
           <div className="flex gap-2">
             <input aria-label={`${itemLabel} ${i + 1} name`} placeholder={`${itemLabel} name`} className={inputCls(errors[`addons.${i}`])} value={a.name} onChange={(e) => setAddon(i, 'name', e.target.value)} />
-            <input aria-label={`${itemLabel} ${i + 1} amount`} type="number" step="any" min={0} placeholder="Amount (₹)" className={cn(inputCls(), 'max-w-[11rem]')} value={a.premium} onChange={(e) => setAddon(i, 'premium', e.target.value)} />
+            <input aria-label={`${itemLabel} ${i + 1} amount`} type="number" step="any" min={0} onKeyDown={blockNumberKeys} placeholder="Amount (₹)" className={cn(inputCls(), 'max-w-[11rem]')} value={a.premium} onChange={(e) => setAddon(i, 'premium', e.target.value)} />
             <button type="button" aria-label={`Remove ${itemLabel.toLowerCase()} ${i + 1}`} className="text-slate-400 hover:text-rose-600 shrink-0" onClick={() => setF((prev) => ({ ...prev, addons: prev.addons.filter((_, n) => n !== i) }))}><Trash2 className="w-4 h-4" /></button>
           </div>
           {errors[`addons.${i}`] && <p className="text-xs text-rose-600 font-medium">{errors[`addons.${i}`]}</p>}
@@ -665,7 +697,7 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ prefill, extraction, ini
                     <input id={id('nc-name')} className={inputCls(errors['newCustomer.name'])} value={f.newCustomer.name} onChange={(e) => set('newCustomer', { ...f.newCustomer, name: e.target.value })} />
                   </Field>
                   <Field id={id('nc-phone')} required label="Mobile number" error={errors['newCustomer.phone']} info={info('customerMobile')} onShowPage={onShowPage}>
-                    <input id={id('nc-phone')} inputMode="tel" placeholder={f.maskedMobile ? `Full number (PDF: ${f.maskedMobile})` : '10-digit mobile'} className={inputCls(errors['newCustomer.phone'])} value={f.newCustomer.phone} onChange={(e) => set('newCustomer', { ...f.newCustomer, phone: e.target.value })} />
+                    <input id={id('nc-phone')} inputMode="tel" placeholder={f.maskedMobile ? `Full number (PDF: ${f.maskedMobile})` : '10-digit mobile'} className={inputCls(errors['newCustomer.phone'])} value={f.newCustomer.phone} onChange={(e) => set('newCustomer', { ...f.newCustomer, phone: FIELD_FORMATS.mobileMasked.clean(e.target.value) })} />
                   </Field>
                   <Field id={id('nc-email')} label="Email (optional)" error={errors['newCustomer.email']} info={info('customerEmail')} onShowPage={onShowPage}>
                     <input id={id('nc-email')} type="email" placeholder={prefill?.fields.customerEmail?.status === 'MASKED' ? 'Masked in the PDF — enter it if you know it' : ''} className={inputCls(errors['newCustomer.email'])} value={f.newCustomer.email} onChange={(e) => set('newCustomer', { ...f.newCustomer, email: e.target.value })} />

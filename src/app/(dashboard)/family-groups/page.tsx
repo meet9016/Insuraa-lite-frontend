@@ -16,12 +16,12 @@
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Download, Home, LayoutGrid, List, Plus, RefreshCw, Search, Sparkles, Users, X } from 'lucide-react';
+import { Home, LayoutGrid, List, Plus, RefreshCw, Search, Sparkles, Users, X } from 'lucide-react';
 import api, { getErrorMessage } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
 import { FamilyGroup, FamilySummary, HouseholdProposal } from '../../../types';
 import { cn, formatDate } from '../../../lib/utils';
-import { downloadExport } from '../../../lib/workflow';
+import { ExportButton } from '../../../components/ui/ExportButton';
 import { Card } from '../../../components/ui/Card';
 import { Button } from '../../../components/ui/Button';
 import { useToast } from '../../../components/ui/Toast';
@@ -110,13 +110,6 @@ function FamilyGroups() {
       toast.error(getErrorMessage(err, 'Could not hide the suggestion.'));
     }
   };
-  const exportCsv = async () => {
-    try {
-      await downloadExport('/v1/app/family-groups/export', {}, 'family-groups.csv');
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not export.'));
-    }
-  };
 
   if (!can('familyGroups.read')) return <p className="text-[13.5px] text-slate-600">Your role can’t view family groups.</p>;
 
@@ -132,7 +125,7 @@ function FamilyGroups() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={refresh}><RefreshCw className="w-4 h-4 mr-1.5" />Refresh</Button>
-          <Button variant="outline" onClick={exportCsv}><Download className="w-4 h-4 mr-1.5" />Export</Button>
+          {can('familyGroups.export') && <ExportButton disabled={rows === null || meta.total === 0} request={{ path: '/v1/app/family-groups/export', params: { search: search.trim() || undefined, size, ...sortParams }, fileName: 'family-groups.csv', label: 'Family groups' }} />}
           {canManage && <Button variant="outline" onClick={() => setShowProposals(true)}><Sparkles className="w-4 h-4 mr-1.5" />Suggested families{pending ? ` (${pending})` : ''}</Button>}
           {canManage && <Button onClick={() => setWizard({ seed: null, proposal: null })}><Plus className="w-4 h-4 mr-1.5" />Create family</Button>}
         </div>
@@ -144,9 +137,9 @@ function FamilyGroups() {
           { label: 'Members', value: summary?.members, tone: 'bg-tile-2' },
           { label: 'Linked policies', value: summary?.linkedPolicies, tone: 'bg-tile-3' },
           { label: 'Policies without a family', value: summary?.policiesWithoutFamily, tone: 'bg-tile-4' },
-          { label: 'Average family size', value: summary ? summary.averageSize.toLocaleString('en-IN') : undefined, tone: 'bg-tile-1' },
+          { label: 'Average family size', value: summary ? summary.averageSize.toLocaleString('en-IN') : undefined, tone: 'bg-tile-1', title: summary ? `${summary.members} members ÷ ${summary.families} families` : undefined },
         ].map((t) => (
-          <div key={t.label} className={`ins-kpi ${t.tone}`}>
+          <div key={t.label} className={`ins-kpi ${t.tone}`} title={t.title}>
             <p className="text-[13px] font-semibold opacity-70">{t.label}</p>
             <p className="mt-3 text-[24px] font-semibold tracking-tight leading-none tabular-nums">{t.value ?? '—'}</p>
           </div>

@@ -5,7 +5,7 @@
  *   brand ·
  *   Menu (Dashboard, My Policies → All Policies / Upload Policy, Follow-ups, Commissions, Reports, Customer Book,
  *   Family groups) ·
- *   Workspace (Agents, Insurance companies, Staff, Team, Billing, Settings) ·
+ *   Workspace (Agents, Insurance companies, Staff and team, Billing, Settings) ·
  *   footer: the user's name and role, theme switch and sign out.
  * Items are shown only when the user's permissions in THIS workspace allow them (visibility only;
  * the backend enforces every permission).
@@ -15,9 +15,10 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Users, UserCog, FileText, IdCard, CreditCard, Settings, LogOut, Shield, LayoutDashboard, ChevronDown, UploadCloud, Files, X, CalendarClock, IndianRupee, Home, BadgeCheck, Building2, BarChart3, Inbox } from 'lucide-react';
+import { Users, UserCog, FileText, CreditCard, Settings, LogOut, Shield, LayoutDashboard, ChevronDown, UploadCloud, Files, X, CalendarClock, IndianRupee, Home, BadgeCheck, Building2, BarChart3, Inbox } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/utils';
+import { canOpenPage, roleLabel } from '../../lib/access';
 import { Permission } from '../../types';
 import { ThemeSwitch } from './ThemeSwitch';
 
@@ -52,9 +53,8 @@ const MENU: Item[] = [
 const WORKSPACE: Leaf[] = [
   { name: 'Agents', href: '/agents', icon: BadgeCheck, permission: 'agents.read' },
   { name: 'Insurance companies', href: '/insurers', icon: Building2, permission: 'policies.create' },
-  { name: 'Staff', href: '/staff', icon: IdCard, permission: 'staff.read' },
-  { name: 'Team', href: '/team', icon: UserCog, permission: 'team.read' },
-  { name: 'Billing', href: '/billing', icon: CreditCard },
+  { name: 'Staff and team', href: '/team', icon: UserCog, permission: 'team.read' },
+  { name: 'Billing', href: '/billing', icon: CreditCard, permission: 'billing.read' },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
@@ -85,8 +85,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
     if (policiesOpenByPath) setPoliciesOpen(true);
   }, [policiesOpenByPath]);
 
-  // Agents don't see the company's plan and billing, or its insurer list (the backend refuses them too).
-  const workspace = WORKSPACE.filter(allowed).filter((w) => !(role === 'agent' && (w.href === '/billing' || w.href === '/insurers')));
+  const workspace = WORKSPACE.filter(allowed).filter((w) => canOpenPage(w.href, role, can));
 
   const leaf = (item: Leaf, extra?: string) => {
     const Icon = item.icon;
@@ -158,7 +157,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             <span className="w-9 h-9 rounded-full bg-tile-2 text-slate-900 font-bold text-[13px] flex items-center justify-center shrink-0">{user?.name ? user.name.charAt(0).toUpperCase() : 'U'}</span>
             <span className="min-w-0 flex-1">
               <span className="block text-[13px] font-semibold text-slate-900 truncate">{user?.name || 'User'}</span>
-              <span className="block text-[13px] text-slate-500 truncate capitalize">{role || 'member'}</span>
+              <span className="block text-[13px] text-slate-500 truncate">{role ? roleLabel(role) : 'Member'}</span>
             </span>
             <button onClick={() => logout()} title="Sign out" aria-label="Sign out" className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-700 transition-colors">
               <LogOut className="w-4 h-4" />

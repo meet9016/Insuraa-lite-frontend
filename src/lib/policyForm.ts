@@ -5,6 +5,7 @@
  */
 import { Customer, Policy, PolicyPrefill, PolicyType } from '../types';
 import { todayISO } from './dates';
+import { indianMobile, isEmail } from './validation';
 
 export interface PersonRow {
   name: string;
@@ -77,6 +78,9 @@ export interface PolicyFormValues {
   notes: string;
   activate: boolean;
 }
+
+/** A new policy typed by hand starts on Health; the user can pick another type. */
+export const newPolicyForm = (): PolicyFormValues => ({ ...emptyPolicyForm(), type: 'Health' });
 
 export const emptyPolicyForm = (): PolicyFormValues => ({
   customerMode: 'existing',
@@ -443,13 +447,8 @@ export const addYearsMinusDay = (start: string, years: number): string => {
 
 const money = (v: string) => (v.trim() === '' ? null : Number(v));
 const POLICY_NUMBER = /^[A-Za-z0-9/_-]{3,50}$/;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** 10-digit Indian mobile number from what was typed (+91 / 0 prefixes and spaces removed), or null. */
-export const indianMobile = (v: string): string | null => {
-  const d = v.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
-  return /^[6-9]\d{9}$/.test(d) ? d : null;
-};
+export { indianMobile };
 /** The digits left visible in a masked number ("XXXXXX5365" -> "5365", "98******05" -> "05"). */
 export const visibleDigits = (masked: string) => (/[x*]/i.test(masked) ? (masked.match(/(\d+)$/)?.[1] ?? '') : '');
 
@@ -498,7 +497,7 @@ export const validatePolicyForm = (f: PolicyFormValues, opts: { isNew?: boolean;
   if (f.customerMode === 'existing' && !f.customerId) e.customerId = 'Select a customer, or create a new one.';
   if (f.customerMode === 'new') {
     if (f.newCustomer.name.trim().length < 2) e['newCustomer.name'] = 'Enter the customer name.';
-    if (f.newCustomer.email.trim() && !EMAIL.test(f.newCustomer.email.trim())) e['newCustomer.email'] = 'Enter a valid email, or leave it empty.';
+    if (f.newCustomer.email.trim() && !isEmail(f.newCustomer.email)) e['newCustomer.email'] = 'Enter a valid email, or leave it empty.';
     if (f.newCustomer.pan.trim() && !/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/.test(f.newCustomer.pan.trim())) e['newCustomer.pan'] = 'Enter a valid PAN (e.g. ABCDE1234F), or leave it empty.';
     const phone = f.newCustomer.phone.trim();
     const mobile = indianMobile(phone);

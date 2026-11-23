@@ -9,6 +9,7 @@
  *   token belongs to another organization (409 TENANT_MISMATCH) instead of saving into the wrong one.
  *
  * Interceptors:
+ * - A failed file download arrives as a Blob: it is read first, so every rule below sees its code.
  * - 401 TOKEN_EXPIRED: refresh once via the cookie (shared by parallel requests) and retry.
  * - Other 401: clear this tab's session and go to /login.
  * - 409 TENANT_MISMATCH / 428 TENANT_HEADER_REQUIRED: tell the user and reload; nothing was saved.
@@ -109,6 +110,14 @@ export const BLOCKED_MESSAGE_KEY = 'insuraa_blocked_message';
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError<{ code?: string; message?: string }>) => {
+    if (typeof Blob !== 'undefined' && error.response?.data instanceof Blob) {
+      const text = await error.response.data.text().catch(() => '');
+      try {
+        error.response.data = JSON.parse(text);
+      } catch {
+        error.response.data = {};
+      }
+    }
     const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
     const path = typeof window !== 'undefined' ? window.location.pathname : '';
     const onPublicPage = PUBLIC_PATHS.some((p) => path.startsWith(p)) || path === '/';

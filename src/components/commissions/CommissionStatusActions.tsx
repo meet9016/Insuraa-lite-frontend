@@ -1,7 +1,8 @@
 /**
- * Approve / Mark paid / Send back / Cancel buttons for one commission record (commissions.approve
- * only; nothing is shown otherwise). Each asks for confirmation; "Mark paid" also takes the payment
- * reference and date. Paid and Cancelled records are final (the backend refuses any change).
+ * Approve / Send back / Cancel buttons for one commission record (commissions.approve only). Each
+ * asks for confirmation. Approval is separate from settlement: money is recorded as a payment. "Mark
+ * paid" remains only for older records with no agent share set; a record with payments allocated
+ * can't be sent back or cancelled until they are reversed (the backend refuses it too).
  */
 'use client';
 
@@ -25,14 +26,16 @@ const ACTIONS: Record<CommissionStatus, { to: CommissionStatus; label: string; t
 };
 
 
-export const CommissionStatusActions = ({ commission, onChanged, size = 'sm' }: { commission: Commission; onChanged: () => void; size?: 'sm' | 'md' }) => {
+export const CommissionStatusActions = ({ commission, onChanged, size = 'sm', only }: { commission: Commission; onChanged: () => void; size?: 'sm' | 'md'; only?: CommissionStatus[] }) => {
   const { can } = useAuth();
   const toast = useToast();
   const [action, setAction] = useState<(typeof ACTIONS)[CommissionStatus][number] | null>(null);
   const [reference, setReference] = useState('');
   const [paidOn, setPaidOn] = useState(indiaToday());
   const [reason, setReason] = useState('');
-  if (!can('commissions.approve') || ACTIONS[commission.status].length === 0) return null;
+  const settledSomething = (commission.ledger?.agency?.receivedPaise ?? 0) > 0 || (commission.ledger?.agent?.paidPaise ?? 0) > 0;
+  const actions = ACTIONS[commission.status].filter((a) => (!only || only.includes(a.to)) && (a.to === 'Paid' ? commission.ledger?.distribution === 'unset' && !settledSomething : a.to === 'Approved' || !settledSomething));
+  if (!can('commissions.approve') || actions.length === 0) return null;
 
   const run = async () => {
     if (!action) return;
@@ -47,7 +50,7 @@ export const CommissionStatusActions = ({ commission, onChanged, size = 'sm' }: 
 
   return (
     <span className="inline-flex flex-wrap gap-1.5">
-      {ACTIONS[commission.status].map((a) => (
+      {actions.map((a) => (
         <Button key={a.to} size={size} variant={a.tone === 'danger' ? 'ghost' : 'outline'} className={a.tone === 'danger' ? 'text-rose-700' : undefined} onClick={() => { setReference(''); setReason(''); setPaidOn(indiaToday()); setAction(a); }}>
           {a.label}
         </Button>
@@ -55,7 +58,7 @@ export const CommissionStatusActions = ({ commission, onChanged, size = 'sm' }: 
       <ConfirmDialog
         isOpen={!!action}
         title={action ? `${action.label}: ${commission.policyNumber}` : ''}
-        message={<>Total payout <strong>{inr(commission.payoutPaise)}</strong>{commission.agent ? <> to {commission.agent.name}</> : null}.{action?.to === 'Cancelled' ? ' A cancelled commission cannot be reopened.' : action?.to === 'Paid' ? ' A paid commission is final.' : ''}</>}
+        message={<>Commission after TDS <strong>{inr(commission.payoutPaise)}</strong>{commission.agent ? <> · agent {commission.agent.name}</> : null}.{action?.to === 'Cancelled' ? ' A cancelled commission cannot be reopened.' : action?.to === 'Paid' ? ' A paid commission is final.' : ''}</>}
         confirmLabel={action?.label ?? 'Confirm'}
         tone={action?.tone ?? 'primary'}
         onConfirm={run}

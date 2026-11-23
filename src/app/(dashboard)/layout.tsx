@@ -14,12 +14,14 @@ import { useAuth } from '../../context/AuthContext';
 import { Sidebar } from '../../components/layout/Sidebar';
 import { Header, TrialBanner } from '../../components/layout/Header';
 import { WorkspaceGate, USABLE_WORKSPACE } from '../../components/layout/WorkspaceGate';
-import { Loader2 } from 'lucide-react';
+import { ExtractionStatusPill } from '../../components/policies/upload/ExtractionStatusPill';
+import { canOpenPage } from '../../lib/access';
+import { Loader2, ShieldOff } from 'lucide-react';
 
 const ALWAYS_OPEN = ['/dashboard', '/billing', '/settings', '/change-password'];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, loading, tenant, mustChangePassword } = useAuth();
+  const { isAuthenticated, loading, tenant, mustChangePassword, role, can } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -55,8 +57,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div className="flex-1 flex flex-col min-w-0">
         <Header onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)} />
         <TrialBanner />
-        <main className="flex-1 w-full px-3 sm:px-5 lg:px-8 pt-4 lg:pt-5 pb-10">{gated ? <WorkspaceGate /> : children}</main>
+        <main className="flex-1 w-full px-3 sm:px-5 lg:px-8 pt-4 lg:pt-5 pb-24">{gated ? <WorkspaceGate /> : canOpenPage(pathname, role, can) ? children : (
+          <div className="max-w-md mx-auto mt-16 text-center space-y-2">
+            <ShieldOff className="w-8 h-8 mx-auto text-slate-400" />
+            <h1 className="text-[18px] font-semibold text-slate-900">You don’t have access to this page</h1>
+            <p className="text-[13.5px] text-slate-500">Ask your company’s Admin if you need it.</p>
+          </div>
+        )}</main>
       </div>
+      <ExtractionStatusPill />
     </div>
   );
 }

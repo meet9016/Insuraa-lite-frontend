@@ -9,14 +9,17 @@ import React from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import { ExtractionJob, ExtractionStage } from '../../../types';
+import { BACKGROUND_NOTICE } from '../../../lib/extractionJobs';
 
 const STEPS: { stage: ExtractionStage; label: string }[] = [
-  { stage: 'QUEUED', label: 'Uploaded, waiting to start' },
-  { stage: 'CHECKING_PDF', label: 'Checking the PDF' },
-  { stage: 'LIMITING_PAGES', label: 'Keeping only the first pages' },
+  { stage: 'QUEUED', label: 'Document uploaded, processing queued' },
+  { stage: 'CHECKING_PDF', label: 'Validating the document' },
+  { stage: 'LIMITING_PAGES', label: 'Preparing the pages' },
   { stage: 'READING_TEXT', label: 'Reading the text' },
-  { stage: 'AI_READING', label: 'AI is reading the policy' },
+  { stage: 'AI_READING', label: 'Extracting policy information' },
   { stage: 'VALIDATING', label: 'Checking the result' },
+  { stage: 'SAVING_DRAFT', label: 'Saving extracted information' },
+  { stage: 'DONE', label: 'Ready for review' },
 ];
 
 export const PageNotice: React.FC<{ job: ExtractionJob; done?: boolean }> = ({ job, done }) => {
@@ -46,6 +49,7 @@ export const ExtractionProgress: React.FC<{ job: ExtractionJob; onCancel?: () =>
           </button>
         )}
       </div>
+      <p className="text-[13px] text-ink-muted">{BACKGROUND_NOTICE}</p>
       <PageNotice job={job} />
       <ol className="space-y-2.5">
         {STEPS.map((step, i) => {
@@ -61,7 +65,7 @@ export const ExtractionProgress: React.FC<{ job: ExtractionJob; onCancel?: () =>
           );
         })}
       </ol>
-      {job.cancelRequested && <p className="text-xs text-warn">Cancellation requested. Processing has already started, so the credit is not refunded.</p>}
+      {job.cancelRequested && <p className="text-xs text-warn">Stopping. Your credit will be returned.</p>}
     </div>
   );
 };

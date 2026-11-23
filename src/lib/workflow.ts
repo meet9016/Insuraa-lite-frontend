@@ -49,10 +49,10 @@ export const rupeesToPaise = (value: string): number | null => {
   return Math.round(n * 100);
 };
 
-const applyBp = (paise: number, bp: number) => Number((BigInt(paise) * BigInt(bp) + 5000n) / 10000n);
+export const applyBp = (paise: number, bp: number) => Number((BigInt(paise) * BigInt(bp) + 5000n) / 10000n);
 
-export const commissionPreview = (premiumPaise: number, calculation: 'Percentage' | 'Fixed', rateBp: number, fixedPaise: number, tdsBp: number) => {
-  const commissionPaise = calculation === 'Fixed' ? fixedPaise : applyBp(premiumPaise, rateBp);
+export const commissionPreview = (premiumPaise: number, calculation: 'Percentage' | 'Fixed' | 'Manual' | 'Override', rateBp: number, fixedPaise: number, tdsBp: number) => {
+  const commissionPaise = calculation === 'Percentage' ? applyBp(premiumPaise, rateBp) : fixedPaise;
   const tdsPaise = applyBp(commissionPaise, tdsBp);
   return { commissionPaise, tdsPaise, payoutPaise: commissionPaise - tdsPaise };
 };

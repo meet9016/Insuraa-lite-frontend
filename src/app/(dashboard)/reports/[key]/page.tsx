@@ -8,11 +8,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, BarChart3, ChevronLeft, ChevronRight, Download, Info, Loader2, Search } from 'lucide-react';
+import { ArrowLeft, BarChart3, ChevronLeft, ChevronRight, Info, Search } from 'lucide-react';
 import { getErrorMessage } from '../../../../lib/api';
-import { REPORT_META, ReportChart, ReportView, exportReport, formatCell, getReport } from '../../../../lib/reports';
+import { useAuth } from '../../../../context/AuthContext';
+import { ExportButton } from '../../../../components/ui/ExportButton';
+import { REPORT_META, ReportChart, ReportView, formatCell, getReport, reportExport } from '../../../../lib/reports';
 import { StatCard } from '../../../../components/ui/StatCard';
-import { useToast } from '../../../../components/ui/Toast';
 import { cn } from '../../../../lib/utils';
 import { Pagination } from '../../../../components/ui/Pagination';
 import { SearchInput } from '../../../../components/ui/SearchInput';
@@ -62,7 +63,7 @@ const Bars = ({ chart }: { chart: ReportChart }) => {
 
 export default function ReportPage() {
   const { key } = useParams<{ key: string }>();
-  const toast = useToast();
+  const { can } = useAuth();
   const [data, setData] = useState<ReportView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -70,7 +71,6 @@ export default function ReportPage() {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
-  const [exporting, setExporting] = useState(false);
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -100,18 +100,6 @@ export default function ReportPage() {
     return () => abort.current?.abort();
   }, [load]);
 
-  const download = async () => {
-    setExporting(true);
-    try {
-      const truncated = await exportReport(key, query);
-      toast.success(truncated ? 'Exported the first 10,000 rows.' : `Exported ${data?.total.toLocaleString('en-IN') ?? ''} rows.`);
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not export the report.'));
-    } finally {
-      setExporting(false);
-    }
-  };
-
   const meta = REPORT_META[key];
   const Icon = meta?.icon ?? BarChart3;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
@@ -130,9 +118,7 @@ export default function ReportPage() {
           </div>
           <div className="flex items-center gap-3 shrink-0">
             {data && <span className="text-[12px] text-slate-500">Updated {new Date(data.generatedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>}
-            <button type="button" onClick={download} disabled={exporting || !data || data.total === 0} className="inline-flex items-center gap-2 h-10 rounded-full bg-primary-600 px-5 text-[13px] font-semibold text-white shadow-card hover:bg-primary-700 disabled:opacity-50">
-              {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}Export to Excel
-            </button>
+            {can('reports.export') && <ExportButton disabled={!data || data.total === 0} request={reportExport(key, data?.title ?? 'Report', query)} />}
           </div>
         </div>
       </header>

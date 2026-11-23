@@ -7,6 +7,7 @@
 
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { FIELD_FORMATS } from '../../../lib/validation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Settings, User, Lock, CheckCircle2, AlertCircle } from 'lucide-react';
@@ -49,11 +50,17 @@ export default function SettingsPage() {
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    // An older number that isn't changed is left alone.
+    const phoneChanged = phone.trim() !== (user?.phone ?? '');
+    if (phoneChanged && phone.trim() && !FIELD_FORMATS.mobile.valid(phone)) {
+      setProfileError(FIELD_FORMATS.mobile.message);
+      return;
+    }
     try {
       setProfileSaving(true);
       setProfileSuccess(false);
       setProfileError(null);
-      await api.patch('/v1/auth/me', { name, phone });
+      await api.patch('/v1/auth/me', { name, ...(phoneChanged ? { phone: phone.trim() } : {}) });
       await refreshUser();
       setProfileSuccess(true);
       setTimeout(() => setProfileSuccess(false), 3000);
@@ -134,9 +141,10 @@ export default function SettingsPage() {
 
               <Input
                 label="Phone Number"
+                format="mobile"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="+91 9876543210"
+                placeholder="9876543210"
               />
 
               <div className="pt-2">

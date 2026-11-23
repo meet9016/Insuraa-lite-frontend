@@ -15,6 +15,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import api, { getErrorCode, getErrorMessage } from '../../lib/api';
 import { Agent } from '../../types';
 import { Input } from '../ui/Input';
+import { FIELD_FORMATS, indianMobile, isEmail } from '../../lib/validation';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { SearchSelect } from '../ui/SearchSelect';
@@ -57,7 +58,6 @@ export const agentToForm = (a: Agent): AgentFormValues => {
 
 type AgentErrors = Partial<Record<keyof AgentFormValues, string>>;
 
-const EMAIL_RX = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[A-Za-z]{2,}$/;
 /** "+91 98765-43210" / "098765 43210" -> "9876543210" (other input is returned as typed, digits only). */
 export const mobileDigits = (raw: string) => {
   const d = raw.replace(/\D/g, '');
@@ -73,9 +73,9 @@ export const validateAgent = (f: AgentFormValues, sendInvite = false): AgentErro
   if (!f.firstName.trim()) e.firstName = 'Enter the first name.';
   else if (!/[A-Za-zऀ-ॿ]/.test(f.firstName)) e.firstName = 'Enter a real name (letters).';
   if (!email && sendInvite) e.contactEmail = 'Enter the agent’s email to send the login invitation.';
-  else if (email && !EMAIL_RX.test(email)) e.contactEmail = 'Enter a valid email, e.g. rahul@example.com.';
-  if (phone && !/^[6-9]\d{9}$/.test(mobileDigits(phone))) e.workPhone = 'Enter a valid 10-digit mobile number (starts with 6, 7, 8 or 9).';
-  if (f.pincode && !/^[1-9]\d{5}$/.test(f.pincode.trim())) e.pincode = 'Enter a valid 6-digit pincode.';
+  else if (email && !isEmail(email)) e.contactEmail = 'Enter a valid email, e.g. rahul@example.com.';
+  if (phone && !indianMobile(phone)) e.workPhone = 'Enter a valid 10-digit mobile number (starts with 6, 7, 8 or 9).';
+  if (f.pincode && !FIELD_FORMATS.pincode.valid(f.pincode)) e.pincode = FIELD_FORMATS.pincode.message;
   if (f.agentCode && !/^[A-Za-z0-9/_-]{1,40}$/.test(f.agentCode.trim())) e.agentCode = 'Letters, digits, / _ or - (up to 40).';
   return e;
 };
@@ -189,8 +189,8 @@ export const AgentFields: React.FC<FieldsProps> = ({ value, onChange, errors, pa
         <Input id={id('email')} label="Email ID" type="email" required={emailRequired} aria-required={emailRequired || undefined} value={value.contactEmail} onChange={set('contactEmail', (v) => v.replace(/\s/g, ''))} error={errors.contactEmail} disabled={disabled} maxLength={120} placeholder="rahul@example.com" autoComplete="off"
           helperText={help(emailRequired ? 'The login invitation is sent to this email.' : 'Each agent needs their own email.')} />
       </div>
-      <Input id={id('mobile')} label="Mobile number" type="tel" inputMode="numeric" value={value.workPhone} onChange={set('workPhone', (v) => v.replace(/[^\d+\s-]/g, ''))} error={errors.workPhone} disabled={disabled} maxLength={15} placeholder="9876543210" autoComplete="off" helperText={help('10 digits; each agent needs their own number.')} />
-      <Input id={id('pincode')} label="Pincode" inputMode="numeric" value={value.pincode} onChange={set('pincode', (v) => v.replace(/\D/g, ''))} error={errors.pincode} disabled={disabled} maxLength={6} placeholder="380001" />
+      <Input id={id('mobile')} label="Mobile number" format="mobile" value={value.workPhone} onChange={set('workPhone')} error={errors.workPhone} disabled={disabled} placeholder="9876543210" autoComplete="off" helperText={help('10 digits; each agent needs their own number.')} />
+      <Input id={id('pincode')} label="Pincode" format="pincode" value={value.pincode} onChange={set('pincode')} error={errors.pincode} disabled={disabled} placeholder="380001" />
       {compact && <DatePicker id={id('joined')} label="Joining date" value={value.joiningDate} onChange={(v) => onChange({ ...value, joiningDate: v }, 'joiningDate')} disabled={disabled} max={todayISO()} />}
       <Input id={id('code')} label="Agent code" value={value.agentCode} onChange={set('agentCode')} error={errors.agentCode} disabled={disabled} maxLength={40} placeholder={compact ? 'Unique, e.g. AG-001' : undefined} helperText={help('Unique in your company; used to match policy PDFs.')} />
       <div className="space-y-1.5">

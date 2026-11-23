@@ -1,7 +1,7 @@
 /**
- * First step of "Add follow-up" (Follow-ups page): find the policy the follow-up is about, by policy
- * number, customer or insurer (GET /v1/app/policies, scoped by the backend: an agent sees only the
- * policies assigned to them). Choosing one opens the usual follow-up dialog for that policy.
+ * First step of "Add follow-up" and "Add commission": find the policy it is about, by policy number,
+ * customer or insurer (GET /v1/app/policies, scoped by the backend: an agent sees only the policies
+ * assigned to them). Choosing one opens the usual dialog for that policy.
  */
 'use client';
 
@@ -16,7 +16,7 @@ import { LoadingBlock, EmptyState, ErrorState } from '../../ui/States';
 import { StatusBadge } from '../../ui/Badge';
 import { formatDate, cn } from '../../../lib/utils';
 
-export function ChoosePolicyModal({ isOpen, onClose, onChoose }: { isOpen: boolean; onClose: () => void; onChoose: (policy: Policy) => void }) {
+export function ChoosePolicyModal({ isOpen, onClose, onChoose, title = 'Add follow-up', description = 'Which policy is the follow-up about?' }: { isOpen: boolean; onClose: () => void; onChoose: (policy: Policy) => void; title?: string; description?: string }) {
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<Policy[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +45,7 @@ export function ChoosePolicyModal({ isOpen, onClose, onChoose }: { isOpen: boole
   }, [isOpen, query, attempt]);
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="lg" title="Add follow-up" description="Which policy is the follow-up about?"
+    <Modal isOpen={isOpen} onClose={onClose} size="lg" title={title} description={description}
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!chosen} onClick={() => chosen && onChoose(chosen)}>Continue</Button></>}>
       <div className="space-y-3">
         <SearchInput aria-label="Search policies" autoFocus value={query} onChange={setQuery} placeholder="Policy number, customer or insurance company" />

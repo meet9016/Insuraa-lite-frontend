@@ -21,6 +21,7 @@ import { Dropdown } from '../ui/Dropdown';
 import { DatePicker } from '../ui/DatePicker';
 import { todayISO } from '../../lib/dates';
 import { FieldLabel } from '../ui/FieldLabel';
+import { isEmail, isMobileOrMasked } from '../../lib/validation';
 
 export interface GroupValues {
   name: string;
@@ -33,10 +34,8 @@ export interface GroupValues {
 }
 export const emptyGroup: GroupValues = { name: '', primaryContactName: '', primaryContactMobile: '', secondaryMobile: '', email: '', address: '', description: '' };
 
-/** Full, or masked as printed on a policy PDF (XXXXXX5365); at least 4 digits shown. */
-const MOBILE_RX = /^[0-9xX*+\-\s]{6,20}$/;
-const MOBILE = { test: (v: string) => MOBILE_RX.test(v) && v.replace(/\D/g, '').length >= 4 };
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MOBILE = { test: isMobileOrMasked };
+const EMAIL = { test: isEmail };
 
 export const checkGroup = (g: GroupValues) => {
   const e: Partial<Record<keyof GroupValues, string>> = {};
@@ -57,8 +56,8 @@ export const GroupFields = ({ values, onChange, errors }: { values: GroupValues;
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div className="sm:col-span-2"><Input label="Family group name *" value={values.name} onChange={set('name')} error={errors.name} maxLength={120} placeholder="e.g. Kapadia's Family, Sharma Family" helperText="Your own name for the household; it never changes by itself." /></div>
       <Input label="Primary contact name" value={values.primaryContactName} onChange={set('primaryContactName')} maxLength={120} />
-      <Input label="Primary mobile" inputMode="tel" value={values.primaryContactMobile} onChange={set('primaryContactMobile')} error={errors.primaryContactMobile} maxLength={20} helperText={/[x*]/i.test(values.primaryContactMobile) ? 'Masked as printed on the PDF; replace it with the full number when you have it.' : undefined} />
-      <Input label="Secondary mobile" optional inputMode="tel" value={values.secondaryMobile} onChange={set('secondaryMobile')} error={errors.secondaryMobile} maxLength={20} />
+      <Input label="Primary mobile" format="mobileMasked" value={values.primaryContactMobile} onChange={set('primaryContactMobile')} error={errors.primaryContactMobile} helperText={/[x*]/i.test(values.primaryContactMobile) ? 'Masked as printed on the PDF; replace it with the full number when you have it.' : undefined} />
+      <Input label="Secondary mobile" optional format="mobileMasked" value={values.secondaryMobile} onChange={set('secondaryMobile')} error={errors.secondaryMobile} />
       <Input label="Email" optional type="email" value={values.email} onChange={set('email')} error={errors.email} maxLength={120} />
       <div className="sm:col-span-2"><label htmlFor="fg-address" className={label}>Address</label><textarea id="fg-address" rows={2} maxLength={300} value={values.address} onChange={set('address')} className={textarea} /></div>
       <div className="sm:col-span-2"><label htmlFor="fg-desc" className={label}>Description</label><textarea id="fg-desc" rows={2} maxLength={1000} value={values.description} onChange={set('description')} className={textarea} /></div>
@@ -177,7 +176,7 @@ export const MemberModal = ({ groupId, member, initial, onClose, onSaved }: { gr
           </Dropdown>
         </div>
         <DatePicker label="Date of birth" max={todayISO()} value={v.dateOfBirth} onChange={(d) => setV({ ...v, dateOfBirth: d })} error={errors.dateOfBirth} />
-        <Input label="Mobile" inputMode="tel" value={v.mobile} onChange={(e) => setV({ ...v, mobile: e.target.value })} error={errors.mobile} maxLength={20} />
+        <Input label="Mobile" format="mobileMasked" value={v.mobile} onChange={(e) => setV({ ...v, mobile: e.target.value })} error={errors.mobile} />
         <Input label="Email" type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} error={errors.email} maxLength={120} />
         <div className="sm:col-span-2"><label htmlFor="m-notes" className={label}>Notes</label><textarea id="m-notes" rows={2} maxLength={500} value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} className={textarea} /></div>
         {error && <p role="alert" className="sm:col-span-2 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[13px]">{error}</p>}

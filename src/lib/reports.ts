@@ -4,7 +4,6 @@
  */
 import { BadgeCheck, BarChart3, CalendarClock, FileSpreadsheet, IndianRupee, Sparkles, Users } from 'lucide-react';
 import api from './api';
-import { downloadExport } from './workflow';
 
 export type ColumnKind = 'text' | 'money' | 'number' | 'date' | 'percent';
 export interface ReportColumn { key: string; label: string; kind: ColumnKind }
@@ -30,7 +29,8 @@ export interface ReportView {
 export const getReports = async (): Promise<ReportCard[]> => (await api.get('/v1/app/reports')).data.data;
 export const getReport = async (key: string, params: { page: number; limit: number; search?: string }, signal?: AbortSignal): Promise<ReportView> =>
   (await api.get(`/v1/app/reports/${encodeURIComponent(key)}`, { params: { ...params, search: params.search || undefined }, signal })).data.data;
-export const exportReport = (key: string, search?: string) => downloadExport(`/v1/app/reports/${encodeURIComponent(key)}/export`, { search }, `${key}.csv`);
+/** What the Export button downloads for a report (with the search on screen). */
+export const reportExport = (key: string, label: string, search?: string) => ({ path: `/v1/app/reports/${encodeURIComponent(key)}/export`, params: { search: search || undefined }, fileName: `${key}.csv`, label });
 
 /** Look and wording of each report on the hub (the count goes into `blurb`). */
 export const REPORT_META: Record<string, { icon: typeof BarChart3; tone: string; unit: (n: number) => string }> = {

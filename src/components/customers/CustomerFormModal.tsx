@@ -30,6 +30,7 @@ import { AgentOption, Customer, DuplicateCandidate, FamilyGroup, MEMBER_RELATION
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Input, Textarea } from '../ui/Input';
+import { FIELD_FORMATS, isEmail, isMobileOrMasked } from '../../lib/validation';
 import { Select } from '../ui/Select';
 import { Badge } from '../ui/Badge';
 import { DatePicker } from '../ui/DatePicker';
@@ -112,7 +113,6 @@ const fromCustomer = (c?: Customer | null): Values => {
   };
 };
 
-const MOBILE = /^[0-9xX*+\-\s]{7,20}$/;
 type Errors = Partial<Record<keyof Values, string>>;
 
 const SectionTitle = ({ children }: { children: React.ReactNode }) => <h3 className="sm:col-span-2 pt-1 text-[12.5px] font-semibold uppercase tracking-wider text-slate-500">{children}</h3>;
@@ -200,12 +200,12 @@ export const CustomerFormModal: React.FC<{ isOpen: boolean; customer?: Customer 
       need('lastName', 'Last name is required.');
     }
     if (!v.phone.trim()) e.phone = 'Mobile number is required.';
-    else if (!MOBILE.test(v.phone.trim()) || v.phone.replace(/\D/g, '').length < 4) e.phone = 'Enter a valid mobile number (a masked one from a PDF is fine).';
-    if (v.email.trim() && !/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(v.email.trim())) e.email = 'Enter a valid email, e.g. name@example.com.';
+    else if (v.phone.trim() !== (customer?.phone ?? '') && !isMobileOrMasked(v.phone)) e.phone = 'Enter a valid 10-digit mobile number (a masked one from a PDF is fine).';
+    if (v.email.trim() && !isEmail(v.email)) e.email = 'Enter a valid email, e.g. name@example.com.';
     if (!v.zipCode.trim()) need('zipCode', 'Pincode is required.');
-    else if (!/^[1-9]\d{5}$/.test(v.zipCode.trim())) e.zipCode = 'Enter a valid 6-digit pincode.';
-    if (v.pan.trim() && !/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/.test(v.pan.trim())) e.pan = 'Enter a valid PAN, e.g. ABCDE1234F.';
-    if (v.aadhaar.trim() && !/^\d{12}$/.test(v.aadhaar.replace(/\s/g, ''))) e.aadhaar = 'Enter the 12-digit Aadhaar number.';
+    else if (!FIELD_FORMATS.pincode.valid(v.zipCode)) e.zipCode = FIELD_FORMATS.pincode.message;
+    if (v.pan.trim() && !FIELD_FORMATS.pan.valid(v.pan)) e.pan = FIELD_FORMATS.pan.message;
+    if (v.aadhaar.trim() && !FIELD_FORMATS.aadhaar.valid(v.aadhaar)) e.aadhaar = FIELD_FORMATS.aadhaar.message;
     if (v.dateOfBirth && v.dateOfBirth > todayISO()) e.dateOfBirth = 'The date is in the future.';
     if (v.weightKg.trim() && !(Number(v.weightKg) > 0 && Number(v.weightKg) <= 400)) e.weightKg = 'Enter the weight in kg.';
     if (v.familyGroupId && !v.relationship) e.relationship = 'Please select the relationship in the family.';
@@ -230,7 +230,8 @@ export const CustomerFormModal: React.FC<{ isOpen: boolean; customer?: Customer 
           ? { name: fullName, customerType: 'Corporate', companyName: v.companyName.trim(), firstName: '', middleName: '', lastName: '' }
           : { name: fullName, customerType: 'Individual', firstName: v.firstName.trim(), middleName: v.middleName.trim(), lastName: v.lastName.trim(), companyName: '' }
         : {}),
-      phone: v.phone.trim(),
+      // An older number that isn't changed is left alone.
+      ...(editing && v.phone.trim() === customer!.phone ? {} : { phone: v.phone.trim() }),
       email: v.email.trim(),
       ...(v.pan.trim() ? { pan: v.pan.trim().toUpperCase() } : {}),
       ...(v.aadhaar.trim() ? { aadhaar: v.aadhaar.replace(/\s/g, '') } : {}),
@@ -296,7 +297,7 @@ export const CustomerFormModal: React.FC<{ isOpen: boolean; customer?: Customer 
               <Input id="cf-last" label={`Last name${required('lastName') ? ' *' : ''}`} value={v.lastName} onChange={set('lastName')} error={errors.lastName} maxLength={80} disabled={nameLocked} placeholder="e.g. Sharma" />
             </>
           )}
-          <Input id="cf-phone" label="Mobile number *" inputMode="tel" value={v.phone} onChange={set('phone')} error={errors.phone} maxLength={20} placeholder="9876543210" />
+          <Input id="cf-phone" label="Mobile number *" format="mobileMasked" value={v.phone} onChange={set('phone')} error={errors.phone} placeholder="9876543210" />
           <Input id="cf-email" label="Email" type="email" value={v.email} onChange={set('email')} error={errors.email} maxLength={120} placeholder="name@example.com" />
           {canPickAgent && (
             <Select label="Agent" value={v.agentId} onChange={set('agentId')} placeholder="Not assigned (your company)" options={[
@@ -321,13 +322,13 @@ export const CustomerFormModal: React.FC<{ isOpen: boolean; customer?: Customer 
               <Input id="cf-weight" label="Weight (kg)" type="number" inputMode="decimal" min={1} max={400} value={v.weightKg} onChange={set('weightKg')} error={errors.weightKg} placeholder="e.g. 68" />
               <Select label="Marital status" value={v.maritalStatus} onChange={set('maritalStatus')} placeholder="Choose…" options={MARITAL.map((m) => ({ value: m, label: m }))} />
               <Select label="Education" value={v.education} onChange={set('education')} placeholder="Choose…" options={EDUCATION.map((m) => ({ value: m, label: m }))} />
-              <Input id="cf-aadhaar" label="Aadhaar number" inputMode="numeric" value={v.aadhaar} onChange={(e) => setV((x) => ({ ...x, aadhaar: e.target.value.replace(/[^\d\s]/g, '') }))} error={errors.aadhaar} maxLength={14} placeholder={customer?.aadhaarLast4 ? `On file: XXXX XXXX ${customer.aadhaarLast4}` : '12 digits'} helperText="Only the last 4 digits are kept." />
+              <Input id="cf-aadhaar" label="Aadhaar number" format="aadhaar" value={v.aadhaar} onChange={set('aadhaar')} error={errors.aadhaar} placeholder={customer?.aadhaarLast4 ? `On file: XXXX XXXX ${customer.aadhaarLast4}` : '12 digits'} helperText="Only the last 4 digits are kept." />
             </>
           )}
-          <Input id="cf-pan" label="PAN number" value={v.pan} onChange={(e) => setV((x) => ({ ...x, pan: e.target.value.toUpperCase() }))} error={errors.pan} maxLength={10} placeholder="ABCDE1234F" className="uppercase tracking-wide" />
+          <Input id="cf-pan" label="PAN number" format="pan" value={v.pan} onChange={set('pan')} error={errors.pan} placeholder="ABCDE1234F" className="uppercase tracking-wide" />
 
           <SectionTitle>Address information</SectionTitle>
-          <Input id="cf-zip" label={`Pincode${required('zipCode') ? ' *' : ''}`} inputMode="numeric" value={v.zipCode} onChange={(e) => setV((x) => ({ ...x, zipCode: e.target.value.replace(/\D/g, '') }))} error={errors.zipCode} maxLength={6} placeholder="e.g. 380001" helperText={pinHint ?? 'Fills nationality, state and city.'} />
+          <Input id="cf-zip" label={`Pincode${required('zipCode') ? ' *' : ''}`} format="pincode" value={v.zipCode} onChange={set('zipCode')} error={errors.zipCode} placeholder="e.g. 380001" helperText={pinHint ?? 'Fills nationality, state and city.'} />
           <Input id="cf-country" label="Nationality" value={v.country} onChange={set('country')} maxLength={60} placeholder="Filled from the pincode" />
           <Input id="cf-state" label="State" value={v.state} onChange={set('state')} maxLength={80} placeholder="Filled from the pincode" />
           <Input id="cf-city" label="City" value={v.city} onChange={set('city')} maxLength={80} placeholder="Filled from the pincode" />

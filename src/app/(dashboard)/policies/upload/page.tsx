@@ -15,13 +15,15 @@
  * 1. Each PDF is a separate reading (its own credit, its own Idempotency-Key, so a retried upload
  *    is never charged twice), processed independently; nothing is mixed between PDFs.
  * 2. The insurance type is detected from the document. Only the first 12 pages are read.
- * 3. "Save automatically" (on by default, remembered in this browser): zero-touch. Each PDF is saved
+ * 3. "Save automatically" (off unless the user turns it on, remembered in this browser). Each PDF is saved
  *    as soon as it is read, in ONE backend request (POST /policy-extractions/:id/save): the customer
  *    found by PAN / mobile / email or created from the PDF (name, mobile, PAN, address), the policy,
  *    the family tree (policyholder + insured persons, linked to the policy) and the agent. Each row
  *    then says what was done ("New customer · Kapadia Family, 3 members"). Only a PDF missing
  *    something the policy needs waits for "Review & save".
- * The reading ids are kept in the URL (?jobs=...), so a refresh continues instead of uploading again.
+ * The backend owns every reading: "Your policy readings" (ExtractionJobs) lists them from the API, so
+ * leaving the page, refreshing or closing the browser loses nothing. Opening one loads its stored
+ * draft; corrections are kept on the backend as the user types. No AI reading runs again.
  */
 'use client';
 
@@ -31,7 +33,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, ArrowLeft, BadgeCheck, CheckCircle2, Home as HomeIcon, UserRound, ChevronRight, Clock3, Coins, FileText, Loader2, ScanText, ShieldCheck, Sparkles, UploadCloud, X, XCircle } from 'lucide-react';
 import { useAuth } from '../../../../context/AuthContext';
 import { getErrorCode, getErrorMessage } from '../../../../lib/api';
-import { cancelExtraction, formatBytes, getExtraction, getExtractionConfig, looksLikePdf, newIdempotencyKey, startExtraction } from '../../../../lib/extractions';
+import { cancelExtraction, formatBytes, getExtraction, getExtractionConfig, looksLikePdf, newIdempotencyKey, notifyExtractionsChanged, retryExtraction, saveExtractionDraft, startExtraction } from '../../../../lib/extractions';
+import { BACKGROUND_NOTICE, asCancelled, asRetrying } from '../../../../lib/extractionJobs';
+import { ExtractionJobs } from '../../../../components/policies/upload/ExtractionJobs';
+import { useToast } from '../../../../components/ui/Toast';
+import type { PolicyFormValues } from '../../../../lib/policyForm';
 import { ExtractionConfig, ExtractionJob, SetupSummary } from '../../../../types';
 import { ExtractionProgress, PageNotice } from '../../../../components/policies/upload/ExtractionProgress';
 import { PolicyForm } from '../../../../components/policies/PolicyForm';
@@ -147,10 +153,17 @@ function UploadPolicy() {
   const input = useRef<HTMLInputElement>(null);
   const restored = useRef(false);
   const attempted = useRef(new Set<string>());
-  const [autoSave, setAutoSave] = useState(true);
+  const toast = useToast();
+  const [refreshKey, setRefreshKey] = useState(0);
+  const refreshJobs = useCallback(() => {
+    setRefreshKey((n) => n + 1);
+    notifyExtractionsChanged();
+  }, []);
+  const [draftState, setDraftState] = useState<'saving' | 'saved' | 'failed' | null>(null);
+  const [autoSave, setAutoSave] = useState(false);
   useEffect(() => {
     try {
-      if (localStorage.getItem(AUTO_KEY) === 'off') setAutoSave(false);
+      if (localStorage.getItem(AUTO_KEY) === 'on') setAutoSave(true);
     } catch {
       /* storage unavailable: keep the default */
     }
@@ -216,8 +229,80 @@ function UploadPolicy() {
   // Credits change when a reading is charged or refunded: refresh them when readings finish.
   const finishedKey = items.filter((i) => i.job && !ACTIVE.includes(i.job.status)).map((i) => i.job!.id).join(',');
   useEffect(() => {
-    if (finishedKey) loadConfig();
-  }, [finishedKey, loadConfig]);
+    if (finishedKey) {
+      loadConfig();
+      refreshJobs();
+    }
+  }, [finishedKey, loadConfig, refreshJobs]);
+
+  /** Opens a stored reading: its status, or its draft for review. */
+  const openJob = useCallback(async (id: string) => {
+    try {
+      const job = await getExtraction(id);
+      attempted.current.add(id); // opened to review by hand: never saved automatically
+      const existing = items.find((i) => i.jobId === id);
+      const key = existing?.key ?? id;
+      setItems((list) => (list.some((i) => i.jobId === id) ? list.map((i) => (i.jobId === id ? { ...i, job, fileName: job.file.name } : i)) : [{ key, jobId: id, job, fileName: job.file.name, progress: 100, uploading: false }, ...list]));
+      if (job.form) {
+        setDraftState(null);
+        setPdfPage(1);
+        setOpen(key);
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not open this reading.'));
+      refreshJobs();
+    }
+  }, [items, refreshJobs, toast]);
+
+  const keepDraft = useCallback(async (id: string, values: PolicyFormValues) => {
+    setDraftState('saving');
+    try {
+      const saved = await saveExtractionDraft(id, values);
+      setItems((list) => list.map((i) => (i.jobId === id && i.job ? { ...i, job: { ...i.job, review: saved.review, lifecycle: saved.lifecycle } } : i)));
+      setDraftState('saved');
+    } catch (err) {
+      // Saved in the meantime, or deleted elsewhere: nothing to keep.
+      if (['INVALID_EXTRACTION_TRANSITION', 'DRAFT_NOT_FOUND'].includes(getErrorCode(err) ?? '')) setDraftState(null);
+      else setDraftState('failed');
+    }
+  }, []);
+
+  // Cancel and retry change the row on the click; a refusal puts it back and says why.
+  const cancelItem = async (item: Item) => {
+    const before = item.job!;
+    patch(item.key, { job: asCancelled(before) });
+    try {
+      patch(item.key, { job: await cancelExtraction(before.id) });
+      toast.success('Cancelled. Your credit is returned.');
+      loadConfig();
+      refreshJobs();
+    } catch (err) {
+      patch(item.key, { job: before });
+      toast.error(getErrorMessage(err, 'Could not cancel it.'));
+    }
+  };
+
+  const retryItem = async (item: Item) => {
+    const before = item.job!;
+    patch(item.key, { job: asRetrying(before), error: undefined, issues: undefined });
+    try {
+      const job = await retryExtraction(before.id);
+      attempted.current.delete(job.id);
+      patch(item.key, { jobId: job.id, job, error: undefined, issues: undefined });
+      loadConfig();
+      refreshJobs();
+    } catch (err) {
+      patch(item.key, { job: before });
+      toast.error(getErrorMessage(err, 'Could not read it again.'));
+    }
+  };
+
+  // The opened form is further down the page: bring it into view.
+  useEffect(() => {
+    if (!open) return;
+    const t = setTimeout(() => document.getElementById('policy-review')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    return () => clearTimeout(t);
+  }, [open]);
 
   const credits = config?.credits ?? null;
   const blocked = credits ? blockedReason(credits) : null;
@@ -252,6 +337,7 @@ function UploadPolicy() {
           try {
             const job = await startExtraction({ file: item.file!, idempotencyKey: item.key, onProgress: (p) => patch(item.key, { progress: p }) });
             patch(item.key, { uploading: false, jobId: job.id, job, file: undefined, error: undefined });
+            refreshJobs();
           } catch (err) {
             patch(item.key, { uploading: false, error: getErrorMessage(err, 'The upload did not work. Try again.') });
           }
@@ -276,12 +362,13 @@ function UploadPolicy() {
       patch(item.key, { autoSaving: true, issues: undefined });
       try {
         const { policy, setup } = await saveFromPdf(values, job.id);
-        patch(item.key, { autoSaving: false, setup, job: { ...job, savedPolicyId: policy._id, form: null } });
+        patch(item.key, { autoSaving: false, setup, job: { ...job, savedPolicyId: policy._id, lifecycle: 'completed', form: null } });
+        refreshJobs();
       } catch (err) {
         patch(item.key, { autoSaving: false, issues: [getErrorMessage(err, 'Could not save the policy.')] });
       }
     },
-    [patch]
+    [patch, refreshJobs]
   );
 
   // Automatic save: each PDF once, as soon as it has been read (not while its form is open).
@@ -311,7 +398,7 @@ function UploadPolicy() {
     { icon: FileText, title: 'Clear, text PDFs read best', text: 'Insurer-issued PDFs work best. Scans are read too, more slowly.' },
     { icon: ShieldCheck, title: 'No password-protected files', text: 'Remove the password first, or the PDF can’t be opened.' },
     { icon: ScanText, title: `Only the first ${config?.maxPages ?? 12} pages`, text: 'The policy schedule is almost always there; terms pages are skipped.' },
-    { icon: Coins, title: '1 credit per PDF', text: 'Charged when reading starts. Failures on our side are refunded.' },
+    { icon: Coins, title: '1 credit per PDF', text: 'Reserved when reading starts, and returned if no usable result is produced.' },
   ];
 
   return (
@@ -386,6 +473,7 @@ function UploadPolicy() {
             </ul>
             <input ref={input} type="file" accept="application/pdf,.pdf" multiple className="hidden" onChange={(e) => { void choose(e.target.files); e.target.value = ''; }} />
           </div>
+          {count('reading') > 0 && <p className="flex items-start gap-2 rounded-xl bg-primary-50 px-4 py-3 text-[13px] text-primary-800" role="status"><Clock3 className="w-4 h-4 mt-0.5 shrink-0" />{BACKGROUND_NOTICE}</p>}
           {pickError && <div className="flex items-start gap-2 rounded-xl bg-rose-50 text-rose-700 px-4 py-3 text-[13px]" role="alert"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />{pickError}</div>}
 
         {/* Step 2: the PDFs and their readings */}
@@ -430,12 +518,13 @@ function UploadPolicy() {
                             <Link href={`/policies/${job.savedPolicyId}/edit`} className="text-[12.5px] font-semibold text-primary-700 hover:underline">Edit</Link>
                           </>
                         )}
+                        {phase === 'failed' && job?.canRetry && <button type="button" onClick={() => void retryItem(i)} className="rounded-full bg-primary-600 px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-primary-700">Retry · 1 credit</button>}
                         {phase === 'review' && job?.form && (
-                          <button type="button" onClick={() => { setOpen(open === i.key ? null : i.key); setPdfPage(1); }} className="inline-flex items-center gap-1 rounded-full bg-primary-600 px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-primary-700">
-                            {open === i.key ? 'Close' : 'Review & save'}<ChevronRight className={cn('w-4 h-4 transition-transform', open === i.key && 'rotate-90')} />
+                          <button type="button" onClick={() => { setDraftState(null); setOpen(open === i.key ? null : i.key); setPdfPage(1); }} className="inline-flex items-center gap-1 rounded-full bg-primary-600 px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-primary-700">
+                            {open === i.key ? 'Close' : job.lifecycle === 'review_in_progress' ? 'Resume review' : 'Review & save'}<ChevronRight className={cn('w-4 h-4 transition-transform', open === i.key && 'rotate-90')} />
                           </button>
                         )}
-                        {active && <button type="button" className="text-[12.5px] font-semibold text-rose-600 hover:underline" onClick={async () => patch(i.key, { job: await cancelExtraction(job!.id).catch(() => job) })}>Cancel</button>}
+                        {active && <button type="button" className="text-[12.5px] font-semibold text-rose-600 hover:underline" onClick={() => void cancelItem(i)}>Cancel</button>}
                         {(phase === 'ready' || phase === 'failed' || phase === 'review') && (
                           <button type="button" aria-label={`Remove ${i.fileName}`} className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100" onClick={() => remove(i.key)}><X className="w-4 h-4" /></button>
                         )}
@@ -483,11 +572,13 @@ function UploadPolicy() {
             <p className="flex-1">
               {count('saved') > 0 && <strong>{count('saved')} {count('saved') === 1 ? 'policy' : 'policies'} saved. </strong>}
               {count('review') > 0 && `${count('review')} ${count('review') === 1 ? 'needs' : 'need'} a quick review. `}
-              {count('failed') > 0 && `${count('failed')} could not be read${count('failed') === 1 ? '' : ''}; a failure on our side does not use a credit.`}
+              {count('failed') > 0 && `${count('failed')} could not be read; a failed reading does not use a credit.`}
             </p>
             {count('saved') > 0 && <Link href="/policies" className="font-semibold underline underline-offset-2">Go to policies</Link>}
           </div>
         )}
+
+        <ExtractionJobs hiddenIds={items.map((i) => i.jobId).filter((x): x is string => !!x)} refreshKey={refreshKey} onOpen={openJob} onChanged={() => { loadConfig(); }} />
         </div>
 
         {/* Side panel: credits and guidance */}
@@ -511,8 +602,8 @@ function UploadPolicy() {
               <span aria-hidden="true" className="absolute left-[15px] top-8 bottom-8 w-px bg-slate-200" />
               {[
                 { icon: UploadCloud, title: 'Choose PDFs', text: 'Drop one or more policy PDFs.' },
-                { icon: Clock3, title: 'AI reads them', text: 'Usually under a minute each. You can keep working.' },
-                { icon: CheckCircle2, title: 'Review & save', text: 'Saved automatically when complete; otherwise fill the few missing fields.' },
+                { icon: Clock3, title: 'AI reads them', text: 'In the background. You can safely leave this page and come back.' },
+                { icon: CheckCircle2, title: 'Review & save', text: 'Your draft is kept until you confirm and save the policy.' },
               ].map((st, n) => (
                 <li key={st.title} className="relative flex gap-3">
                   <span className={cn('relative z-[1] w-8 h-8 rounded-full flex items-center justify-center shrink-0 ring-4 ring-white', step > n + 1 ? 'bg-primary-600 text-white' : step === n + 1 ? 'bg-primary-50 text-primary-700' : 'bg-slate-100 text-slate-500')}>
@@ -546,9 +637,12 @@ function UploadPolicy() {
 
       {/* Step 3: the prefilled policy form of the opened PDF */}
       {opened?.job?.form && (
-        <div className="space-y-3">
+        <div id="policy-review" className="space-y-3 scroll-mt-24">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-slate-900 truncate">Policy from {opened.job.file.name}</h2>
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold text-slate-900 truncate">Policy from {opened.job.file.name}</h2>
+              <p className={cn('text-[12.5px]', draftState === 'failed' ? 'text-rose-700' : 'text-slate-500')} role="status">{draftState === 'saving' ? 'Saving your changes…' : draftState === 'saved' ? 'All changes saved' : draftState === 'failed' ? 'Your latest changes could not be saved. Keep this page open and try again.' : 'Your changes are saved as you work. This is a draft until you save the policy.'}</p>
+            </div>
             {opened.job.documentAvailable && <button type="button" className="lg:hidden text-xs font-semibold text-primary-700" onClick={() => setShowPdf(!showPdf)}>{showPdf ? 'Hide PDF' : 'Show PDF'}</button>}
           </div>
           {opened.job.result && opened.job.result.warnings.length > 0 && (
@@ -567,6 +661,8 @@ function UploadPolicy() {
                 key={opened.job.id}
                 idPrefix={`job-${opened.job.id}`}
                 prefill={opened.job.form}
+                draftValues={opened.job.review?.values}
+                onDraftChange={(values) => void keepDraft(opened.job!.id, values)}
                 extraction={{ jobId: opened.job.id, fileName: opened.job.file.name, pages: opened.job.pages.original }}
                 onCancel={() => setOpen(null)}
                 onShowPage={(page) => {
@@ -574,8 +670,9 @@ function UploadPolicy() {
                   setShowPdf(true);
                 }}
                 onSaved={(policy) => {
-                  setItems((list) => list.map((i) => (i.key === opened.key && i.job ? { ...i, job: { ...i.job, savedPolicyId: policy._id, form: null } } : i)));
+                  setItems((list) => list.map((i) => (i.key === opened.key && i.job ? { ...i, job: { ...i.job, savedPolicyId: policy._id, lifecycle: 'completed', form: null } } : i)));
                   setOpen(null);
+                  refreshJobs();
                   if (items.filter((i) => i.job?.status === 'COMPLETED' && !i.job.savedPolicyId).length <= 1) router.push(`/policies/${policy._id}?saved=1`);
                 }}
               />

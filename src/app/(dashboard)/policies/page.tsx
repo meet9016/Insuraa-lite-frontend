@@ -16,7 +16,8 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { FileText, Plus, Search, RefreshCw, UploadCloud, X, SlidersHorizontal, Download } from 'lucide-react';
+import { FileText, Plus, Search, RefreshCw, UploadCloud, X, SlidersHorizontal } from 'lucide-react';
+import { ExportButton } from '../../../components/ui/ExportButton';
 import api, { getErrorMessage } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
 import { InsuranceCompany, InsuranceTypeMaster, Policy } from '../../../types';
@@ -32,7 +33,7 @@ import { AssignFamilyGroupModal } from '../../../components/policies/actions/Ass
 import { FollowUpModal } from '../../../components/policies/actions/FollowUpModal';
 import { CommissionModal } from '../../../components/policies/actions/CommissionModal';
 import { listInsurers } from '../../../lib/insurers';
-import { agentLabel, downloadExport, financialYears } from '../../../lib/workflow';
+import { agentLabel, financialYears } from '../../../lib/workflow';
 import { formatCurrency, formatDate, cn } from '../../../lib/utils';
 import { fromPaise } from '../../../lib/validation';
 import { SearchSelect } from '../../../components/ui/SearchSelect';
@@ -88,7 +89,6 @@ function Policies() {
   const [meta, setMeta] = useState({ page: 1, totalPages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
   const [agents, setAgents] = useState<{ _id: string; name: string; agentCode: string | null }[]>([]);
   const [insurers, setInsurers] = useState<InsuranceCompany[]>([]);
   const [action, setAction] = useState<{ kind: PolicyAction; policy: Policy } | null>(null);
@@ -128,18 +128,6 @@ function Policies() {
     load();
   }, [load]);
 
-  const exportFile = async () => {
-    setExporting(true);
-    try {
-      const truncated = await downloadExport('/v1/app/policies/export', query, 'policies.csv');
-      toast.success(truncated ? 'Exported the first 10,000 policies. Narrow the filters to export the rest.' : `Exported ${meta.total} polic${meta.total === 1 ? 'y' : 'ies'}.`);
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not export policies.'));
-    } finally {
-      setExporting(false);
-    }
-  };
-
   const replaceRow = (p: Policy) => setRows((list) => list.map((r) => (r._id === p._id ? { ...r, ...p } : r)));
   const remove = async (p: Policy) => {
     await api.delete(`/v1/app/policies/${p._id}`);
@@ -160,7 +148,7 @@ function Policies() {
           <p className="text-[13px] text-slate-500 mt-1">{isAgent ? 'The policies assigned to you in this company.' : 'Insurance policies held by your customers.'}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={exportFile} isLoading={exporting} disabled={loading || meta.total === 0}><Download className="w-4 h-4 mr-1.5" />Export to Excel</Button>
+          {can('policies.export') && <ExportButton disabled={loading || meta.total === 0} request={{ path: '/v1/app/policies/export', params: { ...query, ...(sort.key ? { sortBy: sort.key, sortDir: sort.dir } : {}) }, fileName: 'policies.csv', label: 'Policies' }} />}
           {can('policies.create') && (
             <>
               <Link href="/policies/upload"><Button className="space-x-1.5"><UploadCloud className="w-4 h-4" /><span>Upload Policy</span></Button></Link>

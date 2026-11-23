@@ -3,18 +3,18 @@
  * platform catalogue of LEGAL insurers and their groups (e.g. HDFC Life and HDFC ERGO are two legal
  * insurers in the HDFC group).
  *
- * - Filter by group or category, search (name, legal name, alias), show inactive entries.
+ * - Filter by group or category, search (name, legal name, alias). Entries already inactive stay
+ *   listed (dimmed).
  * - Add from the catalogue (policies.create): picks the legal insurer (linked automatically), or add
  *   another company by name (linked when the name is exactly a catalogue name).
- * - settings.manage: link an entry to its legal insurer, rename, aliases, activate / deactivate
- *   (inactive entries are hidden from new policies; old policies keep them), merge a duplicate entry
- *   into another (moves its policies; refused for two different legal insurers).
+ * - settings.manage: link an entry to its legal insurer, rename, aliases, merge a
+ *   duplicate entry into another (moves its policies; Merge only appears when a valid target exists).
  * - Plans of each company: add (policies.create), remove when unused (policies.delete).
  */
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Building2, ChevronDown, ChevronRight, GitMerge, Link2, Pencil, Plus, Power, Search, Trash2 } from 'lucide-react';
+import { Building2, ChevronDown, ChevronRight, GitMerge, Info, Link2, Pencil, Plus, Trash2 } from 'lucide-react';
 import api, { getErrorMessage } from '../../../lib/api';
 import { addPlan, removeInsurer, removePlan } from '../../../lib/insurers';
 import { useAuth } from '../../../context/AuthContext';
@@ -36,6 +36,10 @@ import { TableSkeleton } from '../../../components/ui/States';
 
 type Catalog = { groups: { id: string; code: string; name: string }[]; insurers: CatalogInsurer[] };
 
+/** Entries this one can merge into: same legal insurer, or either side not matched yet. */
+const mergeTargets = (company: InsuranceCompany | null, rows: InsuranceCompany[]) =>
+  rows.filter((r) => r.id !== company?.id && (!company?.catalog || !r.catalog || r.catalog.id === company.catalog.id));
+
 export default function CompanyMasterPage() {
   const { can } = useAuth();
   const toast = useToast();
@@ -46,7 +50,7 @@ export default function CompanyMasterPage() {
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('');
   const [category, setCategory] = useState('');
-  const [showInactive, setShowInactive] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [planName, setPlanName] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState(false);
@@ -73,12 +77,11 @@ export default function CompanyMasterPage() {
     const s = search.trim().toLowerCase();
     return (rows ?? []).filter(
       (r) =>
-        (showInactive || r.active !== false) &&
         (!group || r.catalog?.group?.id === group) &&
         (!category || r.catalog?.category === category) &&
         (!s || [r.name, r.catalog?.legalName, r.catalog?.displayName, ...(r.aliases ?? [])].some((v) => v?.toLowerCase().includes(s)))
     );
-  }, [rows, search, group, category, showInactive]);
+  }, [rows, search, group, category]);
   const { sorted, sort, setSort } = useSort(shown, {
     name: (r) => r.name,
     legal: (r) => r.catalog?.legalName,
@@ -86,37 +89,28 @@ export default function CompanyMasterPage() {
     category: (r) => r.catalog?.category,
     policies: (r) => r.usage ?? 0,
   });
-  const { pageRows, pager } = usePagedRows(sorted, 25, `${search}|${group}|${category}|${showInactive}`);
+  const { pageRows, pager } = usePagedRows(sorted, 25, `${search}|${group}|${category}`);
 
-  const patch = async (r: InsuranceCompany, body: Record<string, unknown>, message: string) => {
-    try {
-      await api.patch(`/v1/app/insurers/${r.id}`, body);
-      toast.success(message);
-      load();
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not save.'));
-    }
-  };
-  const toggle = (id: string) => setOpen((s) => (s.has(id) ? (s.delete(id), new Set(s)) : new Set(s.add(id))));
+  const toggle = (id: string) =>
+    setOpen((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-[26px] sm:text-[28px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5"><Building2 className="w-6 h-6 text-primary-600" />Insurance companies</h1>
+          <div className="flex items-center gap-1.5">
+            <h1 className="text-[26px] sm:text-[28px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5"><Building2 className="w-6 h-6 text-primary-600" />Insurance companies</h1>
+            <button type="button" onClick={() => setShowHelp(true)} title="How this list works" aria-label="How this list works" className="grid h-8 w-8 place-items-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"><Info className="w-[18px] h-[18px]" /></button>
+          </div>
           <p className="text-[13px] text-slate-500 mt-1">The insurers your business works with, and their plans.</p>
         </div>
         {can('policies.create') && <Button onClick={() => setAdding(true)}><Plus className="w-4 h-4 mr-1.5" />Add insurance company</Button>}
       </div>
-
-      <Card className="p-4 text-[13px] text-slate-600 space-y-1.5">
-        <p className="font-semibold text-slate-800">How this list works</p>
-        <ul className="list-disc pl-5 space-y-1">
-          <li>Each entry is <strong>matched to one official insurer</strong> from Insuraa’s list of registered insurers. That gives it the full legal name, brand group and licence type, and makes different spellings on policy PDFs (e.g. “HDFC Life Ins. Co. Ltd.”) count as the same insurer.</li>
-          <li>Entries are added when you add them here or in the policy form, or automatically when you save a policy read from a PDF.</li>
-          <li>Open an entry to see and add its <strong>plans</strong> (e.g. Care Supreme). Two entries for the same insurer? <strong>Merge</strong> them. No longer used? <strong>Deactivate</strong> it: old policies keep it.</li>
-        </ul>
-      </Card>
 
       <Card className="p-4 flex flex-col lg:flex-row gap-3">
         <div className="relative flex-1">
@@ -130,12 +124,12 @@ export default function CompanyMasterPage() {
           <option value="">All licence types</option>
           {['Life', 'General', 'Health', 'Reinsurance'].map((c) => <option key={c}>{c}</option>)}
         </Dropdown>
-        <label className="flex items-center gap-2 text-[13px] text-slate-700"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show inactive</label>
       </Card>
 
       {error && <div role="alert" className="p-3 text-[13px] rounded-lg bg-rose-50 border border-rose-200 text-rose-700">{error}</div>}
 
-      <Card className="p-0 overflow-x-auto">
+      <Card className="p-0 overflow-hidden">
+        <div className="overflow-x-auto">
         <table className="ins-table w-full text-left text-[13px] whitespace-nowrap">
           <thead>
             <tr><SortTh className="py-3 px-4" label="Insurance company" sortKey="name" sort={sort} onSort={setSort} /><SortTh className="py-3 px-4" label="Official insurer" sortKey="legal" sort={sort} onSort={setSort} /><SortTh className="py-3 px-4" label="Group" sortKey="group" sort={sort} onSort={setSort} /><SortTh className="py-3 px-4" label="Licence type" sortKey="category" sort={sort} onSort={setSort} /><SortTh className="py-3 px-4" align="right" label="Policies" sortKey="policies" sort={sort} onSort={setSort} /><th className="py-3 px-4">Status</th><th className="py-3 px-4" /></tr>
@@ -164,8 +158,7 @@ export default function CompanyMasterPage() {
                       <div className="flex justify-end gap-1">
                         {canManage && <Button size="sm" variant="ghost" onClick={() => setLinking(r)} title="Choose the official insurer this entry is" aria-label={`Match ${r.name} to an official insurer`}><Link2 className="w-3.5 h-3.5 mr-1" />{r.catalog ? 'Change match' : 'Match'}</Button>}
                         {canManage && <Button size="sm" variant="ghost" onClick={() => setEditing(r)} title="Rename or add other names" aria-label={`Edit ${r.name}`}><Pencil className="w-3.5 h-3.5" /></Button>}
-                        {canManage && <Button size="sm" variant="ghost" onClick={() => patch(r, { active: r.active === false }, r.active === false ? `${r.name} is active.` : `${r.name} is inactive.`)} title={r.active === false ? 'Activate: show it for new policies again' : 'Deactivate: hide it from new policies (old policies keep it)'} aria-label={`${r.active === false ? 'Activate' : 'Deactivate'} ${r.name}`}><Power className="w-3.5 h-3.5" /></Button>}
-                        {canManage && <Button size="sm" variant="ghost" onClick={() => setMerging(r)} title="Merge a duplicate into another entry" aria-label={`Merge ${r.name}`}><GitMerge className="w-3.5 h-3.5" /></Button>}
+                        {canManage && mergeTargets(r, rows).length > 0 && <Button size="sm" variant="ghost" onClick={() => setMerging(r)} title="Merge a duplicate into another entry" aria-label={`Merge ${r.name}`}><GitMerge className="w-3.5 h-3.5" /></Button>}
                         {can('policies.delete') && !r.usage && <Button size="sm" variant="ghost" className="text-rose-700" onClick={() => setRemoving(r)} title="Remove (only when no policy uses it)" aria-label={`Remove ${r.name}`}><Trash2 className="w-3.5 h-3.5" /></Button>}
                       </div>
                     </td>
@@ -196,8 +189,18 @@ export default function CompanyMasterPage() {
             )}
           </tbody>
         </table>
+        </div>
+        <Pagination {...pager} pageSizeOptions={[25, 50, 100]} itemLabel={shown.length === 1 ? 'insurance company' : 'insurance companies'} className="border-t border-slate-900/[0.06] px-4 py-3" />
       </Card>
-      <Pagination {...pager} pageSizeOptions={[25, 50, 100]} itemLabel={shown.length === 1 ? 'insurance company' : 'insurance companies'} />
+
+      <Modal isOpen={showHelp} onClose={() => setShowHelp(false)} title="How this list works" footer={<Button variant="outline" onClick={() => setShowHelp(false)}>Close</Button>}>
+        <ul className="list-disc pl-5 space-y-2 text-[13.5px] text-slate-700">
+          <li>Each entry is <strong>matched to one official insurer</strong> from Insuraa’s list of registered insurers. That gives it the full legal name, brand group and licence type, and makes different spellings on policy PDFs (e.g. “HDFC Life Ins. Co. Ltd.”) count as the same insurer.</li>
+          <li>Entries are added when you add them here or in the policy form, or automatically when you save a policy read from a PDF.</li>
+          <li>Click a company name to see and add its <strong>plans</strong> (e.g. Care Supreme).</li>
+          <li>Two entries for the same insurer? <strong>Merge</strong> them. The merge button appears only when a company has a possible duplicate.</li>
+        </ul>
+      </Modal>
 
       <AddInsurerModal isOpen={adding} catalog={catalog} onClose={() => setAdding(false)} onAdded={(name) => { setAdding(false); toast.success(`${name} is in your list.`); load(); }} />
       <LinkModal company={linking} catalog={catalog} onClose={() => setLinking(null)} onLinked={() => { setLinking(null); toast.success('Matched to the official insurer.'); load(); }} />
@@ -354,7 +357,7 @@ const MergeModal = ({ company, rows, onClose, onMerged }: { company: InsuranceCo
     setInto('');
     setError(null);
   }, [company]);
-  const others = rows.filter((r) => r.id !== company?.id && (!company?.catalog || !r.catalog || r.catalog.id === company.catalog.id));
+  const others = mergeTargets(company, rows);
   const merge = async () => {
     if (!company || !into) return;
     setBusy(true);
@@ -371,16 +374,10 @@ const MergeModal = ({ company, rows, onClose, onMerged }: { company: InsuranceCo
     <Modal isOpen={!!company} onClose={onClose} busy={busy} title={`Merge “${company?.name}” into…`} description="Its policies and plans move to the entry you choose, its name becomes an alias there, and it is removed. Entries of different legal insurers can't be merged."
       footer={<><Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button><Button variant="danger" onClick={merge} isLoading={busy} disabled={!into}>Merge</Button></>}>
       <div className="space-y-3">
-        {others.length === 0 ? (
-          <p className="p-3 rounded-lg bg-slate-100 text-slate-600 text-[13px]">
-            No other entry can take its place: every other entry is linked to a different legal insurer{company?.catalog ? ` than ${company.catalog.legalName}` : ''}. There is no duplicate to merge.
-          </p>
-        ) : (
-          <Dropdown aria-label="Merge into" value={into} onChange={(e) => setInto(e.target.value)} className={`${control} w-full`}>
-            <option value="">Choose the entry to keep…</option>
-            {others.map((r) => <option key={r.id} value={r.id}>{r.name}{r.catalog ? ` — ${r.catalog.legalName}` : ''}</option>)}
-          </Dropdown>
-        )}
+        <Dropdown aria-label="Merge into" value={into} onChange={(e) => setInto(e.target.value)} className={`${control} w-full`}>
+          <option value="">Choose the entry to keep…</option>
+          {others.map((r) => <option key={r.id} value={r.id}>{r.name}{r.catalog ? ` — ${r.catalog.legalName}` : ''}</option>)}
+        </Dropdown>
         {error && <p role="alert" className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[13px]">{error}</p>}
       </div>
     </Modal>

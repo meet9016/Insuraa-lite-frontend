@@ -191,7 +191,7 @@ export default function RegisterPage() {
               <Input label="Full Name *" icon={User} placeholder="Asha Shah" error={errors.fullName?.message} {...register('fullName')} />
               <Input label="Company Name *" icon={Building2} placeholder="Shah Insurance Brokers" error={errors.companyName?.message} {...register('companyName')} />
               <Input label="Email *" icon={Mail} type="email" placeholder="you@company.in" error={errors.email?.message} {...register('email')} />
-              <Input label="Mobile Number *" icon={Phone} type="tel" placeholder="9876543210" error={errors.phone?.message} {...register('phone')} />
+              <Input label="Mobile Number *" icon={Phone} type="tel" format="mobile" placeholder="9876543210" error={errors.phone?.message} {...register('phone')} />
               <Input label="Password *" icon={Lock} type="password" placeholder="At least 8 characters" error={errors.password?.message} {...register('password')} />
               <p className="text-[12px] text-slate-500 -mt-2">Already have an Insuraa account with this email? Your existing password stays the same; confirm the email to add the company to your account.</p>
               <Input label="GST Number" optional icon={FileText} placeholder="27ABCDE1234F1Z5" error={errors.gstNumber?.message} {...register('gstNumber')} />
@@ -199,7 +199,7 @@ export default function RegisterPage() {
             <Input label="Company Address *" icon={MapPin} placeholder="Building, street" error={errors.address?.line1?.message} {...register('address.line1')} />
             <Input label="Address Line 2" optional placeholder="Area, landmark" error={errors.address?.line2?.message} {...register('address.line2')} />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Input label="Pincode *" icon={MapPin} inputMode="numeric" placeholder="400001" error={errors.address?.pincode?.message} helperText={pinHint ?? undefined} {...register('address.pincode')} />
+              <Input label="Pincode *" icon={MapPin} format="pincode" placeholder="400001" error={errors.address?.pincode?.message} helperText={pinHint ?? undefined} {...register('address.pincode')} />
               <Input label="City *" error={errors.address?.city?.message} {...register('address.city')} />
               <Input label="State *" error={errors.address?.state?.message} {...register('address.state')} />
             </div>

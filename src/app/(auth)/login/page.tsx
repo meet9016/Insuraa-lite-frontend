@@ -141,9 +141,8 @@ export default function LoginPage() {
             {...register('password')}
           />
 
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-400">Signed in per device; each tab keeps its own workspace.</span>
-            <Link href="/forgot-password" className="font-semibold text-primary-600 hover:text-primary-700">
+          <div className="flex justify-end text-xs">
+            <Link href="/forgot-password" className="whitespace-nowrap font-semibold text-primary-600 hover:text-primary-700">
               Forgot password?
             </Link>
           </div>
@@ -151,6 +150,8 @@ export default function LoginPage() {
           <Button type="submit" variant="primary" size="md" isLoading={isSubmitting} className="w-full">
             Sign In to Dashboard
           </Button>
+
+          <p className="text-center text-xs text-slate-400">Signed in per device; each tab keeps its own workspace.</p>
         </form>
 
 

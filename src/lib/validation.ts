@@ -2,7 +2,48 @@
  * Zod schemas and form types for login, registration, policies, invitations
  * and password reset (used with react-hook-form), plus rupee/paise helpers.
  */
+import type React from 'react';
 import { z } from 'zod';
+
+/** The field rules every form shares (the backend's are in core/validation/fields.ts). */
+export const EMAIL_RX = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[A-Za-z]{2,}$/;
+export const isEmail = (v: string) => EMAIL_RX.test(v.trim());
+
+/** 10-digit Indian mobile number from what was typed (+91 / 0 prefixes and spaces removed), or null. */
+export const indianMobile = (v: string): string | null => {
+  if (!/^[\d+\s-]+$/.test(v.trim())) return null;
+  const d = v.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
+  return /^[6-9]\d{9}$/.test(d) ? d : null;
+};
+/** A full Indian mobile, or one masked as printed on a policy PDF (XXXXXX5365, at least 4 digits shown). */
+export const isMobileOrMasked = (v: string) => {
+  const value = v.trim();
+  if (/[x*]/i.test(value)) return /^[0-9xX*+\-\s]{6,20}$/.test(value) && value.replace(/\D/g, '').length >= 4;
+  return indianMobile(value) !== null;
+};
+
+export type FieldFormat = 'mobile' | 'mobileMasked' | 'pincode' | 'pan' | 'aadhaar';
+
+const mobileDigitsOnly = (v: string) => {
+  const d = v.replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) return d.slice(2);
+  if (d.length === 11 && d.startsWith('0')) return d.slice(1);
+  return d.slice(0, 10);
+};
+
+/** For each format: what may be typed, when it is complete, and the message when it isn't. */
+export const FIELD_FORMATS: Record<FieldFormat, { clean: (v: string) => string; valid: (v: string) => boolean; message: string; inputMode: 'numeric' | 'tel' | 'text' }> = {
+  mobile: { clean: mobileDigitsOnly, valid: (v) => indianMobile(v) !== null, message: 'Enter a valid 10-digit mobile number.', inputMode: 'numeric' },
+  mobileMasked: { clean: (v) => (/[x*]/i.test(v) ? v.replace(/[^0-9xX*]/g, '').slice(0, 12) : mobileDigitsOnly(v)), valid: isMobileOrMasked, message: 'Enter a valid 10-digit mobile number.', inputMode: 'tel' },
+  pincode: { clean: (v) => v.replace(/\D/g, '').slice(0, 6), valid: (v) => /^[1-9]\d{5}$/.test(v.trim()), message: 'Enter a valid 6-digit pincode.', inputMode: 'numeric' },
+  pan: { clean: (v) => v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10), valid: (v) => /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(v.trim().toUpperCase()), message: 'Enter a valid PAN, e.g. ABCDE1234F.', inputMode: 'text' },
+  aadhaar: { clean: (v) => v.replace(/\D/g, '').slice(0, 12), valid: (v) => /^\d{12}$/.test(v.replace(/\s/g, '')), message: 'Enter the 12-digit Aadhaar number.', inputMode: 'numeric' },
+};
+
+/** Number fields in this app are never negative: stops -, + and e being typed. */
+export const blockNumberKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
+};
 
 export const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -60,14 +101,14 @@ export type PolicyFormData = z.infer<typeof policySchema>;
 
 export const inviteSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
-  role: z.enum(['admin', 'manager', 'staff', 'viewer']),
+  role: z.enum(['admin', 'staff', 'agent']),
 });
 
 export type InviteFormData = z.infer<typeof inviteSchema>;
 
 export const resetPasswordSchema = z
   .object({
-    newPassword: z.string().min(8, 'Password must be at least 8 characters'),
+    newPassword: z.string().min(8, 'Password must be at least 8 characters').max(128, 'Password must be at most 128 characters'),
     confirm: z.string(),
   })
   .refine((v) => v.newPassword === v.confirm, { message: 'Passwords do not match', path: ['confirm'] });

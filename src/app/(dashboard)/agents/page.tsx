@@ -324,7 +324,7 @@ export default function AgentsPage() {
             {invites.map((i) => (
               <li key={i.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="flex items-center gap-2"><Mail className="w-4 h-4 text-slate-500" />{i.email}</span>
-                <span className="text-slate-500">expires {formatDate(i.expiresAt)} · <Link href="/team" className="text-primary-700 hover:underline">resend or revoke in Team</Link></span>
+                <span className="text-slate-500">expires {formatDate(i.expiresAt)} · <Link href="/team" className="text-primary-700 hover:underline">resend or revoke in Staff and team</Link></span>
               </li>
             ))}
           </ul>
