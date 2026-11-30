@@ -60,7 +60,7 @@ const ThemePill = () => {
 /** The lockup shown at the top of every auth card. */
 export const AuthBrand = () => (
   <div className="flex justify-center">
-    <BrandLockup size={38} />
+    <BrandLockup size={38} label="Lite" priority />
   </div>
 );
 
@@ -92,7 +92,7 @@ export const AuthShell = ({ children }: { children: React.ReactNode }) => (
 
     <header className="relative z-10 flex items-center justify-between gap-3 px-5 pt-5 sm:px-10 sm:pt-7">
       <Link href="/" aria-label="Insuraa Lite home" className="hidden lg:inline-flex">
-        <BrandLockup size={44} />
+        <BrandLockup size={44} label="Lite" priority />
       </Link>
       <span className="lg:hidden" />
       <ThemePill />

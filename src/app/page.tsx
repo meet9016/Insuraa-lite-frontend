@@ -43,8 +43,8 @@ import {
 import { useAuth } from '../context/AuthContext';
 
 // Import images from src/images
-import logoImg from '@/images/logo.png';
-import whiteLogoImg from '@/images/white_logo.png';
+import logoImg from '@/images/brand/insuraa-logo.png';
+import whiteLogoImg from '@/images/brand/insuraa-logo-white.png';
 import heroImg from '@/images/hero_img.png';
 import getInTouchImg from '@/images/get_in_touch.png';
 import footerBalloonsImg from '@/images/footer_imgs.png';

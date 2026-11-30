@@ -188,6 +188,7 @@ export default function StaffAndTeamPage() {
                   <td className="py-3 px-4">
                     <Badge variant={i.status === 'EXPIRED' ? 'danger' : 'info'}>{i.status === 'EXPIRED' ? 'Expired' : 'Pending'}</Badge>
                     {i.emailStatus === 'FAILED' && <span className="ml-2 text-rose-600">email not delivered</span>}
+                    {i.emailStatus === 'QUEUED' && <span className="ml-2 text-slate-500">email sending…</span>}
                   </td>
                   <td className="py-3 px-4 text-slate-500">expires {formatDate(i.expiresAt)}</td>
                   <td className="py-3 px-4 text-right space-x-3 whitespace-nowrap">

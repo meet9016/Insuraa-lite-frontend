@@ -18,7 +18,7 @@ export interface AppInvitation {
   language: InvitationLanguage;
   status: InvitationStatus;
   expiresAt: string;
-  deliveryStatus: 'SENT' | 'FAILED' | 'SKIPPED';
+  deliveryStatus: 'QUEUED' | 'SENT' | 'FAILED' | 'SKIPPED';
   createdAt: string;
   acceptedAt: string | null;
   revokedAt: string | null;

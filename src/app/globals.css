@@ -670,3 +670,8 @@ html[data-theme-switching] *::after {
     animation: none !important;
   }
 }
+
+/* Insuraa logo: the colour logo in the light theme, the white-wordmark logo in the dark theme (BrandLockup). */
+.ins-logo-dark { display: none; }
+[data-theme='dark'] .ins-logo-light { display: none; }
+[data-theme='dark'] .ins-logo-dark { display: block; }

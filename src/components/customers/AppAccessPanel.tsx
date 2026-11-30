@@ -134,7 +134,7 @@ export function AppAccessPanel({ customerId, customerName }: { customerId: strin
           <ul className="mt-2 divide-y divide-slate-900/[0.06]">
             {data.invitations.map((i) => (
               <li key={i.id} className="py-1.5 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-slate-600">{formatDate(i.createdAt)} · {languageLabel(i.language)}{i.deliveryStatus === 'FAILED' ? ' · email not delivered' : ''}</span>
+                <span className="text-slate-600">{formatDate(i.createdAt)} · {languageLabel(i.language)}{i.deliveryStatus === 'FAILED' ? ' · email not delivered' : i.deliveryStatus === 'QUEUED' ? ' · email sending…' : ''}</span>
                 <Badge variant={INVITATION_STATUS_LABELS[i.status].variant}>{INVITATION_STATUS_LABELS[i.status].label}</Badge>
               </li>
             ))}

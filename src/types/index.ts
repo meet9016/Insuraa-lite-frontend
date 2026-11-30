@@ -394,7 +394,8 @@ export interface Invitation {
   role: TenantRole;
   status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED' | 'REVOKED';
   expiresAt: string;
-  emailStatus: 'SENT' | 'FAILED' | 'SKIPPED';
+  /** QUEUED: accepted for delivery, the email worker sends it shortly. */
+  emailStatus: 'QUEUED' | 'SENT' | 'FAILED' | 'SKIPPED';
   sendCount: number;
   createdAt: string;
   acceptedAt: string | null;

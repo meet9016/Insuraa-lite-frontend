@@ -1,37 +1,47 @@
 /**
- * Brand artwork drawn as SVG (sharp at any size, no image files, same in light and dark):
- *   BrandMark       the shield-with-check mark used by the sign-in screens.
- *   BrandLockup     mark + "Insuraa Lite" wordmark.
+ * Brand artwork.
+ *   BrandMark       the green double arrow from the Insuraa logo (square spots, e.g. on the navy wave).
+ *   BrandLockup     the real Insuraa logo (+ an optional product label such as "Lite" / "Admin").
+ *                   Colour logo in the light theme, white-wordmark logo in the dark theme or on dark art.
  *   AuthIllustration  shield in front of an insurance policy document, with an orbit ring.
- * Colours are the teal brand ramp plus a deep navy, fixed so the artwork looks the same in both themes.
+ * Logo files come from the brand kit (brand/generate_brand_assets.py), cut from the one real logo;
+ * never redraw the logo here.
  */
 import React, { useId } from 'react';
+import Image from 'next/image';
+import logo from '@/images/brand/insuraa-logo.png';
+import logoWhite from '@/images/brand/insuraa-logo-white.png';
+import mark from '@/images/brand/insuraa-mark.png';
 
-export const BrandMark = ({ size = 40, className = '' }: { size?: number; className?: string }) => {
-  const id = useId().replace(/:/g, '');
+export const BrandMark = ({ size = 40, className = '' }: { size?: number; className?: string }) => (
+  <Image src={mark} alt="" aria-hidden="true" width={size} height={size} className={className} />
+);
+
+/**
+ * The Insuraa logo. `size` is the logo height in px. `tone`: auto follows the theme (data-theme),
+ * white forces the white wordmark (for teal/navy backgrounds).
+ */
+export const BrandLockup = ({ size = 40, label, tone = 'auto', className = '', priority = false }: { size?: number; label?: string; tone?: 'auto' | 'white'; className?: string; priority?: boolean }) => {
+  const h = Math.round(size * 0.82);
+  const w = Math.round((h * logo.width) / logo.height);
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
-      <defs>
-        <linearGradient id={`${id}g`} x1="8" y1="4" x2="40" y2="44" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#3cc2b5" />
-          <stop offset="1" stopColor="#0b6f69" />
-        </linearGradient>
-      </defs>
-      <path d="M24 3.5 41 9.6v12.6c0 10.6-7 19.4-17 22.8-10-3.4-17-12.2-17-22.8V9.6L24 3.5Z" fill={`url(#${id}g)`} />
-      <path d="M24 3.5v41.5c-10-3.4-17-12.2-17-22.8V9.6L24 3.5Z" fill="#fff" fillOpacity=".12" />
-      <path d="m15.5 24.2 6 6 11.3-12.4" stroke="#fff" strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <span className={`inline-flex items-center gap-2 ${className}`}>
+      {tone === 'white' ? (
+        <Image src={logoWhite} alt="Insuraa" width={w} height={h} priority={priority} />
+      ) : (
+        <>
+          <Image src={logo} alt="Insuraa" width={w} height={h} priority={priority} className="ins-logo-light" />
+          <Image src={logoWhite} alt="Insuraa" width={w} height={h} priority={priority} className="ins-logo-dark" />
+        </>
+      )}
+      {label && (
+        <span className="mt-[2px] rounded-full bg-primary-50 px-1.5 py-0.5 text-[12px] font-bold leading-none text-primary-700" style={{ fontSize: Math.max(11, Math.round(size * 0.3)) }}>
+          {label}
+        </span>
+      )}
+    </span>
   );
 };
-
-export const BrandLockup = ({ size = 40, className = '' }: { size?: number; className?: string }) => (
-  <span className={`inline-flex items-center gap-2.5 ${className}`}>
-    <BrandMark size={size} />
-    <span className="font-semibold tracking-tight text-slate-900" style={{ fontSize: Math.round(size * 0.58) }}>
-      Insuraa <span className="text-primary-600">Lite</span>
-    </span>
-  </span>
-);
 
 export const AuthIllustration = ({ className = '' }: { className?: string }) => {
   const id = useId().replace(/:/g, '');
