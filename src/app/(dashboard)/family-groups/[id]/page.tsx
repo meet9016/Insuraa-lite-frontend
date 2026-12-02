@@ -27,6 +27,7 @@ import { Badge, StatusBadge } from '../../../../components/ui/Badge';
 import { Modal } from '../../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
 import { useToast } from '../../../../components/ui/Toast';
+import { EditGroupModal } from '../../../../components/crm/GroupPanel';
 import { GroupFields, GroupValues, MemberModal, checkGroup, groupBody } from '../../../../components/familyGroups/FamilyGroupForms';
 
 export default function FamilyGroupPage() {
@@ -35,6 +36,7 @@ export default function FamilyGroupPage() {
   const { can } = useAuth();
   const toast = useToast();
   const canManage = can('familyGroups.manage');
+  const [editingCode, setEditingCode] = useState(false);
   const [group, setGroup] = useState<FamilyGroup | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -118,7 +120,7 @@ export default function FamilyGroupPage() {
       <Link href="/family-groups" className="inline-flex items-center text-[13px] text-slate-600 hover:text-slate-900"><ArrowLeft className="w-4 h-4 mr-1" />Family groups</Link>
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5"><Home className="w-6 h-6 text-primary-600" />{group.name}</h1>
+          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5"><Home className="w-6 h-6 text-primary-600" />{group.name}<span title="Group code" className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[14px] font-semibold text-slate-700">{group.code}</span>{canManage && <button type="button" onClick={() => setEditingCode(true)} className="rounded-md text-[13px] font-semibold text-primary-700 hover:underline">Edit code and type</button>}</h1>
           <p className="text-[13px] text-slate-500 mt-1">{group.members.length} member{group.members.length === 1 ? '' : 's'} · {(group.policies ?? []).length} polic{(group.policies ?? []).length === 1 ? 'y' : 'ies'} · created {formatDate(group.createdAt)}</p>
         </div>
         {canManage && (
@@ -189,7 +191,7 @@ export default function FamilyGroupPage() {
                   <td className="py-3 px-4">{m.dateOfBirth ? `${formatDate(m.dateOfBirth)} (${ageFrom(m.dateOfBirth.slice(0, 10)) ?? '—'} yrs)` : '—'}</td>
                   <td className="py-3 px-4">{m.mobile || '—'}</td>
                   <td className="py-3 px-4">{m.email || '—'}</td>
-                  <td className="py-3 px-4">{m.customer ? m.customer.name : '—'}</td>
+                  <td className="py-3 px-4">{m.customer ? <Link href={`/customers/${m.customer._id}`} className="font-semibold text-primary-700 hover:underline">{m.customer.name}<span className="block font-mono text-[12px] font-normal text-slate-500">{m.customer.code}</span></Link> : '—'}</td>
                   {canManage && (
                     <td className="py-3 px-4">
                       <span className="inline-flex gap-1.5">
@@ -241,6 +243,7 @@ export default function FamilyGroupPage() {
         </table>
       </Card>
 
+      {editingCode && <EditGroupModal group={group} onClose={() => setEditingCode(false)} onSaved={load} />}
       {member && <MemberModal groupId={group._id} member={member === 'new' ? null : member} initial={member === 'new' ? initial : undefined} onClose={() => setMember(null)} onSaved={(g) => { changed(g as FamilyGroup); toast.success(member === 'new' ? 'Member added.' : 'Member saved.'); }} />}
 
       <Modal isOpen={editing} onClose={() => setEditing(false)} busy={saving} size="lg" title="Edit family group"

@@ -33,6 +33,7 @@ const PAGES: [RegExp, string][] = [
   [/^\/insurers/, 'Insurance companies'],
   [/^\/agents\/[^/]+/, 'Agent'],
   [/^\/agents/, 'Agents'],
+  [/^\/premium-calendar/, 'Premium Calendar'],
   [/^\/follow-ups/, 'Follow-ups'],
   [/^\/family-groups\/[^/]+/, 'Family group'],
   [/^\/family-groups/, 'Family groups'],

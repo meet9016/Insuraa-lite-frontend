@@ -407,6 +407,12 @@ export default function HomePage() {
             ) : (
               <>
                 <Link
+                  href="/customer/login"
+                  className="hidden sm:inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-900 rounded-xl transition-all"
+                >
+                  <span>Customer Login</span>
+                </Link>
+                <Link
                   href="/login"
                   className="inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-semibold text-[rgb(var(--mkt-indigo))] bg-[var(--mkt-indigo-50)] hover:bg-[var(--mkt-indigo-100)] border border-[var(--mkt-indigo-100)] rounded-xl transition-all shadow-sm"
                 >
@@ -1858,6 +1864,9 @@ export default function HomePage() {
                 >
                   <span>Login to Agency Portal</span>
                   <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <Link href="/customer/login" className="mt-3 block text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition-colors">
+                  Insurance customer? Sign in here →
                 </Link>
               </div>
             </div>

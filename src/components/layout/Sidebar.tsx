@@ -3,7 +3,7 @@
  *
  * Layout, top to bottom:
  *   brand ·
- *   Menu (Dashboard, My Policies → All Policies / Upload Policy, Follow-ups, Commissions, Reports, Customer Book,
+ *   Menu (Dashboard, My Policies → All Policies / Upload Policy, Premium Calendar, Follow-ups, Commissions, Reports, Customer Book,
  *   Family groups) ·
  *   Workspace (Agents, Insurance companies, Staff and team, Billing, Settings) ·
  *   footer: the user's name and role, theme switch and sign out.
@@ -15,7 +15,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Users, UserCog, FileText, CreditCard, Settings, LogOut, LayoutDashboard, ChevronDown, UploadCloud, Files, X, CalendarClock, IndianRupee, Home, BadgeCheck, Building2, BarChart3, Inbox } from 'lucide-react';
+import { Users, UserCog, FileText, CreditCard, Settings, LogOut, LayoutDashboard, ChevronDown, UploadCloud, Files, X, CalendarClock, CalendarDays, IndianRupee, Home, BadgeCheck, Building2, BarChart3, Inbox } from 'lucide-react';
 import { BrandLockup } from '../brand/BrandArt';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/utils';
@@ -43,6 +43,7 @@ const MENU: Item[] = [
       { name: 'Upload Policy', href: '/policies/upload', icon: UploadCloud, permission: 'policies.create', exact: true },
     ],
   },
+  { name: 'Premium Calendar', href: '/premium-calendar', icon: CalendarDays, permission: 'policies.read' },
   { name: 'Follow-ups', href: '/follow-ups', icon: CalendarClock, permission: 'followups.read' },
   { name: 'Commissions', href: '/commissions', icon: IndianRupee, permission: 'commissions.read' },
   { name: 'Reports', href: '/reports', icon: BarChart3, permission: 'policies.read' },

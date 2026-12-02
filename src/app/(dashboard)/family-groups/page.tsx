@@ -228,6 +228,7 @@ function FamilyGroups() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate text-[15px] font-semibold text-slate-900">{g.name}</p>
+                  <p className="flex items-center gap-1.5 text-[12px] text-slate-500"><span className="rounded-md bg-slate-100 px-1.5 font-mono font-semibold text-slate-700">{g.code}</span>{g.groupType ?? 'Family'}</p>
                   <p className="text-[12.5px] text-slate-500">{g.primaryContactName || 'No primary contact'}{g.primaryContactMobile ? ` · ${g.primaryContactMobile}` : ''}</p>
                 </div>
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-50 text-primary-700"><Home className="w-5 h-5" /></span>
@@ -250,7 +251,7 @@ function FamilyGroups() {
             <tbody>
               {rows.map((g) => (
                 <tr key={g._id} className="hover:bg-slate-100/60">
-                  <td className="py-3 px-4"><Link href={`/family-groups/${g._id}`} className="font-semibold text-slate-900 hover:underline">{g.name}</Link></td>
+                  <td className="py-3 px-4"><Link href={`/family-groups/${g._id}`} className="font-semibold text-slate-900 hover:underline">{g.name}</Link><span className="block font-mono text-[12px] text-slate-500">{g.code}</span></td>
                   <td className="py-3 px-4 text-slate-700">{g.primaryContactName || '—'}</td>
                   <td className="py-3 px-4 text-slate-700">{g.primaryContactMobile || '—'}</td>
                   <td className="py-3 px-4 text-right tabular-nums">{g.memberCount ?? g.members.length}</td>

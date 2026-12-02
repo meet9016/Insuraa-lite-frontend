@@ -18,6 +18,7 @@ const PAGE_PERMISSIONS: [RegExp, Permission][] = [
   [/^\/policies\/(new|upload)(\/|$)/, 'policies.create'],
   [/^\/policies\/[^/]+\/edit(\/|$)/, 'policies.update'],
   [/^\/policies(\/|$)/, 'policies.read'],
+  [/^\/premium-calendar(\/|$)/, 'policies.read'],
   [/^\/follow-ups(\/|$)/, 'followups.read'],
   [/^\/commissions(\/|$)/, 'commissions.read'],
   [/^\/customers(\/|$)/, 'customers.read'],

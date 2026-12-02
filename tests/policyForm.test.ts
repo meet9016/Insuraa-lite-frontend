@@ -95,7 +95,8 @@ test('request: fields that do not apply to the type are not sent; amounts in pai
   assert.ok(!('odPremiumPaise' in body) && !('premiumTermYears' in body), 'Motor / Life fields not sent for Health');
   assert.deepEqual(body.details, { health_cover_type: 'Single', insured_members: 'Sample Holder' });
   f.type = 'Motor';
-  f.details = { vehicle_value_idv: '350000', registration_number: ' GJ01AB1234 ' };
+  f.sumInsured = '350000'; // a vehicle's IDV follows the sum insured
+  f.details = { vehicle_value_idv: '300000', registration_number: ' GJ01AB1234 ' };
   const motor = toPolicyRequest(f, 'cust1');
   assert.equal(motor.odPremiumPaise, 10000);
   assert.deepEqual(motor.details, { vehicle_value_idv: 350000, registration_number: 'GJ01AB1234' });

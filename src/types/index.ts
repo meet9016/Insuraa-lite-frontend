@@ -142,6 +142,8 @@ export type CustomerStatus = 'Lead' | 'Active' | 'Inactive';
 
 export interface Customer {
   _id: string;
+  /** Customer id shown to people (CUS-1001). */
+  code?: string;
   name: string;
   /** Optional (policy PDFs often mask it). */
   email?: string;
@@ -205,7 +207,7 @@ export interface Policy {
   _id: string;
   policyNumber: string;
   customerId: string;
-  customer?: { _id: string; name: string; email?: string; phone?: string } | null;
+  customer?: { _id: string; name: string; code?: string | null; email?: string; phone?: string } | null;
   type: PolicyType;
   insurer: string;
   planName?: string;
@@ -254,8 +256,12 @@ export interface Policy {
   /** The company's own agent the policy is assigned to (set with POST /policies/:id/agent). */
   agentId?: string | null;
   agent?: AgentRef | null;
+  /** Not Life: the total premium is paid in instalments, by premiumFrequency. */
+  payInInstalments?: boolean;
   familyGroupId?: string | null;
-  familyGroup?: { _id: string; name: string } | null;
+  familyGroup?: { _id: string; name: string; code: string | null } | null;
+  /** Policy details only: the policyholder's own group, when the policy has none. */
+  customerGroup?: { _id: string; name: string; code: string | null } | null;
   /** Policy details only: who had the policy before and after each agent change. */
   agentHistory?: { at: string; by: { _id: string; name: string } | null; from: string | null; fromName: string | null; to: string | null; toName: string | null }[];
   details?: Record<string, string | number> | null;
@@ -620,7 +626,10 @@ export const FOLLOW_UP_PRIORITIES = ['Low', 'Normal', 'High'] as const;
 export type FollowUpPriority = (typeof FOLLOW_UP_PRIORITIES)[number];
 export interface FollowUp {
   _id: string;
-  policyId: string;
+  policyId: string | null;
+  customerId?: string | null;
+  /** Set when it is about a customer, not one of their policies. */
+  customer?: { _id: string; name: string; phone?: string } | null;
   dueAt: string;
   type?: FollowUpType;
   priority?: FollowUpPriority;
@@ -654,11 +663,18 @@ export interface FamilyMember {
   email?: string | null;
   customerId?: string | null;
   notes?: string | null;
-  customer?: { _id: string; name: string; phone?: string; email?: string | null } | null;
+  customer?: { _id: string; name: string; code?: string | null; phone?: string; email?: string | null } | null;
+  /** Group details only: this member's policies. */
+  stats?: import('../lib/crm').PortfolioFigures | null;
 }
 
 export interface FamilyGroup {
   _id: string;
+  /** Group code (GRP-1001). */
+  code?: string;
+  groupType?: import('../lib/crm').GroupType;
+  /** Group details only: the members' policies and renewals together. */
+  combined?: import('../lib/crm').PortfolioFigures & { renewals: import('../lib/crm').RenewalRow[] };
   name: string;
   primaryContactName?: string | null;
   primaryContactMobile?: string | null;
@@ -885,7 +901,12 @@ export interface BookCustomer {
   overdue: number;
   agents: { _id: string; name: string }[];
   owner: string | null;
-  family: { _id: string; name: string } | null;
+  family: { _id: string; name: string; code: string | null } | null;
+  code: string | null;
+  status: CustomerStatus;
+  /** Another customer has the same name. */
+  sameName: boolean;
+  lastActivity: string;
   createdAt: string;
 }
 
@@ -896,6 +917,10 @@ export interface DuplicateCandidate {
   email: string | null;
   confidence: 'High' | 'Medium' | 'Low';
   reasons: string[];
+  code: string | null;
+  group: { _id: string; name: string; code: string | null } | null;
+  agent: string | null;
+  policies: string[];
 }
 
 export interface PortalLinkInfo {
@@ -915,7 +940,23 @@ export interface PortalLinkInfo {
 export interface CustomerProfile {
   customer: Customer & { reachable: boolean; owner: string | null; canRename: boolean };
   totals: { policies: number; livePolicies: number; premiumPaise: number; insurers: string[] };
+  metrics: {
+    policies: number;
+    active: number;
+    expiredOrLapsed: number;
+    upcomingRenewals: number;
+    overdueRenewals: number;
+    activePremiumPaise: number;
+    nextRenewal: import('../lib/crm').RenewalRow | null;
+    nextPremiumDue: import('../lib/crm').RenewalRow | null;
+    lastInteraction: string | null;
+    premium: { tracked: boolean; outstandingPaise: number; receivedPaise: number };
+  };
+  renewalItems: import('../lib/crm').RenewalRow[];
+  reminders: { noteId: string; dueAt: string; content: string; type: string }[];
   policies: {
+    premiumFrequency: PremiumFrequency;
+    paymentMode: string | null;
     _id: string;
     policyNumber: string;
     type: PolicyType;
@@ -934,8 +975,8 @@ export interface CustomerProfile {
   }[];
   renewals: { policyNumber: string; insurer: string; startDate: string; endDate: string; status: PolicyStatus }[];
   insuredPersons: { name: string; relationships: string[]; policies: string[] }[];
-  families: { _id: string; name: string; relationship: string | null; members: { name: string; relationship: string }[] }[];
-  followUps: { _id: string; dueAt: string; status: FollowUpStatus; effectiveStatus: FollowUpStatus | 'Overdue'; type?: FollowUpType; notes: string | null; outcome: string | null; policyNumber: string | null }[];
+  families: { _id: string; name: string; code: string | null; groupType: string; relationship: string | null; members: { name: string; relationship: string }[] }[];
+  followUps: { _id: string; policyId: string | null; priority?: FollowUpPriority; dueAt: string; status: FollowUpStatus; effectiveStatus: FollowUpStatus | 'Overdue'; type?: FollowUpType; notes: string | null; outcome: string | null; policyNumber: string | null }[];
   duplicates: DuplicateCandidate[];
   portalLinks: PortalLinkInfo[];
 }

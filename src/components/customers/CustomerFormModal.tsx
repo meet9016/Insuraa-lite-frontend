@@ -143,7 +143,7 @@ export const CustomerFormModal: React.FC<{ isOpen: boolean; customer?: Customer 
     setConfirmDup(false);
     setPinHint(null);
     if (canPickAgent) api.get('/v1/app/agents/options').then((r) => setAgents(r.data.data), () => setAgents([]));
-    if (canPickFamily) api.get('/v1/app/family-groups', { params: { limit: 100 } }).then((r) => setFamilies(r.data.data), () => setFamilies([]));
+    if (canPickFamily) api.get('/v1/app/family-groups/options').then((r) => setFamilies(r.data.data), () => setFamilies([]));
   }, [isOpen, customer, canPickAgent, canPickFamily]);
 
   const fullName = corporate ? v.companyName.trim() : [v.firstName, v.middleName, v.lastName].map((x) => x.trim()).filter(Boolean).join(' ');
@@ -360,6 +360,7 @@ export const CustomerFormModal: React.FC<{ isOpen: boolean; customer?: Customer 
                   <Link href={`/customers/${d.id}`} className="font-semibold text-primary-700 hover:underline" target="_blank">{d.name}</Link>
                   <span className="text-slate-500">{d.phone}{d.email ? ` · ${d.email}` : ''}</span>
                   <Badge variant={d.confidence === 'High' ? 'danger' : d.confidence === 'Medium' ? 'warning' : 'neutral'}>{d.confidence}</Badge>
+                  <span className="w-full text-[12.5px] text-slate-600">{[d.code, d.group && `Group ${d.group.code ?? d.group.name}`, d.agent && `Agent ${d.agent}`, d.policies.length ? d.policies.slice(0, 2).join(', ') : 'No policies'].filter(Boolean).join(' · ')}</span>
                   <span className="w-full text-[12.5px] text-slate-600">{d.reasons.join(' ')}</span>
                 </li>
               ))}

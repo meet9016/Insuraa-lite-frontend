@@ -101,7 +101,10 @@ const refreshAccessToken = async (): Promise<string | null> => {
   return result.tokens.accessToken;
 };
 
-const PUBLIC_PATHS = ['/login', '/register', '/invite', '/forgot-password', '/reset-password', '/account-paused'];
+// The customer website (/customer, /app-invite) has its own session (lib/customerApi.ts): a failed
+// staff call there must never send the customer to the staff /login.
+// ('/customer/' with the slash: the staff page '/customers' is NOT public.)
+const PUBLIC_PATHS = ['/login', '/register', '/invite', '/forgot-password', '/reset-password', '/account-paused', '/customer/', '/app-invite/'];
 
 /** Codes meaning the company itself is blocked (not this one request). */
 export const BLOCKED_CODES = ['TRIAL_EXPIRED', 'ACCOUNT_SUSPENDED', 'ACCOUNT_CLOSED'];
@@ -120,7 +123,7 @@ api.interceptors.response.use(
     }
     const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
     const path = typeof window !== 'undefined' ? window.location.pathname : '';
-    const onPublicPage = PUBLIC_PATHS.some((p) => path.startsWith(p)) || path === '/';
+    const onPublicPage = PUBLIC_PATHS.some((p) => path.startsWith(p)) || path === '/' || path === '/customer';
     const status = error.response?.status;
     const code = error.response?.data?.code;
 

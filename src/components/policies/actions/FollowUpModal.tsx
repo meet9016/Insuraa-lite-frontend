@@ -46,7 +46,12 @@ export const checkWhen = (date: string, time: string): string | null => {
   return null;
 };
 
-export const FollowUpModal = ({ policy, onClose, onChanged }: { policy: Policy; onClose: () => void; onChanged?: () => void }) => {
+type Subject = { policy: Policy; customer?: undefined } | { policy?: undefined; customer: { _id: string; name: string; phone?: string } };
+
+/** `policy`, or `customer` for a follow-up that is not about one of their policies. */
+export const FollowUpModal = ({ policy, customer, onClose, onChanged }: Subject & { onClose: () => void; onChanged?: () => void }) => {
+  const about = policy ? { policyId: policy._id } : { customerId: customer!._id };
+  const subjectId = policy?._id ?? customer!._id;
   const { can } = useAuth();
   const toast = useToast();
   const canManage = can('followups.manage');
@@ -54,7 +59,7 @@ export const FollowUpModal = ({ policy, onClose, onChanged }: { policy: Policy; 
   const [date, setDate] = useState('');
   const [time, setTime] = useState('10:00');
   const [notes, setNotes] = useState('');
-  const [type, setType] = useState<FollowUpType>(() => (new Date(policy.endDate).getTime() - Date.now() < 60 * 86_400_000 ? 'Renewal' : 'General'));
+  const [type, setType] = useState<FollowUpType>(() => (policy && new Date(policy.endDate).getTime() - Date.now() < 60 * 86_400_000 ? 'Renewal' : 'General'));
   const [priority, setPriority] = useState<FollowUpPriority>('Normal');
   const [whenError, setWhenError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,13 +73,14 @@ export const FollowUpModal = ({ policy, onClose, onChanged }: { policy: Policy; 
 
   const load = useCallback(async () => {
     try {
-      const res = await api.get('/v1/app/follow-ups', { params: { policyId: policy._id, view: 'all', limit: 100 } });
+      const res = await api.get('/v1/app/follow-ups', { params: { ...about, view: 'all', limit: 100 } });
       setHistory(res.data.data.followUps);
     } catch (err) {
       setError(getErrorMessage(err, 'Could not load the follow-up history.'));
       setHistory([]);
     }
-  }, [policy._id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subjectId]);
   useEffect(() => {
     load();
   }, [load]);
@@ -86,7 +92,7 @@ export const FollowUpModal = ({ policy, onClose, onChanged }: { policy: Policy; 
     setSaving(true);
     setError(null);
     try {
-      await api.post('/v1/app/follow-ups', { policyId: policy._id, date, time, type, priority, ...(notes.trim() ? { notes: notes.trim() } : {}) });
+      await api.post('/v1/app/follow-ups', { ...about, date, time, type, priority, ...(notes.trim() ? { notes: notes.trim() } : {}) });
       toast.success(`Follow-up scheduled for ${formatDate(date)} at ${time}.`);
       setDate('');
       setNotes('');
@@ -128,9 +134,10 @@ export const FollowUpModal = ({ policy, onClose, onChanged }: { policy: Policy; 
 
   return (
     <>
-      <Modal isOpen onClose={onClose} busy={saving} size="xl" title="Follow-up" description={<>Schedule and track follow-ups for this policy.</>}
+      <Modal isOpen onClose={onClose} busy={saving} size="xl" title="Follow-up" description={<>Schedule and track follow-ups for this {policy ? 'policy' : 'customer'}.</>}
         footer={<Button variant="outline" onClick={onClose} disabled={saving}>Close</Button>}>
         <div className="space-y-5">
+          {policy ? (
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl bg-slate-100/70 px-4 py-3 text-[13px]">
             <div><dt className="text-slate-500">Policy</dt><dd className="font-mono font-semibold text-slate-900">{policy.policyNumber}</dd></div>
             <div><dt className="text-slate-500">Insured</dt><dd className="font-semibold text-slate-900 truncate">{policy.customer?.name ?? '—'}</dd></div>
@@ -138,6 +145,9 @@ export const FollowUpModal = ({ policy, onClose, onChanged }: { policy: Policy; 
             <div><dt className="text-slate-500">Ends</dt><dd className="font-semibold text-slate-900">{formatDate(policy.endDate)}</dd></div>
             <div className="col-span-2 sm:col-span-4"><dt className="inline text-slate-500">Agent: </dt><dd className="inline font-semibold text-slate-900">{agentLabel(policy.agent)}</dd></div>
           </dl>
+          ) : (
+            <p className="rounded-xl bg-slate-100/70 px-4 py-3 text-[13px]"><span className="text-slate-500">Customer </span><span className="font-semibold text-slate-900">{customer!.name}</span>{customer!.phone && <span className="text-slate-500"> · {customer!.phone}</span>}</p>
+          )}
 
           {canManage && (
             <section className="space-y-3" aria-label="Schedule a follow-up">
@@ -169,7 +179,7 @@ export const FollowUpModal = ({ policy, onClose, onChanged }: { policy: Policy; 
             {history === null ? (
               <LoadingBlock lines={3} />
             ) : history.length === 0 ? (
-              <p className="text-[13px] text-slate-500 py-4">No follow-ups for this policy yet.</p>
+              <p className="text-[13px] text-slate-500 py-4">No follow-ups here yet.</p>
             ) : (
               <ul className="divide-y divide-slate-900/[0.06] rounded-xl border border-slate-900/[0.08]">
                 {history.map((f) => (

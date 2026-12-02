@@ -164,6 +164,12 @@ export default function LoginPage() {
           <Link href="/register" className="font-semibold text-primary-600 hover:text-primary-700">
             Sign up now
           </Link>
+          <p className="mt-2">
+            Insurance customer?{' '}
+            <Link href="/customer/login" className="font-semibold text-primary-600 hover:text-primary-700">
+              Customer sign in
+            </Link>
+          </p>
         </div>
       </div>
     </div>

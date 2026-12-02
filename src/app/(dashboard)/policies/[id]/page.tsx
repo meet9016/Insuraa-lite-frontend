@@ -1,22 +1,23 @@
 /**
- * Policy detail (GET /v1/app/policies/:id), laid out as a "policy passport":
- *   header      policy number, customer · insurer, type / sub-product / plan type, status and days
- *               left, gross premium and sum insured
- *   highlights  cover left (or ended - renewal), people covered, add-ons, what still needs completing
- *   cards       Cover (term progress), Premium split (net = plan premium + add-ons, taxes, stamp duty),
- *               Vehicle (Motor), Insured persons, Add-ons, Customer, Policy, Agent, Other details,
- *               Not captured, Documents (attached PDFs), History
- * Actions: Edit, Activate (a draft; the only status change a user makes — Expired follows the end
- * date), Delete (Draft), and the same Assign agent / Family group / Follow-up / Commission dialogs
- * as the policy list (by permission). Older Lapsed / Cancelled policies keep that status.
- * The Agent card shows the company's assigned agent and who changed it when (assignment history).
+ * Policy 360 (GET /v1/app/policies/:id and /v1/app/renewals/policies/:id).
+ *
+ * Header with the policyholder, group, agent, policy and renewal status and the actions; key figures
+ * that fit the policy type; then tabs (in the address, ?tab=):
+ *   Overview       highlights, cover, renewal, customer, agent, recent activity
+ *   Policy details the fields of this insurance type only (Motor: vehicle; Life: term, maturity; ...)
+ *   Premium        premium split, payment terms, receipts and what is outstanding, instalments
+ *   Renewals       the current cycle, earlier cycles, every stage change
+ *   Documents, Notes & activity, History (what each edit changed, by whom)
+ * Actions by permission: edit, activate (a draft; the only status change a user makes, Expired follows
+ * the end date), update renewal, note, follow-up, upload, assign agent, group, commission, delete
+ * (draft). Older Lapsed / Cancelled policies keep that status.
  */
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { AlertTriangle, ArrowLeft, Car, CheckCircle2, Copy, FileText, Gift, History, Info, Layers, ShieldCheck, Sparkles, User, UserCheck, Users, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CalendarClock, Car, CheckCircle2, Copy, FileText, Gift, History, Info, Layers, MessageSquarePlus, MessageSquareText, Pencil, RefreshCw, ShieldCheck, Trash2, Upload, User, UserCheck, Users, Wallet } from 'lucide-react';
 import { openPolicyDocument } from '../../../../lib/insurers';
 import api, { getErrorMessage } from '../../../../lib/api';
 import { useAuth } from '../../../../context/AuthContext';
@@ -26,7 +27,18 @@ import { Button } from '../../../../components/ui/Button';
 import { StatusBadge } from '../../../../components/ui/Badge';
 import { cn, formatCurrency, formatDate } from '../../../../lib/utils';
 import { fromPaise } from '../../../../lib/validation';
-import { agentLabel } from '../../../../lib/workflow';
+import { agentLabel, indiaDateTime } from '../../../../lib/workflow';
+import { PolicyRenewal } from '../../../../lib/crm';
+import { ActionMenu } from '../../../../components/ui/ActionMenu';
+import { TabItem, TabPanel, Tabs, useTab } from '../../../../components/ui/Tabs';
+import { EmptyState } from '../../../../components/ui/States';
+import { CodeChip, Detail, Figures, GroupChip, LinkButton, Muted, Section, StageBadge } from '../../../../components/crm/parts';
+import { Timeline } from '../../../../components/crm/Timeline';
+import { FilesPanel, UploadFileModal } from '../../../../components/crm/FilesPanel';
+import { NoteModal } from '../../../../components/crm/NoteModal';
+import { StageModal } from '../../../../components/crm/StageModal';
+import { PremiumPanel } from '../../../../components/crm/PremiumPanel';
+import { RenewalTab } from '../../../../components/crm/RenewalTab';
 import { AssignAgentModal } from '../../../../components/policies/actions/AssignAgentModal';
 import { AssignFamilyGroupModal } from '../../../../components/policies/actions/AssignFamilyGroupModal';
 import { FollowUpModal } from '../../../../components/policies/actions/FollowUpModal';
@@ -93,6 +105,9 @@ const Tile = ({ label, value }: { label: string; value: React.ReactNode }) => (
   </div>
 );
 
+type TabKey = 'overview' | 'details' | 'premium' | 'renewals' | 'documents' | 'activity' | 'history';
+const FREQUENCY: Record<string, string> = { Monthly: 'Monthly', Quarterly: 'Quarterly', HalfYearly: 'Half-yearly', Yearly: 'Yearly', Single: 'Single' };
+
 export default function PolicyDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -104,15 +119,44 @@ export default function PolicyDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [dialog, setDialog] = useState<'agent' | 'family' | 'followup' | 'commission' | null>(null);
+  const [dialog, setDialog] = useState<'agent' | 'family' | 'followup' | 'commission' | 'note' | 'stage' | 'upload' | null>(null);
+  const [renewal, setRenewal] = useState<PolicyRenewal | null>(null);
+  const [renewalError, setRenewalError] = useState<string | null>(null);
+  const [refresh, setRefresh] = useState(0);
 
   const load = useCallback(async () => {
     try {
       setPolicy((await api.get(`/v1/app/policies/${id}`)).data.data);
     } catch (err) {
       setError(getErrorMessage(err, 'Policy not found.'));
+      return;
+    }
+    try {
+      setRenewal((await api.get(`/v1/app/renewals/policies/${id}`)).data.data);
+      setRenewalError(null);
+    } catch (err) {
+      setRenewalError(getErrorMessage(err, 'The renewal could not be loaded.'));
     }
   }, [id]);
+  /** Something changed: the figures and every open list reload. */
+  const changed = useCallback(() => {
+    load();
+    setRefresh((n) => n + 1);
+  }, [load]);
+  const canActivity = can('customers.read');
+  const tabs = useMemo<TabItem<TabKey>[]>(
+    () => [
+      { key: 'overview', label: 'Overview' },
+      { key: 'details', label: 'Policy details' },
+      { key: 'premium', label: 'Premium' },
+      { key: 'renewals', label: 'Renewals' },
+      { key: 'documents', label: 'Documents' },
+      ...(canActivity ? [{ key: 'activity' as const, label: 'Notes & activity' }] : []),
+      { key: 'history', label: 'History' },
+    ],
+    [canActivity]
+  );
+  const [tab, setTab] = useTab<TabKey>(tabs, 'overview');
 
   useEffect(() => {
     load();
@@ -124,7 +168,7 @@ export default function PolicyDetailPage() {
     setError(null);
     try {
       await api.post(`/v1/app/policies/${id}/status`, { status: 'Active' });
-      await load();
+      changed();
     } catch (err) {
       setError(getErrorMessage(err, 'Could not change the status.'));
     } finally {
@@ -202,6 +246,13 @@ export default function PolicyDetailPage() {
   ].filter(([, v]) => v === null || v === undefined || v === '').map(([k]) => k as string);
   const otherDetails = Object.entries(d).filter(([k]) => !SHOWN_DETAILS.has(k));
 
+  const group = policy.familyGroup ?? policy.customerGroup ?? null;
+  const canNote = canActivity && can('customers.update');
+  const maturity = policy.type === 'Life' && end - start > 367 * DAY;
+  const months = Math.round((end - start + DAY) / (30.4375 * DAY));
+  const duration = months >= 12 && months % 12 === 0 ? `${months / 12} year${months === 12 ? '' : 's'}` : months >= 1 ? `${months} month${months === 1 ? '' : 's'}` : `${Math.round((end - start) / DAY) + 1} days`;
+  const dues = renewal?.premiumDates ?? [];
+
   const copyNumber = async () => {
     try {
       await navigator.clipboard.writeText(policy.policyNumber);
@@ -216,47 +267,68 @@ export default function PolicyDetailPage() {
     <div className="space-y-5">
       <Link href="/policies" className="inline-flex items-center text-xs text-slate-500 hover:text-slate-800"><ArrowLeft className="w-4 h-4 mr-1" /> Policies</Link>
       {error && <div className="p-3 text-xs rounded-lg bg-rose-50 border border-rose-200 text-rose-700" role="alert">{error}</div>}
-      {justSaved && <div className="p-3 text-sm rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-2" role="status"><CheckCircle2 className="w-4 h-4" />Policy saved from the PDF. The PDF is attached below.</div>}
+      {justSaved && <div className="p-3 text-sm rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-2" role="status"><CheckCircle2 className="w-4 h-4" />Policy saved from the PDF. The PDF is on the Documents tab.</div>}
 
       {/* Header */}
-      <Card className="p-5 sm:p-6">
-        <div className="flex flex-col lg:flex-row lg:items-start gap-5">
-          <div className="flex items-start gap-4 flex-1 min-w-0">
-            <div className="w-14 h-14 shrink-0 rounded-xl bg-primary-50 text-primary-700 flex items-center justify-center text-lg font-bold">{initials(policy.insurer) || 'P'}</div>
+      <Card className="space-y-3 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="hidden h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary-50 text-[15px] font-bold text-primary-700 sm:grid">{initials(policy.insurer) || 'P'}</div>
             <div className="min-w-0 space-y-1.5">
-              <p className="text-[12px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" />Policy passport</p>
-              <h1 className="text-[24px] sm:text-[26px] font-semibold tracking-tight text-slate-900 flex items-center gap-2 flex-wrap">
-                <span className="font-mono">{policy.policyNumber}</span>
+              <h1 className="flex flex-wrap items-center gap-2 text-[22px] font-semibold tracking-tight text-slate-900 sm:text-[24px]">
+                <span className="font-mono break-all">{policy.policyNumber}</span>
                 <button type="button" aria-label="Copy policy number" onClick={copyNumber} className="text-slate-400 hover:text-primary-700"><Copy className="w-4 h-4" /></button>
                 {copied && <span className="text-xs font-normal text-emerald-700">Copied</span>}
-              </h1>
-              <p className="text-sm text-slate-700"><strong>{customerName}</strong> · {policy.insurer}</p>
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold uppercase">{policy.type}</span>
-                {subProduct && <span className="rounded-full bg-violet-50 text-violet-700 border border-violet-200 px-2.5 py-0.5 text-xs font-semibold">{subProduct}</span>}
-                {policy.planType && <span className="rounded-full bg-slate-100 text-slate-700 px-2.5 py-0.5 text-xs font-semibold">{policy.planType}</span>}
                 <StatusBadge status={policy.effectiveStatus} />
-                {!cancelled && <span className={cn('text-xs font-semibold', coverTone === 'rose' ? 'text-rose-700' : coverTone === 'amber' ? 'text-amber-700' : 'text-emerald-700')}>{coverText}</span>}
-              </div>
+                {renewal?.current && renewal.current.stage !== policy.effectiveStatus && <StageBadge stage={renewal.current.stage} />}
+              </h1>
+              <p className="flex flex-wrap items-center gap-2 text-[13.5px] text-slate-700">
+                {canActivity ? <Link href={`/customers/${policy.customerId}`} className="font-semibold text-slate-900 hover:underline">{customerName}</Link> : <strong>{customerName}</strong>}
+                <CodeChip code={policy.customer?.code} title="Customer ID" />
+                <GroupChip group={group} link={can('familyGroups.read')} />
+              </p>
+              <p className="text-[12.5px] text-slate-500">{[policy.insurer, policy.type, subProduct, policy.planName, policy.planType].filter(Boolean).join(' · ')} · {policy.agent ? `Agent ${agentLabel(policy.agent)}` : 'No agent'}</p>
             </div>
           </div>
-          <div className="lg:text-right lg:border-l lg:border-slate-100 lg:pl-6">
-            <p className="text-[12px] font-semibold uppercase tracking-wider text-slate-400">Gross premium</p>
-            <p className="text-3xl font-bold text-slate-900">{formatCurrency(fromPaise(gross))}</p>
-            <p className="text-xs text-slate-500">Sum insured {compactInr(fromPaise(policy.sumInsuredPaise))} · {policy.premiumFrequency === 'Single' ? 'Single premium' : policy.premiumFrequency}</p>
+          <div className="flex flex-wrap gap-2">
+            {canNote && <Button size="sm" variant="outline" onClick={() => setDialog('note')}><MessageSquarePlus className="mr-1.5 h-3.5 w-3.5" />Add note</Button>}
+            {can('followups.read') && <Button size="sm" variant="outline" onClick={() => setDialog('followup')}><CalendarClock className="mr-1.5 h-3.5 w-3.5" />Follow-up</Button>}
+            {renewal?.current && can('followups.manage') && <Button size="sm" onClick={() => setDialog('stage')}><RefreshCw className="mr-1.5 h-3.5 w-3.5" />Update renewal</Button>}
+            {can('policies.update') && policy.effectiveStatus === 'Draft' && <Button size="sm" disabled={busy} onClick={activate}>Activate</Button>}
+            <ActionMenu
+              label="More actions"
+              items={[
+                can('policies.update') && !cancelled && { label: 'Edit policy', icon: Pencil, href: `/policies/${policy._id}/edit` },
+                canActivity && { label: 'View customer', icon: User, href: `/customers/${policy.customerId}` },
+                canNote && { label: 'Upload document', icon: Upload, onClick: () => setDialog('upload') },
+                can('policies.assign') && !cancelled && { label: 'Assign agent', icon: UserCheck, onClick: () => setDialog('agent') },
+                can('familyGroups.manage') && { label: 'Assign group', icon: Users, onClick: () => setDialog('family') },
+                can('commissions.read') && { label: 'Commission', icon: Wallet, onClick: () => setDialog('commission') },
+                can('policies.delete') && policy.status === 'Draft' && { label: 'Delete draft', icon: Trash2, onClick: remove, danger: true },
+              ]}
+            >
+              More
+            </ActionMenu>
           </div>
-        </div>
-        <div className="flex flex-wrap gap-2 mt-5">
-          {can('policies.update') && !cancelled && <Link href={`/policies/${policy._id}/edit`}><Button size="sm">Edit</Button></Link>}
-          {can('policies.update') && policy.effectiveStatus === 'Draft' && <Button variant="outline" size="sm" disabled={busy} onClick={activate}>Activate</Button>}
-          {can('policies.delete') && policy.status === 'Draft' && <Button variant="danger" size="sm" onClick={remove}>Delete</Button>}
-          {can('policies.assign') && !cancelled && <Button size="sm" variant="outline" onClick={() => setDialog('agent')}>Assign agent</Button>}
-          {can('familyGroups.manage') && <Button size="sm" variant="outline" onClick={() => setDialog('family')}>Family group</Button>}
-          {can('followups.read') && <Button size="sm" variant="outline" onClick={() => setDialog('followup')}>Follow-up</Button>}
-          {can('commissions.read') && <Button size="sm" variant="outline" onClick={() => setDialog('commission')}>Commission</Button>}
         </div>
       </Card>
 
+      <Figures
+        items={[
+          { label: policy.premiumFrequency === 'Single' ? 'Single premium' : 'Premium', value: formatCurrency(fromPaise(gross)), note: policy.premiumFrequency === 'Single' ? 'Including taxes' : FREQUENCY[policy.premiumFrequency] },
+          { label: isMotor ? 'Insured value (IDV)' : policy.type === 'Life' ? 'Sum assured' : 'Sum insured', value: policy.sumInsuredPaise ? compactInr(fromPaise(policy.sumInsuredPaise)) : '—' },
+          { label: 'Start', value: formatDate(policy.startDate) },
+          { label: maturity ? 'Maturity' : 'Expiry', value: formatDate(policy.endDate), note: cancelled ? undefined : coverText, tone: cancelled ? undefined : daysLeft < 0 ? ('danger' as const) : daysLeft <= 30 ? ('warning' as const) : undefined },
+          { label: 'Duration', value: duration },
+          ...(renewal?.current ? [{ label: renewal.current.stage === 'Renewed' ? 'Renewed at' : 'Renewal premium', value: formatCurrency(fromPaise(renewal.current.estimatedPremiumPaise)), note: renewal.current.workStage ? undefined : 'Same as current' }] : []),
+          ...(dues[0] ? [{ label: 'Next premium date', value: formatDate(dues[0].date) }] : []),
+        ]}
+      />
+
+      <Tabs tabs={tabs} value={tab} onChange={setTab} label="Policy" />
+      <TabPanel value={tab}>
+      {tab === 'overview' && (
+        <>
       {/* Smart highlights */}
       {highlights.length > 0 && (
         <div className="flex flex-wrap gap-2">
@@ -269,7 +341,8 @@ export default function PolicyDetailPage() {
         </div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 xl:grid-cols-3">
+        <div className="min-w-0 space-y-5 xl:col-span-2">
         {/* Cover */}
         <Card className="p-5">
           <CardTitle icon={ShieldCheck} title="Cover" right={`${policy.effectiveStatus}${cancelled ? '' : ` · ${coverText}`}`} />
@@ -290,34 +363,93 @@ export default function PolicyDetailPage() {
           </div>
         </Card>
 
-        {/* Premium split */}
+        {/* Policy */}
         <Card className="p-5">
-          <CardTitle icon={Wallet} title="Premium split" right={paidBy ? `Paid by ${paidBy}` : undefined} />
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="text-2xl font-bold text-slate-900">{formatCurrency(fromPaise(gross))}</p>
-            {net !== null && <p className="text-xs text-slate-500">gross, of which net {formatCurrency(fromPaise(net))}</p>}
+          <CardTitle icon={FileText} title="Policy" />
+          <div className="space-y-3">
+            <Item label="Product" value={policy.type.toUpperCase()} />
+            <Item label="Sub-product" value={subProduct} />
+            <Item label="Product type (plan)" value={policy.planName} />
+            {d.policy_type !== undefined && <Item label="Variant" value={String(d.policy_type)} />}
+            <Item label="Insurance company" value={policy.insurer} />
+            <Item label="TPA" value={policy.tpaName} />
+            {(d.previous_insurer !== undefined || d.previous_policy_number !== undefined) && <Item label="Previous policy" value={[d.previous_insurer, d.previous_policy_number].filter(Boolean).join(' · ')} />}
           </div>
-          {bar.length > 0 && (
-            <>
-              <div className="flex h-2.5 rounded-full overflow-hidden bg-slate-100 mt-3">
-                {bar.map((b) => <div key={b.label} className={b.cls} style={{ width: `${(b.value / Math.max(1, gross)) * 100}%` }} title={`${b.label}: ${formatCurrency(fromPaise(b.value))}`} />)}
-              </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-slate-600">
-                {bar.map((b) => <span key={b.label} className="inline-flex items-center gap-1.5"><span className={cn('w-2 h-2 rounded-full', b.cls)} />{b.label} {formatCurrency(fromPaise(b.value))}</span>)}
-              </div>
-            </>
+        </Card>
+
+          {canActivity && (
+            <Section title="Recent activity" icon={History} action={<LinkButton onClick={() => setTab('activity')}>All activity</LinkButton>}>
+              <Timeline compact customerId={policy.customerId} customerName={customerName} policyId={policy._id} limit={5} refresh={refresh} empty={<Muted>No activity yet.</Muted>} />
+            </Section>
           )}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-4">
-            <Tile label="Net premium" value={inr(net)} />
-            {basePaise !== null && <Tile label="Plan premium" value={inr(basePaise)} />}
-            {addonPaise !== null && <Tile label="Add-on premium" value={inr(addonPaise)} />}
-            {isMotor && <Tile label="OD premium" value={inr(policy.odPremiumPaise)} />}
-            {isMotor && <Tile label="TP premium" value={inr(policy.tpPremiumPaise)} />}
-            <Tile label={`GST${policy.gstPercent !== null && policy.gstPercent !== undefined ? ` (${policy.gstPercent}%)` : ''}`} value={inr(taxes)} />
-            {stamp > 0 && <Tile label="Stamp duty" value={inr(stamp)} />}
-            <Tile label={isMotor ? 'Sum insured (IDV)' : 'Sum insured'} value={compactInr(fromPaise(policy.sumInsuredPaise))} />
-            <Tile label="Commission rate" value={policy.commissionPercent !== null && policy.commissionPercent !== undefined ? `${policy.commissionPercent}%` : null} />
-            {isMotor && <Tile label="NCB" value={d.ncb_percent !== undefined ? `${d.ncb_percent}%` : null} />}
+        </div>
+        <div className="min-w-0 space-y-5">
+          {renewal?.current && (
+            <Section title="Renewal" icon={RefreshCw} action={<LinkButton onClick={() => setTab('renewals')}>Details</LinkButton>}>
+              <dl className="grid grid-cols-2 gap-3">
+                <Detail label="Status"><StageBadge stage={renewal.current.stage} /></Detail>
+                <Detail label="Due">{formatDate(renewal.current.date)}</Detail>
+                <Detail label="Next follow-up">{renewal.current.nextFollowUp ? indiaDateTime(renewal.current.nextFollowUp.dueAt) : null}</Detail>
+                <Detail label="Premium">{formatCurrency(fromPaise(renewal.current.estimatedPremiumPaise))}</Detail>
+                {renewal.current.remark && <Detail label="Remark" className="col-span-2">{renewal.current.remark}</Detail>}
+              </dl>
+            </Section>
+          )}
+        {/* Customer */}
+        <Card className="p-5">
+          <CardTitle icon={User} title="Customer" />
+          <div className="space-y-3">
+            <Item label="Insured name" value={customerName} />
+            <Item label="Customer mobile" value={phone ? <>{phone}{maskedPhone && <span className="ml-1 text-[12px] font-semibold text-amber-700">MASKED</span>}</> : null} />
+            <Item label="Customer email" value={policy.customer?.email} />
+            <Item label="Nominee" value={policy.nominee?.name ? `${policy.nominee.name}${policy.nominee.relationship ? ` (${policy.nominee.relationship})` : ''}` : null} />
+            <Link href={canActivity ? `/customers/${policy.customerId}?tab=policies` : `/policies?customerId=${policy.customerId}`} className="text-xs text-primary-700 hover:underline">All policies of this customer</Link>
+          </div>
+        </Card>
+
+        {/* Agent */}
+        <Card className="p-5">
+          <CardTitle icon={UserCheck} title="Agent" />
+          <div className="space-y-3">
+            <Item label="Assigned agent (your company)" value={policy.agent ? `${agentLabel(policy.agent)}${policy.agent.active ? '' : ' · inactive'}` : 'Not assigned'} />
+            <Item label="Group" value={group ? `${group.name}${group.code ? ` (${group.code})` : ''}` : null} />
+            <Item label="Broker / intermediary (as printed)" value={policy.intermediary?.name} />
+            <Item label="IMD name" value={policy.imdName} />
+            <Item label="Agent code (as printed)" value={policy.intermediary?.code} mono />
+            <Item label="Agent number (as printed)" value={policy.intermediary?.phone} />
+            <Item label="Reference by" value={policy.referenceBy} />
+          </div>
+          {(policy.agentHistory ?? []).length > 0 && (
+            <div className="mt-4 pt-3 border-t border-slate-900/[0.06]">
+              <p className="text-[12.5px] font-semibold text-slate-600 mb-1.5">Assignment history</p>
+              <ul className="space-y-1 text-[12.5px] text-slate-600">
+                {policy.agentHistory!.map((h, i) => (
+                  <li key={i}>{formatDate(h.at)}: {h.fromName ?? 'Not assigned'} → <strong className="text-slate-800">{h.toName ?? 'Not assigned'}</strong>{h.by ? ` · by ${h.by.name}` : ''}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Card>
+
+        </div>
+      </div>
+        </>
+      )}
+
+      {tab === 'details' && (
+        <>
+      <div className="grid gap-5 lg:grid-cols-2">
+        {/* Policy */}
+        <Card className="p-5">
+          <CardTitle icon={FileText} title="Policy" />
+          <div className="space-y-3">
+            <Item label="Product" value={policy.type.toUpperCase()} />
+            <Item label="Sub-product" value={subProduct} />
+            <Item label="Product type (plan)" value={policy.planName} />
+            {d.policy_type !== undefined && <Item label="Variant" value={String(d.policy_type)} />}
+            <Item label="Insurance company" value={policy.insurer} />
+            <Item label="TPA" value={policy.tpaName} />
+            {(d.previous_insurer !== undefined || d.previous_policy_number !== undefined) && <Item label="Previous policy" value={[d.previous_insurer, d.previous_policy_number].filter(Boolean).join(' · ')} />}
           </div>
         </Card>
 
@@ -376,59 +508,6 @@ export default function PolicyDetailPage() {
             </div>
           </Card>
         )}
-      </div>
-
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-        {/* Customer */}
-        <Card className="p-5">
-          <CardTitle icon={User} title="Customer" />
-          <div className="space-y-3">
-            <Item label="Insured name" value={customerName} />
-            <Item label="Customer mobile" value={phone ? <>{phone}{maskedPhone && <span className="ml-1 text-[12px] font-semibold text-amber-700">MASKED</span>}</> : null} />
-            <Item label="Customer email" value={policy.customer?.email} />
-            <Item label="Nominee" value={policy.nominee?.name ? `${policy.nominee.name}${policy.nominee.relationship ? ` (${policy.nominee.relationship})` : ''}` : null} />
-            <Link href={`/policies?customerId=${policy.customerId}`} className="text-xs text-primary-700 hover:underline">All policies of this customer</Link>
-          </div>
-        </Card>
-
-        {/* Policy */}
-        <Card className="p-5">
-          <CardTitle icon={FileText} title="Policy" />
-          <div className="space-y-3">
-            <Item label="Product" value={policy.type.toUpperCase()} />
-            <Item label="Sub-product" value={subProduct} />
-            <Item label="Product type (plan)" value={policy.planName} />
-            {d.policy_type !== undefined && <Item label="Variant" value={String(d.policy_type)} />}
-            <Item label="Insurance company" value={policy.insurer} />
-            <Item label="TPA" value={policy.tpaName} />
-            {(d.previous_insurer !== undefined || d.previous_policy_number !== undefined) && <Item label="Previous policy" value={[d.previous_insurer, d.previous_policy_number].filter(Boolean).join(' · ')} />}
-          </div>
-        </Card>
-
-        {/* Agent */}
-        <Card className="p-5">
-          <CardTitle icon={UserCheck} title="Agent" />
-          <div className="space-y-3">
-            <Item label="Assigned agent (your company)" value={policy.agent ? `${agentLabel(policy.agent)}${policy.agent.active ? '' : ' · inactive'}` : 'Not assigned'} />
-            <Item label="Family group" value={policy.familyGroup?.name ?? null} />
-            <Item label="Broker / intermediary (as printed)" value={policy.intermediary?.name} />
-            <Item label="IMD name" value={policy.imdName} />
-            <Item label="Agent code (as printed)" value={policy.intermediary?.code} mono />
-            <Item label="Agent number (as printed)" value={policy.intermediary?.phone} />
-            <Item label="Reference by" value={policy.referenceBy} />
-          </div>
-          {(policy.agentHistory ?? []).length > 0 && (
-            <div className="mt-4 pt-3 border-t border-slate-900/[0.06]">
-              <p className="text-[12.5px] font-semibold text-slate-600 mb-1.5">Assignment history</p>
-              <ul className="space-y-1 text-[12.5px] text-slate-600">
-                {policy.agentHistory!.map((h, i) => (
-                  <li key={i}>{formatDate(h.at)}: {h.fromName ?? 'Not assigned'} → <strong className="text-slate-800">{h.toName ?? 'Not assigned'}</strong>{h.by ? ` · by ${h.by.name}` : ''}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </Card>
-
         {/* Not captured */}
         <Card className="p-5">
           <CardTitle icon={Info} title="Not captured" right={`${notCaptured.length} field${notCaptured.length === 1 ? '' : 's'}`} />
@@ -442,7 +521,6 @@ export default function PolicyDetailPage() {
           {can('policies.update') && !cancelled && notCaptured.length > 0 && <Link href={`/policies/${policy._id}/edit`} className="block mt-3 text-xs text-primary-700 hover:underline">Complete with Edit</Link>}
         </Card>
       </div>
-
       {(otherDetails.length > 0 || policy.notes) && (
         <Card className="p-5">
           <CardTitle icon={Layers} title="Other details" />
@@ -452,8 +530,68 @@ export default function PolicyDetailPage() {
           </div>
         </Card>
       )}
+        </>
+      )}
 
+      {tab === 'premium' && (
+        <>
       <div className="grid gap-5 lg:grid-cols-2">
+        {/* Premium split */}
+        <Card className="p-5">
+          <CardTitle icon={Wallet} title="Premium split" right={paidBy ? `Paid by ${paidBy}` : undefined} />
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-2xl font-bold text-slate-900">{formatCurrency(fromPaise(gross))}</p>
+            {net !== null && <p className="text-xs text-slate-500">gross, of which net {formatCurrency(fromPaise(net))}</p>}
+          </div>
+          {bar.length > 0 && (
+            <>
+              <div className="flex h-2.5 rounded-full overflow-hidden bg-slate-100 mt-3">
+                {bar.map((b) => <div key={b.label} className={b.cls} style={{ width: `${(b.value / Math.max(1, gross)) * 100}%` }} title={`${b.label}: ${formatCurrency(fromPaise(b.value))}`} />)}
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-slate-600">
+                {bar.map((b) => <span key={b.label} className="inline-flex items-center gap-1.5"><span className={cn('w-2 h-2 rounded-full', b.cls)} />{b.label} {formatCurrency(fromPaise(b.value))}</span>)}
+              </div>
+            </>
+          )}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-4">
+            <Tile label="Net premium" value={inr(net)} />
+            {basePaise !== null && <Tile label="Plan premium" value={inr(basePaise)} />}
+            {addonPaise !== null && <Tile label="Add-on premium" value={inr(addonPaise)} />}
+            {isMotor && <Tile label="OD premium" value={inr(policy.odPremiumPaise)} />}
+            {isMotor && <Tile label="TP premium" value={inr(policy.tpPremiumPaise)} />}
+            <Tile label={`GST${policy.gstPercent !== null && policy.gstPercent !== undefined ? ` (${policy.gstPercent}%)` : ''}`} value={inr(taxes)} />
+            {stamp > 0 && <Tile label="Stamp duty" value={inr(stamp)} />}
+            <Tile label={isMotor ? 'Sum insured (IDV)' : 'Sum insured'} value={compactInr(fromPaise(policy.sumInsuredPaise))} />
+            <Tile label="Commission rate" value={policy.commissionPercent !== null && policy.commissionPercent !== undefined ? `${policy.commissionPercent}%` : null} />
+            {isMotor && <Tile label="NCB" value={d.ncb_percent !== undefined ? `${d.ncb_percent}%` : null} />}
+          </div>
+        </Card>
+
+        <Section title="Payment terms" icon={Wallet}>
+          <dl className="grid grid-cols-2 gap-3">
+            <Detail label="Frequency">{FREQUENCY[policy.premiumFrequency]}{policy.payInInstalments ? ', in instalments' : ''}</Detail>
+            <Detail label="Paid by">{paidBy}</Detail>
+            {policy.type === 'Life' && <Detail label="Premium term">{policy.premiumTermYears ? `${policy.premiumTermYears} years` : null}</Detail>}
+            {policy.type === 'Life' && <Detail label="Last premium">{policy.premiumEndDate ? formatDate(policy.premiumEndDate) : null}</Detail>}
+          </dl>
+        </Section>
+      </div>
+      <PremiumPanel policy={policy} refresh={refresh} onChanged={changed} />
+      {canActivity && <FilesPanel customerId={policy.customerId} policyId={policy._id} policies={[]} onlyCategory="Receipt" title="Receipt documents" refresh={refresh} onChanged={changed} />}
+        </>
+      )}
+
+      {tab === 'renewals' && (
+        <RenewalTab renewal={renewal} error={renewalError} onRetry={load} maturity={maturity} onUpdate={can('followups.manage') ? () => setDialog('stage') : undefined} onFollowUp={can('followups.read') ? () => setDialog('followup') : undefined}>
+          {canActivity && (
+            <Section title="Renewal notes and follow-ups" icon={MessageSquareText} action={canNote ? <LinkButton onClick={() => setDialog('note')}>Add note</LinkButton> : undefined}>
+              <Timeline compact kinds={['note', 'followup']} customerId={policy.customerId} customerName={customerName} policyId={policy._id} limit={15} refresh={refresh} empty={<Muted>No notes or follow-ups for this policy yet.</Muted>} />
+            </Section>
+          )}
+        </RenewalTab>
+      )}
+
+      {tab === 'documents' && (canActivity ? <FilesPanel customerId={policy.customerId} policyId={policy._id} policies={[]} refresh={refresh} onChanged={changed} /> : (
         <Card className="p-5">
           <CardTitle icon={FileText} title="Documents" />
           {(policy.documents ?? []).length === 0 ? (
@@ -469,6 +607,19 @@ export default function PolicyDetailPage() {
             </ul>
           )}
         </Card>
+      ))}
+
+      {tab === 'activity' && (
+        <Section title="Notes & activity" icon={MessageSquareText} action={canNote ? <Button size="sm" onClick={() => setDialog('note')}><MessageSquarePlus className="mr-1.5 h-3.5 w-3.5" />Add note</Button> : undefined}>
+          <Timeline customerId={policy.customerId} customerName={customerName} policyId={policy._id} refresh={refresh} onChanged={changed} empty={<EmptyState icon={MessageSquareText} title="No activity yet" description="Notes, calls, follow-ups, renewal updates and documents of this policy appear here." />} />
+        </Section>
+      )}
+
+      {tab === 'history' && (canActivity ? (
+        <Section title="History" icon={History}>
+          <Timeline kinds={['policy', 'renewal']} customerId={policy.customerId} customerName={customerName} policyId={policy._id} refresh={refresh} empty={<Muted>No changes recorded.</Muted>} />
+        </Section>
+      ) : (
         <Card className="p-5">
           <CardTitle icon={History} title="History" />
           <ul className="space-y-2 text-xs text-slate-600">
@@ -477,10 +628,14 @@ export default function PolicyDetailPage() {
             ))}
           </ul>
         </Card>
-      </div>
-      {dialog === 'agent' && <AssignAgentModal policy={policy} onClose={() => setDialog(null)} onSaved={(p) => setPolicy(p)} />}
-      {dialog === 'family' && <AssignFamilyGroupModal policy={policy} onClose={() => setDialog(null)} onSaved={load} />}
-      {dialog === 'followup' && <FollowUpModal policy={policy} onClose={() => setDialog(null)} />}
+      ))}
+      </TabPanel>
+      {dialog === 'agent' && <AssignAgentModal policy={policy} onClose={() => setDialog(null)} onSaved={changed} />}
+      {dialog === 'family' && <AssignFamilyGroupModal policy={policy} onClose={() => setDialog(null)} onSaved={changed} />}
+      {dialog === 'followup' && <FollowUpModal policy={policy} onClose={() => setDialog(null)} onChanged={changed} />}
+      {dialog === 'stage' && renewal?.current && <StageModal row={renewal.current} onClose={() => setDialog(null)} onSaved={changed} />}
+      {dialog === 'note' && <NoteModal customerId={policy.customerId} customerName={customerName} policies={[{ _id: policy._id, policyNumber: policy.policyNumber, typeName: policy.type }]} policyId={policy._id} onClose={() => setDialog(null)} onSaved={changed} />}
+      {dialog === 'upload' && <UploadFileModal customerId={policy.customerId} policies={[]} policyId={policy._id} onClose={() => setDialog(null)} onSaved={changed} />}
       {dialog === 'commission' && <CommissionModal policy={policy} onClose={() => setDialog(null)} />}
     </div>
   );

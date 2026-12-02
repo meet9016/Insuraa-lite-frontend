@@ -30,6 +30,7 @@ import { control } from '../../../lib/ui';
 import { SortTh, type SortState } from '../../../components/ui/Table';
 import { Dropdown } from '../../../components/ui/Dropdown';
 import { SearchInput } from '../../../components/ui/SearchInput';
+import { ChooseCustomerModal } from '../../../components/crm/ChooseCustomerModal';
 import { Pagination } from '../../../components/ui/Pagination';
 
 const VIEWS = [
@@ -77,6 +78,9 @@ export default function FollowUpsPage() {
   // Add follow-up: choose the policy, then the usual follow-up dialog for it.
   const [choosing, setChoosing] = useState(false);
   const [newFor, setNewFor] = useState<Policy | null>(null);
+  const [choosingCustomer, setChoosingCustomer] = useState(false);
+  const [newCustomer, setNewCustomer] = useState<{ _id: string; name: string; phone?: string } | null>(null);
+  const changed = () => { load(); if (mode === 'calendar') loadCalendar(); };
 
   const load = useCallback(async () => {
     setError(null);
@@ -133,10 +137,11 @@ export default function FollowUpsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-[26px] sm:text-[28px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5"><CalendarClock className="w-6 h-6 text-primary-600" />Follow-ups</h1>
-          <p className="text-[13px] text-slate-500 mt-1">{role === 'agent' ? 'Follow-ups of the policies assigned to you.' : 'Calls and visits planned for your policies.'}</p>
+          <p className="text-[13px] text-slate-500 mt-1">{role === 'agent' ? 'Follow-ups of the policies assigned to you.' : 'Calls and visits planned for your policies and customers.'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
         {can('followups.manage') && <Button onClick={() => setChoosing(true)}><Plus className="w-4 h-4 mr-1.5" />Add follow-up</Button>}
+        {can('followups.manage') && can('customers.read') && <Button variant="outline" onClick={() => setChoosingCustomer(true)}>For a customer</Button>}
         <div className="inline-flex rounded-xl bg-slate-100 p-1" role="tablist" aria-label="View">
           <button role="tab" aria-selected={mode === 'list'} onClick={() => setMode('list')} className={cn('inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[13px] font-semibold', mode === 'list' ? 'bg-white shadow-card text-slate-900' : 'text-slate-600')}><List className="w-4 h-4" />List</button>
           <button role="tab" aria-selected={mode === 'calendar'} onClick={() => setMode('calendar')} className={cn('inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[13px] font-semibold', mode === 'calendar' ? 'bg-white shadow-card text-slate-900' : 'text-slate-600')}><CalendarDays className="w-4 h-4" />Calendar</button>
@@ -165,9 +170,9 @@ export default function FollowUpsPage() {
                   <button type="button" onClick={() => { setDay(day === d ? null : d); setPage(1); }} aria-pressed={day === d} aria-label={`${formatDate(d)}: ${pending} pending, ${overdue} overdue, ${done} completed`} className={cn('block w-full rounded text-left font-semibold hover:underline', d === today ? 'text-primary-700' : 'text-slate-700')}>{Number(d.slice(8))}</button>
                   <span className="hidden sm:block">
                     {list.slice(0, 2).map((e) => (
-                      <button key={e._id} type="button" onClick={() => setOpen(e)} title={`${time(e.dueAt)} ${e.type ?? ''} · ${e.policy?.policyNumber ?? ''} · ${e.policy?.customer?.name ?? ''}`}
+                      <button key={e._id} type="button" onClick={() => setOpen(e)} title={`${time(e.dueAt)} ${e.type ?? ''} · ${e.policy?.policyNumber ?? ''} · ${e.policy?.customer?.name ?? e.customer?.name ?? ''}`}
                         className={cn('mt-1 block w-full truncate rounded px-1 text-left font-semibold', e.effectiveStatus === 'Overdue' ? 'bg-rose-50 text-rose-700' : e.effectiveStatus === 'Completed' ? 'bg-emerald-50 text-emerald-700' : e.effectiveStatus === 'Cancelled' ? 'bg-slate-100 text-slate-500 line-through' : 'bg-sky-50 text-sky-700')}>
-                        {time(e.dueAt)} {e.policy?.customer?.name ?? e.type}
+                        {time(e.dueAt)} {e.policy?.customer?.name ?? e.customer?.name ?? e.type}
                       </button>
                     ))}
                     {list.length > 2 && <button type="button" onClick={() => { setDay(d); setPage(1); }} className="mt-0.5 block text-[11.5px] font-semibold text-primary-700 hover:underline">+{list.length - 2} more</button>}
@@ -201,7 +206,7 @@ export default function FollowUpsPage() {
         )}
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
-            <SearchInput aria-label="Search follow-ups" value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Policy number, insured name or notes" />
+            <SearchInput aria-label="Search follow-ups" value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Policy number, customer name or notes" />
           </div>
           <Dropdown aria-label="Type" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} className={control}>
             <option value="">All types</option>
@@ -232,12 +237,12 @@ export default function FollowUpsPage() {
                   <td className="py-3 px-4 whitespace-nowrap font-semibold text-slate-900">{indiaDateTime(f.dueAt)}</td>
                   <td className="py-3 px-4 whitespace-nowrap">{f.type ?? 'General'}{f.priority && f.priority !== 'Normal' && <span className={cn('ml-1.5 rounded px-1.5 py-0.5 text-[11.5px] font-semibold', PRIORITY_TONE[f.priority])}>{f.priority}</span>}</td>
                   <td className="py-3 px-4 whitespace-nowrap">{f.policy ? <Link href={`/policies/${f.policy._id}`} className="font-mono font-semibold text-primary-700 hover:underline">{f.policy.policyNumber}</Link> : '—'}<span className="block text-slate-500">{f.policy ? `${f.policy.type} · ${f.policy.insurer}` : ''}</span></td>
-                  <td className="py-3 px-4">{f.policy?.customer?.name ?? '—'}{f.policy?.customer?.phone && <span className="block text-slate-500">{f.policy.customer.phone}</span>}</td>
+                  <td className="py-3 px-4">{f.customer ? <Link href={`/customers/${f.customer._id}`} className="font-semibold text-primary-700 hover:underline">{f.customer.name}</Link> : (f.policy?.customer?.name ?? '—')}<span className="block text-slate-500">{f.policy?.customer?.phone ?? f.customer?.phone}</span></td>
                   {role !== 'agent' && <td className="py-3 px-4 whitespace-nowrap">{agentLabel(f.policy?.agent)}</td>}
                   <td className="py-3 px-4 max-w-[320px] text-slate-700">{f.notes ?? '—'}{f.outcome && <span className="block text-slate-500">{f.outcome}</span>}</td>
                   <td className="py-3 px-4"><StatusBadge status={f.effectiveStatus} /></td>
                   <td className="py-3 px-4 whitespace-nowrap text-slate-600">{f.createdBy?.name ?? '—'}</td>
-                  <td className="py-3 px-4">{f.policy && <Button size="sm" variant="outline" onClick={() => setOpen(f)}>Open</Button>}</td>
+                  <td className="py-3 px-4">{(f.policy || f.customer) && <Button size="sm" variant="outline" onClick={() => setOpen(f)}>Open</Button>}</td>
                 </tr>
               ))
             )}
@@ -251,6 +256,9 @@ export default function FollowUpsPage() {
       {newFor && (
         <FollowUpModal policy={newFor} onClose={() => setNewFor(null)} onChanged={() => { load(); if (mode === 'calendar') loadCalendar(); }} />
       )}
+      {open?.customer && <FollowUpModal customer={open.customer} onClose={() => setOpen(null)} onChanged={changed} />}
+      {newCustomer && <FollowUpModal customer={newCustomer} onClose={() => setNewCustomer(null)} onChanged={changed} />}
+      {choosingCustomer && <ChooseCustomerModal title="Follow-up for a customer" onClose={() => setChoosingCustomer(false)} onChoose={(c) => { setChoosingCustomer(false); setNewCustomer({ _id: c._id, name: c.name, phone: c.phone }); }} />}
       {open?.policy && (
         <FollowUpModal
           policy={{ ...open.policy, customer: open.policy.customer ? { _id: '', ...open.policy.customer } : null } as unknown as Policy}

@@ -55,6 +55,32 @@ Production build: `npm run build && npm start` (port 3003).
 | `/billing` | Plan and payment history (read-only; online payment comes later) |
 | `/settings`, `/change-password` | Profile, password, signed-in devices |
 
+## Customer website (`/customer/*`)
+
+The agency's customers sign in here with the same account as the Insuraa Customer mobile app
+(customer API `/api/v1/customer`). It does what the app does:
+
+| Route | What it is |
+| --- | --- |
+| `/customer/login` | Customer sign in (email or mobile + password); linked from `/`, and from the staff `/login` |
+| `/customer/forgot-password` | Email code → new password |
+| `/app-invite/[token]`, `/customer/invite` | Join an agency from the emailed invitation link, or by typing the invitation code. New account: code + name + password. Existing account: sign in, then add the agency |
+| `/customer` | Home: active policies, total cover, renewals due, family, recent claims, the agency and agents |
+| `/customer/policies`, `/customer/policies/[id]` | Policies (status / type filters) and one policy with its PDFs |
+| `/customer/renewals` | Overdue / 30 / 60 / 90 days |
+| `/customer/claims`, `/customer/claims/[id]` | Claim help requests and the agency's claims (read-only) |
+| `/customer/claims/assistance/new`, `/[id]` | Ask for claim help (with vault documents); conversation, reply, cancel |
+| `/customer/family`, `/customer/family/members/[id]` | Family groups and members, the policies that cover them |
+| `/customer/documents`, `/[id]`, `/requests/[id]` | Private vault: upload (PDF / JPG / PNG), versions, edit, delete, share with someone at the agency and stop sharing, activity; answer the agency's document requests |
+| `/customer/requests` | Profile and family change requests (applied only when the agency approves) |
+| `/customer/notifications` | Notifications with unread count |
+| `/customer/profile` | Agency record, account, agencies, language, password, notification settings, signed-in devices |
+
+Session: kept apart from the staff session (`src/lib/customerApi.ts`, `src/context/CustomerAuthContext.tsx`).
+Access token, refresh token and the chosen agency are in `localStorage` (the customer API takes the
+refresh token in the request body, as the mobile app does). Several agencies: a picker, then a switcher
+in the top bar.
+
 ## Agents
 
 - Agents and sub-agents are kept in the Agent Master. "Create sub-agent" makes the record; policies
