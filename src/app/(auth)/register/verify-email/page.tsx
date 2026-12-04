@@ -14,7 +14,7 @@ import { AuthBrand } from '../../../../components/layout/AuthShell';
 
 function VerifyEmail() {
   const token = useSearchParams().get('token') ?? '';
-  const [state, setState] = useState<{ done: boolean; phoneVerified?: boolean; error?: string } | null>(null);
+  const [state, setState] = useState<{ done: boolean; error?: string } | null>(null);
   const sent = useRef(false);
 
   useEffect(() => {
@@ -22,7 +22,7 @@ function VerifyEmail() {
     sent.current = true;
     api
       .post('/v1/auth/register/verify-email', { token })
-      .then((res) => setState({ done: true, phoneVerified: res.data.data.phoneVerified }))
+      .then(() => setState({ done: true }))
       .catch((err) => setState({ done: false, error: getErrorMessage(err, 'This confirmation link is invalid or has expired.') }));
   }, [token]);
 
@@ -36,7 +36,6 @@ function VerifyEmail() {
           <>
             <h2 className="text-[22px] font-semibold tracking-tight text-slate-900 flex items-center justify-center gap-2"><CheckCircle2 className="w-5 h-5 text-emerald-600" /> Email confirmed</h2>
             <p className="text-xs text-slate-600">
-              {state.phoneVerified ? 'Your mobile number is verified too. ' : 'Now enter the SMS code. '}
               Go back to the registration page to finish; it has already noticed this confirmation.
             </p>
             <Link href="/register" className="inline-block text-xs font-semibold text-primary-600 underline">Back to registration</Link>
