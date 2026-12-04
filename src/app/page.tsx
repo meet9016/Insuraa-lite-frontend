@@ -92,9 +92,6 @@ export default function HomePage() {
   const [billingCycle, setBillingCycle] = useState<'Monthly' | 'Quarterly' | 'Yearly'>('Yearly');
   const [couponCode, setCouponCode] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
-  const [isPhoneVerified, setIsPhoneVerified] = useState(false);
-  const [showOtpInput, setShowOtpInput] = useState(false);
-  const [otpValue, setOtpValue] = useState('');
   const [isPaid, setIsPaid] = useState(false);
 
   // Form State matching screenshot
@@ -177,17 +174,6 @@ export default function HomePage() {
     if (c === 'WELCOME10') {
       setAppliedCoupon('WELCOME10');
       setCouponCode('WELCOME10');
-    }
-  };
-
-  const handleVerifyPhone = () => {
-    setShowOtpInput(true);
-  };
-
-  const handleConfirmOtp = () => {
-    if (otpValue.length >= 4 || otpValue === '1234') {
-      setIsPhoneVerified(true);
-      setShowOtpInput(false);
     }
   };
 
@@ -1240,15 +1226,12 @@ export default function HomePage() {
                       </div>
                     </div>
 
-                    {/* Row 3: Phone Number with Verify SMS */}
+                    {/* Row 3: Phone Number */}
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <label className="text-xs font-semibold text-slate-700">
                           Phone Number <RequiredMark />
                         </label>
-                        <span className="text-[11px] text-blue-600 font-medium">
-                          Verify Your Mobile Number Through SMS
-                        </span>
                       </div>
                       <div className="relative flex items-center">
                         <div className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 border-r border-slate-200 pr-2">
@@ -1260,43 +1243,9 @@ export default function HomePage() {
                           value={checkoutForm.phone}
                           onChange={(e) => setCheckoutForm({ ...checkoutForm, phone: e.target.value })}
                           placeholder="8909928293"
-                          className="w-full pl-14 pr-20 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
+                          className="w-full pl-14 pr-4 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
                         />
-                        <button
-                          type="button"
-                          onClick={handleVerifyPhone}
-                          className={`absolute right-1.5 top-1/2 -translate-y-1/2 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${isPhoneVerified
-                              ? 'bg-emerald-50 text-emerald-600 font-bold'
-                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                            }`}
-                        >
-                          {isPhoneVerified ? '✓ Verified' : 'Verify'}
-                        </button>
                       </div>
-
-                      {/* OTP Input if opened */}
-                      {showOtpInput && !isPhoneVerified && (
-                        <div className="mt-2 p-2.5 rounded-xl bg-blue-50/70 border border-blue-200 flex items-center justify-between gap-2">
-                          <span className="text-xs text-blue-900 font-medium">Enter 4-digit SMS OTP (1234):</span>
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="text"
-                              maxLength={4}
-                              value={otpValue}
-                              onChange={(e) => setOtpValue(e.target.value)}
-                              placeholder="1234"
-                              className="w-20 px-2 py-1 text-center font-bold text-xs rounded-lg border border-blue-300 focus:outline-none"
-                            />
-                            <button
-                              type="button"
-                              onClick={handleConfirmOtp}
-                              className="px-3 py-1 rounded-lg ins-force-light bg-[#1e2653] text-white text-xs font-bold"
-                            >
-                              Confirm
-                            </button>
-                          </div>
-                        </div>
-                      )}
                     </div>
 
                     {/* Row 4: Company Address */}
@@ -1494,25 +1443,15 @@ export default function HomePage() {
                 {/* Pay Now Button */}
                 <button
                   type="button"
-                  disabled={!isPhoneVerified && !isPaid}
                   onClick={() => setIsPaid(true)}
-                  className={`w-full py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all ${isPhoneVerified || isPaid
-                      ? 'ins-force-light bg-[#1e2653] hover:bg-[#28336d] text-white cursor-pointer active:scale-[0.99]'
-                      : 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                    }`}
+                  className="w-full py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all ins-force-light bg-[#1e2653] hover:bg-[#28336d] text-white cursor-pointer active:scale-[0.99]"
                 >
                   <Lock className="w-4 h-4" />
                   <span>{isPaid ? 'Payment Successful ✓' : `Pay Now — Rs.${total}`}</span>
                 </button>
 
-                {/* Warnings below Pay Now */}
+                {/* Security notice below Pay Now */}
                 <div className="space-y-1 text-center">
-                  {!isPhoneVerified && (
-                    <p className="text-[11px] text-amber-700 font-medium flex items-center justify-center gap-1">
-                      <span>⚠️</span>
-                      <span>Please verify your phone number with SMS OTP to enable payment</span>
-                    </p>
-                  )}
                   <p className="text-[11px] text-slate-400 font-medium flex items-center justify-center gap-1">
                     <span>🔒</span>
                     <span>Secured by SSL + Razorpay</span>

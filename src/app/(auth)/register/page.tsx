@@ -2,8 +2,8 @@
  * Company registration (7-day free trial), in three steps:
  *   1. Details: name, email, password, company, mobile, optional GST, address with pincode. The
  *      pincode fills city/state (GET /v1/auth/register/pincode/:pin; still editable).
- *      POST /v1/auth/register/start sends a confirmation link by email and a 6-digit code by SMS.
- *   2. Verify: enter the SMS code here; open the email link (in any tab or device). Resend either.
+ *      POST /v1/auth/register/start sends a confirmation link by email.
+ *   2. Verify: open the email link (in any tab or device), or resend it.
  *      This page checks the email status every few seconds.
  *   3. Create: POST /v1/auth/register/complete creates the company and its Admin and signs in; the
  *      dashboard then shows "workspace being prepared" until provisioning finishes and the trial starts.
@@ -16,7 +16,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, Mail, Smartphone, CheckCircle2, RefreshCw, Building2, FileText, KeyRound, Lock, MapPin, Phone, User } from 'lucide-react';
+import { AlertCircle, Mail, CheckCircle2, RefreshCw, Building2, FileText, Lock, MapPin, Phone, User } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import api, { getErrorMessage } from '../../../lib/api';
 import { registerSchema, RegisterFormData } from '../../../lib/validation';
@@ -36,10 +36,9 @@ interface Pending {
 export default function RegisterPage() {
   const { completeRegistration } = useAuth();
   const [pending, setPending] = useState<Pending | null>(null);
-  const [status, setStatus] = useState({ emailVerified: false, phoneVerified: false });
+  const [emailVerified, setEmailVerified] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [otp, setOtp] = useState('');
   const [busy, setBusy] = useState(false);
   const [pinHint, setPinHint] = useState<string | null>(null);
 
@@ -64,7 +63,7 @@ export default function RegisterPage() {
     if (!pending) return;
     try {
       const res = await api.post('/v1/auth/register/status', { registrationToken: pending.registrationToken });
-      setStatus({ emailVerified: res.data.data.emailVerified, phoneVerified: res.data.data.phoneVerified });
+      setEmailVerified(Boolean(res.data.data.emailVerified));
     } catch (err) {
       // Expired or finished: start again.
       window.sessionStorage.removeItem(REGISTRATION_KEY);
@@ -112,34 +111,18 @@ export default function RegisterPage() {
       const next: Pending = res.data.data;
       window.sessionStorage.setItem(REGISTRATION_KEY, JSON.stringify(next));
       setPending(next);
-      setNotice(`We emailed a confirmation link to ${next.email} and texted a 6-digit code to ${next.phone}.`);
+      setNotice(`We emailed a confirmation link to ${next.email}.`);
     } catch (err) {
       setServerError(getErrorMessage(err, 'Registration failed. Please check the details.'));
     }
   };
 
-  const verifyPhone = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!pending) return;
-    setBusy(true);
-    setServerError(null);
-    try {
-      const res = await api.post('/v1/auth/register/verify-phone', { registrationToken: pending.registrationToken, otp });
-      setStatus({ emailVerified: res.data.data.emailVerified, phoneVerified: true });
-      setOtp('');
-    } catch (err) {
-      setServerError(getErrorMessage(err, 'That code is not correct.'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const resend = async (channel: 'email' | 'sms') => {
+  const resendEmail = async () => {
     if (!pending) return;
     setServerError(null);
     try {
-      await api.post('/v1/auth/register/resend', { registrationToken: pending.registrationToken, channel });
-      setNotice(channel === 'email' ? 'A new confirmation link was emailed. Earlier links no longer work.' : 'A new code was sent by SMS.');
+      await api.post('/v1/auth/register/resend', { registrationToken: pending.registrationToken, channel: 'email' });
+      setNotice('A new confirmation link was emailed. Earlier links no longer work.');
     } catch (err) {
       setServerError(getErrorMessage(err, 'Could not send it again.'));
     }
@@ -161,7 +144,7 @@ export default function RegisterPage() {
   const startOver = () => {
     window.sessionStorage.removeItem(REGISTRATION_KEY);
     setPending(null);
-    setStatus({ emailVerified: false, phoneVerified: false });
+    setEmailVerified(false);
     setNotice(null);
   };
 
@@ -173,7 +156,7 @@ export default function RegisterPage() {
           <h2 className="text-[26px] font-semibold tracking-tight text-slate-900">Start your free trial</h2>
           <p className="text-xs text-slate-500">7 days free · 50 policies · 50 AI credits. Your company gets its own private database.</p>
           <p className="text-[12px] font-semibold text-primary-700" data-testid="register-step">
-            Step {pending ? (status.emailVerified && status.phoneVerified ? 3 : 2) : 1} of 3: {pending ? (status.emailVerified && status.phoneVerified ? 'Create your company' : 'Verify email and mobile') : 'Your details'}
+            Step {pending ? (emailVerified ? 3 : 2) : 1} of 3: {pending ? (emailVerified ? 'Create your company' : 'Verify your email') : 'Your details'}
           </p>
         </div>
 
@@ -213,34 +196,18 @@ export default function RegisterPage() {
               <Mail className="w-5 h-5 text-primary-600 mt-0.5" />
               <div className="flex-1 text-xs">
                 <p className="font-semibold text-slate-900">Email {pending.email}</p>
-                {status.emailVerified ? (
+                {emailVerified ? (
                   <p className="text-emerald-700 flex items-center gap-1 mt-1"><CheckCircle2 className="w-3.5 h-3.5" /> Verified</p>
                 ) : (
                   <p className="text-slate-500 mt-1">
-                    Open the link we emailed you (any device). This page updates by itself. <button type="button" className="text-primary-600 underline" onClick={() => resend('email')}>Send again</button>
+                    Open the link we emailed you (any device). This page updates by itself. <button type="button" className="text-primary-600 underline" onClick={resendEmail}>Send again</button>
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="flex items-start gap-3 p-3 rounded-lg border border-slate-200">
-              <Smartphone className="w-5 h-5 text-primary-600 mt-0.5" />
-              <div className="flex-1 text-xs">
-                <p className="font-semibold text-slate-900">Mobile {pending.phone}</p>
-                {status.phoneVerified ? (
-                  <p className="text-emerald-700 flex items-center gap-1 mt-1"><CheckCircle2 className="w-3.5 h-3.5" /> Verified</p>
-                ) : (
-                  <form onSubmit={verifyPhone} className="flex items-end gap-2 mt-2">
-                    <Input label="6-digit code *" icon={KeyRound} inputMode="numeric" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} />
-                    <Button type="submit" size="sm" isLoading={busy} disabled={otp.length !== 6}>Verify</Button>
-                    <button type="button" className="text-primary-600 underline pb-2" onClick={() => resend('sms')}>Send a new code</button>
-                  </form>
-                )}
-              </div>
-            </div>
-
-            <Button variant="primary" size="md" className="w-full" disabled={!status.emailVerified || !status.phoneVerified} isLoading={busy && status.phoneVerified} onClick={complete}>
-              {status.emailVerified && status.phoneVerified ? 'Create my company' : 'Verify both to continue'}
+            <Button variant="primary" size="md" className="w-full" disabled={!emailVerified} isLoading={busy} onClick={complete}>
+              {emailVerified ? 'Create my company' : 'Verify email to continue'}
             </Button>
             <div className="flex justify-between text-[12px] text-slate-400">
               <span className="flex items-center gap-1"><RefreshCw className="w-3 h-3" /> Expires {new Date(pending.expiresAt).toLocaleString('en-IN')}</span>
