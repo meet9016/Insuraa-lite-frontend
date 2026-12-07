@@ -36,9 +36,9 @@ function VerifyEmail() {
           <>
             <h2 className="text-[22px] font-semibold tracking-tight text-slate-900 flex items-center justify-center gap-2"><CheckCircle2 className="w-5 h-5 text-emerald-600" /> Email confirmed</h2>
             <p className="text-xs text-slate-600">
-              Go back to the registration page to finish; it has already noticed this confirmation.
+              Your account is not created yet. Continue the registration and click <strong>Create my company</strong> to finish; you can sign in after that.
             </p>
-            <Link href="/register" className="inline-block text-xs font-semibold text-primary-600 underline">Back to registration</Link>
+            <Link href="/register" className="inline-block text-xs font-semibold text-primary-600 underline">Continue registration</Link>
           </>
         ) : (
           <>

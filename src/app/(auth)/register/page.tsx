@@ -7,7 +7,10 @@
  *      This page checks the email status every few seconds.
  *   3. Create: POST /v1/auth/register/complete creates the company and its Admin and signs in; the
  *      dashboard then shows "workspace being prepared" until provisioning finishes and the trial starts.
- * The registration token is kept in this tab's sessionStorage only (so a reload continues step 2).
+ * The registration token is kept in this browser's localStorage, so any tab continues the same
+ * registration (the email link usually opens a NEW tab; with per-tab sessionStorage that tab showed
+ * an empty form, the account was never created, and the user's login then failed). The server
+ * expires it after 24 hours; it is removed when finished, expired or started again.
  * The backend checks everything again; this page decides nothing about access or limits.
  */
 'use client';
@@ -55,7 +58,7 @@ export default function RegisterPage() {
 
   // Continue step 2 after a reload of this tab.
   useEffect(() => {
-    const saved = window.sessionStorage.getItem(REGISTRATION_KEY);
+    const saved = window.localStorage.getItem(REGISTRATION_KEY);
     if (saved) setPending(JSON.parse(saved));
   }, []);
 
@@ -66,7 +69,7 @@ export default function RegisterPage() {
       setEmailVerified(Boolean(res.data.data.emailVerified));
     } catch (err) {
       // Expired or finished: start again.
-      window.sessionStorage.removeItem(REGISTRATION_KEY);
+      window.localStorage.removeItem(REGISTRATION_KEY);
       setPending(null);
       setServerError(getErrorMessage(err, 'This registration has expired. Please start again.'));
     }
@@ -109,7 +112,7 @@ export default function RegisterPage() {
       setServerError(null);
       const res = await api.post('/v1/auth/register/start', { ...data, gstNumber: data.gstNumber || undefined, address: { ...data.address, line2: data.address.line2 || undefined } });
       const next: Pending = res.data.data;
-      window.sessionStorage.setItem(REGISTRATION_KEY, JSON.stringify(next));
+      window.localStorage.setItem(REGISTRATION_KEY, JSON.stringify(next));
       setPending(next);
       setNotice(`We emailed a confirmation link to ${next.email}.`);
     } catch (err) {
@@ -134,7 +137,7 @@ export default function RegisterPage() {
     setServerError(null);
     try {
       await completeRegistration(pending.registrationToken);
-      window.sessionStorage.removeItem(REGISTRATION_KEY);
+      window.localStorage.removeItem(REGISTRATION_KEY);
     } catch (err) {
       setServerError(getErrorMessage(err, 'Could not create your company.'));
       setBusy(false);
@@ -142,7 +145,7 @@ export default function RegisterPage() {
   };
 
   const startOver = () => {
-    window.sessionStorage.removeItem(REGISTRATION_KEY);
+    window.localStorage.removeItem(REGISTRATION_KEY);
     setPending(null);
     setEmailVerified(false);
     setNotice(null);
@@ -206,6 +209,9 @@ export default function RegisterPage() {
               </div>
             </div>
 
+            {emailVerified && (
+              <p className="text-[12px] text-amber-700">One last step: your account is created only when you click &quot;Create my company&quot;.</p>
+            )}
             <Button variant="primary" size="md" className="w-full" disabled={!emailVerified} isLoading={busy} onClick={complete}>
               {emailVerified ? 'Create my company' : 'Verify email to continue'}
             </Button>
