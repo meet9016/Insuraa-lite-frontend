@@ -15,8 +15,9 @@
  */
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, Mail, CheckCircle2, RefreshCw, Building2, FileText, Lock, MapPin, Phone, User } from 'lucide-react';
@@ -38,7 +39,13 @@ interface Pending {
 
 export default function RegisterPage() {
   const { completeRegistration } = useAuth();
+  const router = useRouter();
   const [pending, setPending] = useState<Pending | null>(null);
+  // "Create my company" was clicked: the status checks stop (the finished registration would
+  // answer "not found" and the page used to fall back to the empty form for a few seconds while
+  // the dashboard opened), and this page shows "Creating your company…" until it leaves.
+  const [finishing, setFinishing] = useState(false);
+  const finishingRef = useRef(false);
   const [emailVerified, setEmailVerified] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -63,11 +70,19 @@ export default function RegisterPage() {
   }, []);
 
   const refreshStatus = useCallback(async () => {
-    if (!pending) return;
+    if (!pending || finishingRef.current) return;
     try {
       const res = await api.post('/v1/auth/register/status', { registrationToken: pending.registrationToken });
+      if (finishingRef.current) return;
       setEmailVerified(Boolean(res.data.data.emailVerified));
     } catch (err) {
+      if (finishingRef.current) return; // this tab is creating the company right now
+      // Finished in another tab (the email link page's "Create my company" removes the saved
+      // registration): this browser is signed in, so continue to the dashboard.
+      if (!window.localStorage.getItem(REGISTRATION_KEY)) {
+        window.location.assign('/dashboard');
+        return;
+      }
       // Expired or finished: start again.
       window.localStorage.removeItem(REGISTRATION_KEY);
       setPending(null);
@@ -76,11 +91,16 @@ export default function RegisterPage() {
   }, [pending]);
 
   useEffect(() => {
-    if (!pending) return;
+    if (!pending || finishing) return;
     refreshStatus();
     const t = setInterval(refreshStatus, 4000);
     return () => clearInterval(t);
-  }, [pending, refreshStatus]);
+  }, [pending, finishing, refreshStatus]);
+
+  // Load the dashboard ahead of time once the company can be created, so it opens at once.
+  useEffect(() => {
+    if (emailVerified) router.prefetch('/dashboard');
+  }, [emailVerified, router]);
 
   // Pincode -> city/state suggestions (the user can still edit them).
   const pincode = watch('address.pincode');
@@ -132,13 +152,18 @@ export default function RegisterPage() {
   };
 
   const complete = async () => {
-    if (!pending) return;
+    if (!pending || finishingRef.current) return;
+    finishingRef.current = true;
+    setFinishing(true);
     setBusy(true);
     setServerError(null);
     try {
+      // Signs in and opens the dashboard; this page keeps showing "Creating your company…" meanwhile.
       await completeRegistration(pending.registrationToken);
       window.localStorage.removeItem(REGISTRATION_KEY);
     } catch (err) {
+      finishingRef.current = false;
+      setFinishing(false);
       setServerError(getErrorMessage(err, 'Could not create your company.'));
       setBusy(false);
     }
@@ -159,7 +184,7 @@ export default function RegisterPage() {
           <h2 className="text-[26px] font-semibold tracking-tight text-slate-900">Start your free trial</h2>
           <p className="text-xs text-slate-500">7 days free · 50 policies · 50 AI credits. Your company gets its own private database.</p>
           <p className="text-[12px] font-semibold text-primary-700" data-testid="register-step">
-            Step {pending ? (emailVerified ? 3 : 2) : 1} of 3: {pending ? (emailVerified ? 'Create your company' : 'Verify your email') : 'Your details'}
+            Step {pending ? (emailVerified ? 3 : 2) : 1} of 3: {finishing ? 'Creating your company' : pending ? (emailVerified ? 'Create your company' : 'Verify your email') : 'Your details'}
           </p>
         </div>
 
@@ -169,9 +194,15 @@ export default function RegisterPage() {
             <span>{serverError}</span>
           </div>
         )}
-        {notice && pending && <div className="p-3 text-xs rounded-lg bg-primary-50 border border-primary-200 text-primary-800">{notice}</div>}
+        {notice && pending && !finishing && <div className="p-3 text-xs rounded-lg bg-primary-50 border border-primary-200 text-primary-800">{notice}</div>}
 
-        {!pending ? (
+        {finishing ? (
+          <div className="flex flex-col items-center gap-3 py-8 text-center" data-testid="register-finishing" role="status" aria-live="polite">
+            <RefreshCw className="w-6 h-6 text-primary-600 animate-spin" />
+            <p className="text-sm font-semibold text-slate-900">Creating your company…</p>
+            <p className="text-xs text-slate-500">This takes a few seconds. Your dashboard opens automatically.</p>
+          </div>
+        ) : !pending ? (
           <form onSubmit={handleSubmit(onStart)} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input label="Full Name *" icon={User} placeholder="Asha Shah" error={errors.fullName?.message} {...register('fullName')} />
