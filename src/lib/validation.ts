@@ -54,7 +54,7 @@ export type LoginFormData = z.infer<typeof loginSchema>;
 
 /**
  * Company registration (7-day free trial). The backend checks everything again (GST, pincode,
- * duplicates) and nothing is created until the email and mobile number are verified.
+ * duplicates) and nothing is created until the email address is verified (no SMS / mobile verification).
  */
 export const registerSchema = z.object({
   fullName: z.string().trim().min(2, 'Enter your full name').max(100),

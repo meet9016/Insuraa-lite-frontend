@@ -33,7 +33,7 @@ Production build: `npm run build && npm start` (port 3003).
 | Route | What it is |
 | --- | --- |
 | `/` | Landing page |
-| `/register` | Start a free trial: company details (address with pincode lookup, optional GST) → confirm the email link + SMS code → the company is created and its workspace prepared |
+| `/register` | Start a free trial: company details (address with pincode lookup, optional GST) → confirm the email link → the company is created and its workspace prepared |
 | `/register/verify-email` | Opened from the confirmation email |
 | `/login` | Sign in; people in several companies pick one |
 | `/invite` | Accept an invitation to a company |
