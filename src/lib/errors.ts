@@ -45,7 +45,9 @@ const STANDARD: Record<ErrorKind, string> = {
 const TECHNICAL = [
   /\bat\s+\S+\s+\(/, // stack frame
   /\n\s+at\s/,
-  /E11000|MongoServerError|MongoNetworkError|Mongoose|CastError|ObjectId|BSON|ECONN\w+|ETIMEDOUT|ENOTFOUND|EAI_AGAIN/i,
+  /E11000|MongoServerError|MongoNetworkError|Mongoose|CastError|ObjectId|BSON/i,
+  // System error codes: upper case, whole words ("reconnect" in a sentence is not ECONN...).
+  /\b(ECONN[A-Z]+|ETIMEDOUT|ENOTFOUND|EAI_AGAIN)\b/,
   /ValidationError:|TypeError|ReferenceError|SyntaxError|RangeError|Cannot read propert|undefined is not|is not a function|null is not/i,
   /\bjwt\b|JsonWebToken|TokenExpiredError|invalid signature/i,
   /Expected \w+, received \w+|Invalid enum value|ZodError|Unrecognized key/i,

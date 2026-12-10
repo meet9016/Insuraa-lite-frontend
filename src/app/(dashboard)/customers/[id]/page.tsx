@@ -2,23 +2,26 @@
  * Customer 360 (GET /v1/app/customers/:id/profile; agents: only their own customers and the customers
  * of their policies; the backend refuses the rest as "not found").
  *
- * Header with the ids, group, agent and actions; key figures; then tabs (in the address, ?tab=):
- *   Overview, Policies, Renewals, Notes & activity, Documents, Premium, Group, More.
- * Anything added on one tab reloads the figures and the other tabs (refresh counter).
- * Premium shows receipts, what is outstanding and the coming instalments (premiumReceipts).
- * More: possible duplicates and merging (customers.delete, confirmed), insured persons across
- * policies, the Insuraa Customer app access and the history of changes.
+ * Header with the ids, group, agent and the everyday actions as buttons (Edit, Add note, Follow-up,
+ * Upload document, Add policy, each by permission); four key figures; then tabs (?tab=):
+ *   Overview, Policies, Claims (claims.read), Renewals, Premium, Documents, Family, Activity.
+ * Overview opens with "Needs attention": each item says what is wrong and has the button that fixes it.
+ * Documents: a KYC checklist, the agency's documents, and what the customer shared from the app.
+ * Family: the family group and the insured persons across policies.
+ * Activity: every note, follow-up, renewal update, document and change, with a filter.
+ * Possible duplicates open in a dialog (from Needs attention or the menu); merging needs
+ * customers.delete and a confirmation. Anything added reloads the figures and the other tabs.
  */
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { AlertTriangle, ArrowLeft, Bell, CalendarClock, FilePlus2, FileText, History, IdCard, MessageSquarePlus, MessageSquareText, Pencil, RefreshCw, ShieldCheck, Upload, User, Users, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Bell, CalendarClock, CheckCircle2, CircleAlert, FilePlus2, FileText, History, IdCard, MessageSquarePlus, MessageSquareText, Pencil, RefreshCw, ShieldCheck, Upload, User, Users, Wallet } from 'lucide-react';
 import api, { getErrorMessage } from '../../../../lib/api';
 import { useAuth } from '../../../../context/AuthContext';
 import { Customer, CustomerProfile, PolicyStatus } from '../../../../types';
-import { compactInr, CustomerPremium, daysText, inr, isOpenStage, RenewalRow } from '../../../../lib/crm';
+import { compactInr, CustomerFile, CustomerPremium, daysText, inr, isOpenStage, RenewalRow } from '../../../../lib/crm';
 import { agentLabel, indiaDateTime } from '../../../../lib/workflow';
 import { cn, formatDate } from '../../../../lib/utils';
 import { control } from '../../../../lib/ui';
@@ -35,6 +38,7 @@ import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
 import { EmptyState, ErrorState, LoadingBlock } from '../../../../components/ui/States';
 import { useToast } from '../../../../components/ui/Toast';
 import { CustomerFormModal } from '../../../../components/customers/CustomerFormModal';
+import { ClaimsPanel } from '../../../../components/crm/ClaimsPanel';
 import { AppAccessPanel } from '../../../../components/customers/AppAccessPanel';
 import { CustomerDocumentsPanel } from '../../../../components/customers/CustomerDocumentsPanel';
 import { FollowUpModal } from '../../../../components/policies/actions/FollowUpModal';
@@ -47,24 +51,29 @@ import { GroupPanel } from '../../../../components/crm/GroupPanel';
 import { PaymentBadge, ReceiptList } from '../../../../components/crm/PremiumPanel';
 import { RenewalTable } from '../../../../components/crm/RenewalTable';
 
-type TabKey = 'overview' | 'policies' | 'renewals' | 'activity' | 'documents' | 'premium' | 'group' | 'more';
+type TabKey = 'overview' | 'policies' | 'claims' | 'renewals' | 'premium' | 'documents' | 'group' | 'activity';
 type ProfilePolicy = CustomerProfile['policies'][number];
 type Go = (t: TabKey) => void;
+/** What the header's buttons and the Needs attention list can open. */
+interface Actions { go: Go; edit?: () => void; duplicates: () => void }
 
 const FREQUENCY: Record<string, string> = { Monthly: 'Monthly', Quarterly: 'Quarterly', HalfYearly: 'Half-yearly', Yearly: 'Yearly', Single: 'Single' };
 
-/** What needs attention, from the customer's own records. */
-const alertsOf = (d: CustomerProfile) => {
-  const out: { tone: 'danger' | 'warning'; text: React.ReactNode; tab?: TabKey }[] = [];
+/** What needs attention, from the customer's own records, each with the action that deals with it. */
+const attentionOf = (d: CustomerProfile, a: Actions) => {
+  const out: { tone: 'danger' | 'warning'; text: React.ReactNode; action?: { label: string; onClick: () => void } }[] = [];
   const overdue = d.renewalItems.filter((r) => r.stage === 'Expired');
-  if (overdue.length) out.push({ tone: 'danger', text: <>{overdue.length} renewal{overdue.length === 1 ? '' : 's'} past the expiry date</>, tab: 'renewals' });
+  if (overdue.length) out.push({ tone: 'danger', text: <>{overdue.length} renewal{overdue.length === 1 ? ' is' : 's are'} past the expiry date</>, action: { label: 'Open renewals', onClick: () => a.go('renewals') } });
   const due = d.renewalItems.filter((r) => r.kind === 'renewal' && isOpenStage(r.stage) && r.daysLeft >= 0 && r.daysLeft <= 30);
-  if (due.length) out.push({ tone: 'warning', text: <>{due.length} renewal{due.length === 1 ? '' : 's'} due within 30 days</>, tab: 'renewals' });
+  if (due.length) out.push({ tone: 'warning', text: <>{due.length} renewal{due.length === 1 ? ' is' : 's are'} due within 30 days</>, action: { label: 'Open renewals', onClick: () => a.go('renewals') } });
   const late = d.followUps.filter((f) => f.effectiveStatus === 'Overdue').length + d.reminders.filter((r) => new Date(r.dueAt).getTime() < Date.now()).length;
-  if (late) out.push({ tone: 'danger', text: <>{late} overdue follow-up{late === 1 ? '' : 's'}</>, tab: 'activity' });
-  if (!d.customer.reachable) out.push({ tone: 'warning', text: 'No usable mobile number on file' });
+  if (late) out.push({ tone: 'danger', text: <>{late} follow-up{late === 1 ? ' is' : 's are'} overdue</>, action: { label: 'Open activity', onClick: () => a.go('activity') } });
+  const p = d.metrics.premium;
+  if (p.tracked && p.outstandingPaise > 0) out.push({ tone: 'danger', text: <>{inr(p.outstandingPaise)} premium outstanding</>, action: { label: 'Open premium', onClick: () => a.go('premium') } });
+  if (!d.customer.reachable) out.push({ tone: 'warning', text: 'No usable mobile number on file', action: a.edit && { label: 'Edit customer', onClick: a.edit } });
+  if (d.customer.customerType !== 'Corporate' && !d.customer.pan && !d.customer.aadhaarLast4) out.push({ tone: 'warning', text: 'No PAN or Aadhaar on record (KYC)', action: { label: 'Open documents', onClick: () => a.go('documents') } });
   const same = d.duplicates.filter((x) => x.confidence !== 'Low').length;
-  if (same) out.push({ tone: 'warning', text: <>{same} possible duplicate{same === 1 ? '' : 's'}</>, tab: 'more' });
+  if (same) out.push({ tone: 'warning', text: <>{same} possible duplicate customer record{same === 1 ? '' : 's'}</>, action: { label: 'Review', onClick: a.duplicates } });
   return out;
 };
 
@@ -75,26 +84,31 @@ const PolicyLine = ({ p }: { p: ProfilePolicy }) => (
   </li>
 );
 
-const Overview = ({ d, go, refresh, onFollowUp, onNote }: { d: CustomerProfile; go: Go; refresh: number; onFollowUp: () => void; onNote: () => void }) => {
+const Overview = ({ d, a, refresh, onChanged, onFollowUp, onNote }: { d: CustomerProfile; a: Actions; refresh: number; onChanged: () => void; onFollowUp: () => void; onNote: () => void }) => {
   const { can } = useAuth();
+  const { go } = a;
   const c = d.customer;
-  const alerts = alertsOf(d);
+  const attention = attentionOf(d, a);
   const address = [c.address?.street, c.address?.city, c.address?.state, c.address?.zipCode].filter(Boolean).join(', ');
   const renewals = d.renewalItems.filter((r) => r.kind === 'renewal' && isOpenStage(r.stage) && (r.daysLeft <= 90)).slice(0, 5);
   const work = [
     ...d.followUps.filter((f) => f.status === 'Pending').map((f) => ({ id: f._id, dueAt: f.dueAt, title: `${f.type ?? 'General'}${f.policyNumber ? ` · ${f.policyNumber}` : ''}`, text: f.notes, late: f.effectiveStatus === 'Overdue' })),
     ...d.reminders.map((r) => ({ id: r.noteId, dueAt: r.dueAt, title: 'Reminder', text: r.content, late: new Date(r.dueAt).getTime() < Date.now() })),
-  ].sort((a, b) => a.dueAt.localeCompare(b.dueAt)).slice(0, 5);
+  ].sort((x, y) => x.dueAt.localeCompare(y.dueAt)).slice(0, 5);
   const group = d.families[0];
   return (
     <>
-      {alerts.length > 0 && (
-        <ul className="flex flex-wrap gap-2" aria-label="Alerts">
-          {alerts.map((a, i) => {
-            const cls = cn('inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-[13px] font-medium', a.tone === 'danger' ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-amber-200 bg-amber-50 text-amber-900');
-            return <li key={i}>{a.tab ? <button type="button" onClick={() => go(a.tab!)} className={cn(cls, 'hover:underline')}><AlertTriangle className="h-4 w-4" />{a.text}</button> : <span className={cls}><AlertTriangle className="h-4 w-4" />{a.text}</span>}</li>;
-          })}
-        </ul>
+      {attention.length > 0 && (
+        <Section title={<>Needs attention <span className="font-normal text-slate-500">{attention.length}</span></>} icon={AlertTriangle} flush>
+          <ul className="divide-y divide-slate-900/[0.06]" aria-label="Needs attention">
+            {attention.map((x, i) => (
+              <li key={i} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-[13px]">
+                <span className={cn('flex items-center gap-2 font-medium', x.tone === 'danger' ? 'text-rose-800' : 'text-amber-900')}><CircleAlert className={cn('h-4 w-4 shrink-0', x.tone === 'danger' ? 'text-rose-600' : 'text-amber-600')} />{x.text}</span>
+                {x.action && <Button size="sm" variant="outline" onClick={x.action.onClick}>{x.action.label}</Button>}
+              </li>
+            ))}
+          </ul>
+        </Section>
       )}
       <div className="grid gap-5 xl:grid-cols-3">
         <div className="min-w-0 space-y-5 xl:col-span-2">
@@ -113,12 +127,13 @@ const Overview = ({ d, go, refresh, onFollowUp, onNote }: { d: CustomerProfile; 
           <Section title="Policies" icon={ShieldCheck} action={<LinkButton onClick={() => go('policies')}>All policies</LinkButton>} flush>
             {d.policies.length === 0 ? <div className="px-5 pb-3"><Muted>No policies you can see for this customer.</Muted></div> : <ul className="divide-y divide-slate-900/[0.06]">{d.policies.slice(0, 5).map((p) => <PolicyLine key={p._id} p={p} />)}</ul>}
           </Section>
+          <ClaimsPanel customerId={c._id} policies={d.policies} refresh={refresh} onChanged={onChanged} limit={3} onShowAll={() => go('claims')} />
           <Section title="Recent activity" icon={History} action={<LinkButton onClick={() => go('activity')}>All activity</LinkButton>}>
             <Timeline compact customerId={c._id} customerName={c.name} limit={5} refresh={refresh} empty={<Muted>No activity yet.</Muted>} />
           </Section>
         </div>
         <div className="min-w-0 space-y-5">
-          <Section title="Customer" icon={User}>
+          <Section title="Customer" icon={User} action={a.edit ? <LinkButton onClick={a.edit}>Edit</LinkButton> : undefined}>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
               <Detail label="Mobile">{c.phone}{!c.reachable && <span className="block text-[12px] text-rose-700">Masked or incomplete</span>}</Detail>
               <Detail label="Email"><span className="break-all">{c.email}</span></Detail>
@@ -132,14 +147,6 @@ const Overview = ({ d, go, refresh, onFollowUp, onNote }: { d: CustomerProfile; 
               {c.notes && <Detail label="Remark on record" className="col-span-2"><span className="whitespace-pre-line">{c.notes}</span></Detail>}
             </dl>
           </Section>
-          <Section title="Group" icon={Users} action={<LinkButton onClick={() => go('group')}>{group ? 'Manage' : 'Set up'}</LinkButton>}>
-            {!group ? <Muted>This customer is not in a group.</Muted> : (
-              <div className="space-y-1.5 text-[13px]">
-                <p className="flex flex-wrap items-center gap-2"><GroupChip group={group} link={can('familyGroups.read')} /><span className="font-semibold text-slate-900">{group.name}</span><span className="text-slate-500">{group.groupType}</span></p>
-                <p className="text-slate-600">{group.members.map((m) => `${m.name} (${m.relationship})`).join(', ')}</p>
-              </div>
-            )}
-          </Section>
           {can('followups.read') && (
             <Section title="Follow-ups" icon={Bell} action={can('followups.manage') ? <LinkButton onClick={onFollowUp}>Add</LinkButton> : undefined}>
               {work.length === 0 ? <Muted>No follow-ups planned.</Muted> : (
@@ -152,9 +159,47 @@ const Overview = ({ d, go, refresh, onFollowUp, onNote }: { d: CustomerProfile; 
           <Section title="Latest notes" icon={MessageSquareText} action={can('customers.update') ? <LinkButton onClick={onNote}>Add note</LinkButton> : undefined}>
             <Timeline compact kinds={['note']} customerId={c._id} customerName={c.name} limit={3} refresh={refresh} empty={<Muted>No notes yet.</Muted>} />
           </Section>
+          <Section title="Family" icon={Users} action={<LinkButton onClick={() => go('group')}>{group || !can('familyGroups.read') ? 'Open' : 'Set up'}</LinkButton>}>
+            {!group ? <Muted>This customer is not in a family group.</Muted> : (
+              <div className="space-y-1.5 text-[13px]">
+                <p className="flex flex-wrap items-center gap-2"><GroupChip group={group} link={can('familyGroups.read')} /><span className="font-semibold text-slate-900">{group.name}</span><span className="text-slate-500">{group.groupType}</span></p>
+                <p className="text-slate-600">{group.members.map((m) => `${m.name} (${m.relationship})`).join(', ')}</p>
+              </div>
+            )}
+          </Section>
+          <AppAccessPanel key={`${c._id}-${c.email ?? ''}`} customerId={c._id} customerName={c.name} />
         </div>
       </div>
     </>
+  );
+};
+
+/** KYC on record: PAN and Aadhaar on the customer, and a KYC and an identity document uploaded. */
+const KycChecklist = ({ d, files, onEdit, onUpload }: { d: CustomerProfile; files: CustomerFile[] | null; onEdit?: () => void; onUpload?: (category: string) => void }) => {
+  const c = d.customer;
+  const has = (cat: string) => (files ?? []).some((f) => f.category === cat);
+  const items: { label: string; done: boolean; doc?: boolean; detail?: React.ReactNode; fix?: { label: string; onClick: () => void } }[] = [
+    { label: 'PAN', done: !!c.pan, detail: c.pan && <span className="font-mono">{c.pan}</span>, fix: onEdit && { label: 'Add PAN', onClick: onEdit } },
+    ...(c.customerType === 'Corporate' ? [] : [{ label: 'Aadhaar (last 4 digits)', done: !!c.aadhaarLast4, detail: c.aadhaarLast4 && <span className="font-mono">XXXX XXXX {c.aadhaarLast4}</span>, fix: onEdit && { label: 'Add Aadhaar', onClick: onEdit } }]),
+    { label: 'KYC document', doc: true, done: has('KYC'), fix: onUpload && { label: 'Upload', onClick: () => onUpload('KYC') } },
+    { label: 'Identity document', doc: true, done: has('Identity'), fix: onUpload && { label: 'Upload', onClick: () => onUpload('Identity') } },
+  ];
+  const done = items.filter((i) => i.done).length;
+  return (
+    <Section title={<>KYC checklist <span className="font-normal text-slate-500">{files === null ? '' : `${done} of ${items.length}`}</span></>} icon={IdCard} flush>
+      <ul className="divide-y divide-slate-900/[0.06]">
+        {items.map((i) => (
+          <li key={i.label} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-[13px]">
+            <span className="flex items-center gap-2">
+              {i.done ? <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-label="Done" /> : <CircleAlert className="h-4 w-4 text-amber-600" aria-label="Missing" />}
+              <span className="font-medium text-slate-900">{i.label}</span>
+              {i.done ? i.detail && <span className="text-slate-600">{i.detail}</span> : <span className="text-slate-500">{i.doc && files === null ? 'Checking…' : 'Missing'}</span>}
+            </span>
+            {!i.done && i.fix && !(i.doc && files === null) && <Button size="sm" variant="outline" onClick={i.fix.onClick}>{i.fix.label}</Button>}
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 };
 
@@ -285,9 +330,11 @@ export default function Customer360Page() {
   const [data, setData] = useState<CustomerProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
-  const [dialog, setDialog] = useState<'edit' | 'note' | 'upload' | 'followup' | 'customer-followup' | null>(null);
+  const [dialog, setDialog] = useState<'edit' | 'note' | 'upload' | 'followup' | 'customer-followup' | 'duplicates' | null>(null);
+  const [uploadCategory, setUploadCategory] = useState<string | undefined>(undefined);
   const [followUp, setFollowUp] = useState<ProfilePolicy | null>(null);
   const [merging, setMerging] = useState<{ id: string; name: string } | null>(null);
+  const [files, setFiles] = useState<CustomerFile[] | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -299,6 +346,7 @@ export default function Customer360Page() {
   }, [id]);
   useEffect(() => {
     setData(null);
+    setFiles(null);
     load();
   }, [load]);
   /** Something changed: the figures here and every open list reload. */
@@ -312,12 +360,12 @@ export default function Customer360Page() {
     return [
       { key: 'overview', label: 'Overview' },
       { key: 'policies', label: 'Policies', count: data?.metrics.policies },
+      ...(can('claims.read') ? [{ key: 'claims' as const, label: 'Claims' }] : []),
       { key: 'renewals', label: 'Renewals', count: open },
-      { key: 'activity', label: 'Notes & activity' },
-      { key: 'documents', label: 'Documents' },
       { key: 'premium', label: 'Premium' },
-      ...(can('familyGroups.read') ? [{ key: 'group' as const, label: 'Group' }] : []),
-      { key: 'more', label: 'More' },
+      { key: 'documents', label: 'Documents' },
+      { key: 'group', label: 'Family' },
+      { key: 'activity', label: 'Activity' },
     ];
   }, [data, can]);
   const [tab, setTab] = useTab<TabKey>(tabs, 'overview');
@@ -334,7 +382,11 @@ export default function Customer360Page() {
   const open = data.policies.filter((p) => p.status !== 'Cancelled');
   // Without a policy the follow-up is about the customer.
   const startFollowUp = () => setDialog(open.length ? 'followup' : 'customer-followup');
+  const upload = (category?: string) => { setUploadCategory(category); setDialog('upload'); };
   const notePolicies = data.policies.map((p) => ({ _id: p._id, policyNumber: p.policyNumber, typeName: p.typeName }));
+  const actions: Actions = { go: setTab, edit: canNote ? () => setDialog('edit') : undefined, duplicates: () => setDialog('duplicates') };
+  const addPolicy = can('policies.create') && (role === 'agent' ? { label: 'Upload policy', icon: Upload, href: '/policies/upload' } : { label: 'Add policy', icon: FilePlus2, href: `/policies/new?customerId=${c._id}` });
+  const dupCount = data.duplicates.length;
 
   return (
     <div className="space-y-4">
@@ -347,94 +399,70 @@ export default function Customer360Page() {
             <p className="flex flex-wrap items-center gap-2 text-[13px] text-slate-600"><CodeChip code={c.code} title="Customer ID" /><GroupChip group={group} link={can('familyGroups.read')} /><span className={cn(!c.reachable && 'text-rose-700')}>{c.phone}</span>{c.email && <span className="break-all">{c.email}</span>}</p>
             <p className="text-[12.5px] text-slate-500">{agents.length ? `Agent: ${agents.join(', ')}` : 'No agent'} · Added {formatDate(c.createdAt)} · {m.lastInteraction ? `Last interaction ${formatDate(m.lastInteraction)}` : 'No interaction recorded'}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <ContactButtons phone={c.phone} email={c.email} />
-            {canNote && <Button size="sm" onClick={() => setDialog('note')}><MessageSquarePlus className="mr-1.5 h-3.5 w-3.5" />Add note</Button>}
-            <ActionMenu
-              label="More actions"
-              items={[
-                canNote && { label: 'Edit customer', icon: Pencil, onClick: () => setDialog('edit') },
-                can('followups.manage') && { label: 'Add follow-up', icon: CalendarClock, onClick: startFollowUp },
-                can('policies.create') && (role === 'agent' ? { label: 'Upload policy', icon: Upload, href: '/policies/upload' } : { label: 'Add policy', icon: FilePlus2, href: `/policies/new?customerId=${c._id}` }),
-                canNote && { label: 'Upload document', icon: Upload, onClick: () => setDialog('upload') },
-                can('familyGroups.read') && { label: group ? 'View group' : 'Add to a group', icon: Users, onClick: () => setTab('group') },
-                { label: 'Duplicates and app access', icon: IdCard, onClick: () => setTab('more') },
-              ]}
-            >
-              More
-            </ActionMenu>
-          </div>
+          <ContactButtons phone={c.phone} email={c.email} />
+        </div>
+        <div className="flex flex-wrap gap-2 border-t border-slate-900/[0.06] pt-3">
+          {canNote && <Button size="sm" onClick={() => setDialog('note')}><MessageSquarePlus className="mr-1.5 h-3.5 w-3.5" />Add note</Button>}
+          {can('followups.manage') && <Button size="sm" variant="outline" onClick={startFollowUp}><CalendarClock className="mr-1.5 h-3.5 w-3.5" />Follow-up</Button>}
+          {canNote && <Button size="sm" variant="outline" onClick={() => upload()}><Upload className="mr-1.5 h-3.5 w-3.5" />Upload document</Button>}
+          {addPolicy && <Link href={addPolicy.href}><Button size="sm" variant="outline"><addPolicy.icon className="mr-1.5 h-3.5 w-3.5" />{addPolicy.label}</Button></Link>}
+          {canNote && <Button size="sm" variant="outline" onClick={() => setDialog('edit')}><Pencil className="mr-1.5 h-3.5 w-3.5" />Edit</Button>}
+          <ActionMenu
+            label="More actions"
+            items={[
+              { label: group ? 'View family' : can('familyGroups.read') ? 'Add to a family group' : 'Family and insured persons', icon: Users, onClick: () => setTab('group') },
+              { label: dupCount ? `Possible duplicates (${dupCount})` : 'Possible duplicates', icon: IdCard, onClick: () => setDialog('duplicates') },
+            ]}
+          >
+            More
+          </ActionMenu>
         </div>
       </Card>
 
       <Figures
         items={[
-          { label: 'Policies', value: m.policies, note: `${m.active} active` },
-          { label: 'Expired or lapsed', value: m.expiredOrLapsed },
-          { label: 'Renewals in 90 days', value: m.upcomingRenewals, tone: m.upcomingRenewals ? 'warning' : undefined, note: m.overdueRenewals ? `${m.overdueRenewals} past expiry` : undefined },
-          { label: 'Next renewal', value: m.nextRenewal ? formatDate(m.nextRenewal.date) : '—', note: m.nextRenewal?.policyNumber },
+          { label: 'Policies', value: m.policies, note: [`${m.active} active`, m.expiredOrLapsed ? `${m.expiredOrLapsed} expired or lapsed` : null].filter(Boolean).join(' · ') },
+          { label: 'Renewals in 90 days', value: m.upcomingRenewals, tone: m.overdueRenewals ? 'danger' : m.upcomingRenewals ? 'warning' : undefined, note: m.overdueRenewals ? `${m.overdueRenewals} past expiry` : m.nextRenewal ? `Next ${formatDate(m.nextRenewal.date)}` : undefined },
           { label: 'Active premium', value: inr(m.activePremiumPaise), note: 'Per year' },
-          ...(m.premium.tracked ? [{ label: 'Outstanding', value: inr(m.premium.outstandingPaise), note: `${inr(m.premium.receivedPaise)} received`, tone: m.premium.outstandingPaise ? ('danger' as const) : undefined }] : []),
-          ...(m.nextPremiumDue ? [{ label: 'Next premium date', value: formatDate(m.nextPremiumDue.date), note: inr(m.nextPremiumDue.premiumPaise) }] : []),
+          m.premium.tracked
+            ? { label: 'Outstanding', value: inr(m.premium.outstandingPaise), note: m.nextPremiumDue ? `Next premium ${formatDate(m.nextPremiumDue.date)}` : `${inr(m.premium.receivedPaise)} received`, tone: m.premium.outstandingPaise ? ('danger' as const) : undefined }
+            : { label: 'Next premium date', value: m.nextPremiumDue ? formatDate(m.nextPremiumDue.date) : '—', note: m.nextPremiumDue ? inr(m.nextPremiumDue.premiumPaise) : undefined },
         ]}
       />
 
       <Tabs tabs={tabs} value={tab} onChange={setTab} label="Customer" />
       <TabPanel value={tab}>
-        {tab === 'overview' && <Overview d={data} go={setTab} refresh={refresh} onFollowUp={startFollowUp} onNote={() => setDialog('note')} />}
+        {tab === 'overview' && <Overview d={data} a={actions} refresh={refresh} onChanged={changed} onFollowUp={startFollowUp} onNote={() => setDialog('note')} />}
         {tab === 'policies' && <Policies d={data} />}
+        {tab === 'claims' && <ClaimsPanel customerId={c._id} policies={data.policies} refresh={refresh} onChanged={changed} />}
         {tab === 'renewals' && <Renewals d={data} onChanged={changed} refresh={refresh} />}
-        {tab === 'activity' && (
-          <Section title="Notes & activity" icon={MessageSquareText} action={canNote ? <Button size="sm" onClick={() => setDialog('note')}><MessageSquarePlus className="mr-1.5 h-3.5 w-3.5" />Add note</Button> : undefined}>
-            <Timeline customerId={c._id} customerName={c.name} refresh={refresh} onChanged={changed} empty={<EmptyState icon={MessageSquareText} title="No activity yet" description="Notes, follow-ups, renewals, documents and policy changes appear here." />} />
-          </Section>
-        )}
+        {tab === 'premium' && <Premium d={data} refresh={refresh} onChanged={changed} />}
         {tab === 'documents' && (
           <>
-            <FilesPanel customerId={c._id} policies={notePolicies} refresh={refresh} onChanged={changed} />
+            <KycChecklist d={data} files={files} onEdit={actions.edit} onUpload={canNote ? upload : undefined} />
+            <FilesPanel customerId={c._id} policies={notePolicies} refresh={refresh} onChanged={changed} title="Agency documents" onLoaded={setFiles} />
             <CustomerDocumentsPanel customerId={c._id} customerName={c.name} />
           </>
         )}
-        {tab === 'premium' && <Premium d={data} refresh={refresh} onChanged={changed} />}
-        {tab === 'group' && <GroupPanel customer={{ _id: c._id, name: c.name }} group={group} refresh={refresh} onChanged={changed} />}
-        {tab === 'more' && (
+        {tab === 'group' && (
           <>
-            <Section title="Possible duplicates" icon={Users}>
-              {data.duplicates.length === 0 ? <Muted>No other customer looks like this one.</Muted> : (
-                <>
-                  <p className="text-[12.5px] text-slate-500">Nothing is merged automatically. Merging moves the other record’s policies, notes, documents and group memberships to {c.name} and removes it.</p>
-                  <ul className="divide-y divide-slate-900/[0.06]">
-                    {data.duplicates.map((x) => (
-                      <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-[13px]">
-                        <div className="min-w-0 space-y-0.5">
-                          <p className="flex flex-wrap items-center gap-2"><Link href={`/customers/${x.id}`} className="font-semibold text-primary-700 hover:underline">{x.name}</Link><CodeChip code={x.code} /><GroupChip group={x.group} link={can('familyGroups.read')} /><Badge variant={x.confidence === 'High' ? 'danger' : x.confidence === 'Medium' ? 'warning' : 'neutral'}>{x.confidence}</Badge></p>
-                          <p className="text-slate-600">{[x.phone, x.email, x.agent && `Agent ${x.agent}`].filter(Boolean).join(' · ')}</p>
-                          <p className="text-slate-600">{x.policies.length ? x.policies.slice(0, 3).join(', ') + (x.policies.length > 3 ? ` and ${x.policies.length - 3} more` : '') : 'No policies'}</p>
-                          <p className="text-slate-500">{x.reasons.join(' ')}</p>
-                        </div>
-                        {can('customers.delete') && <Button size="sm" variant="outline" onClick={() => setMerging({ id: x.id, name: x.name })}>Merge into this customer</Button>}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </Section>
-            <div className="grid gap-5 xl:grid-cols-2">
-              <Section title="Insured persons across policies" icon={Users}>
-                {data.insuredPersons.length === 0 ? <Muted>No insured persons recorded.</Muted> : <ul className="divide-y divide-slate-900/[0.06] text-[13px]">{data.insuredPersons.map((p) => <li key={p.name} className="flex flex-wrap justify-between gap-2 py-2"><span className="font-semibold text-slate-900">{p.name}<span className="font-normal text-slate-500">{p.relationships.length ? ` · ${p.relationships.join(', ')}` : ''}</span></span><span className="text-slate-600">{p.policies.join(', ')}</span></li>)}</ul>}
-              </Section>
-              <AppAccessPanel key={`${c._id}-${c.email ?? ''}`} customerId={c._id} customerName={c.name} />
-            </div>
-            <Section title="History of changes" icon={History}>
-              <Timeline kinds={['customer', 'policy', 'renewal']} customerId={c._id} customerName={c.name} refresh={refresh} empty={<Muted>No changes recorded.</Muted>} />
+            {can('familyGroups.read') && <GroupPanel customer={{ _id: c._id, name: c.name }} group={group} refresh={refresh} onChanged={changed} />}
+            <Section title="Insured persons across policies" icon={Users}>
+              {data.insuredPersons.length === 0 ? <Muted>No insured persons recorded.</Muted> : <ul className="divide-y divide-slate-900/[0.06] text-[13px]">{data.insuredPersons.map((p) => <li key={p.name} className="flex flex-wrap justify-between gap-2 py-2"><span className="font-semibold text-slate-900">{p.name}<span className="font-normal text-slate-500">{p.relationships.length ? ` · ${p.relationships.join(', ')}` : ''}</span></span><span className="text-slate-600">{p.policies.join(', ')}</span></li>)}</ul>}
             </Section>
           </>
+        )}
+        {tab === 'activity' && (
+          <Section title="Activity" icon={MessageSquareText} action={canNote ? <Button size="sm" onClick={() => setDialog('note')}><MessageSquarePlus className="mr-1.5 h-3.5 w-3.5" />Add note</Button> : undefined}>
+            <p className="-mt-1 mb-3 text-[12.5px] text-slate-500">Notes, follow-ups, renewal updates, documents and every change to the customer and their policies. Use the filter to see one kind.</p>
+            <Timeline customerId={c._id} customerName={c.name} refresh={refresh} onChanged={changed} empty={<EmptyState icon={MessageSquareText} title="No activity yet" description="Notes, follow-ups, renewals, documents and policy changes appear here." />} />
+          </Section>
         )}
       </TabPanel>
 
       <CustomerFormModal isOpen={dialog === 'edit'} customer={c as Customer} canRename={c.canRename} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); toast.success('Customer saved.'); changed(); }} />
       {dialog === 'note' && <NoteModal customerId={c._id} customerName={c.name} policies={notePolicies} onClose={() => setDialog(null)} onSaved={changed} />}
-      {dialog === 'upload' && <UploadFileModal customerId={c._id} policies={notePolicies} onClose={() => setDialog(null)} onSaved={changed} />}
+      {dialog === 'upload' && <UploadFileModal customerId={c._id} policies={notePolicies} category={uploadCategory} onClose={() => setDialog(null)} onSaved={changed} />}
       <Modal isOpen={dialog === 'followup'} onClose={() => setDialog(null)} title="Add follow-up" description="What is it about?">
         <ul className="-mx-2 max-h-[50vh] overflow-y-auto">
           <li><button type="button" onClick={() => setDialog('customer-followup')} className="flex w-full rounded-lg px-3 py-2.5 text-left text-[13px] font-semibold text-slate-900 hover:bg-slate-100">The customer, not one policy</button></li>
@@ -443,6 +471,27 @@ export default function Customer360Page() {
       </Modal>
       {dialog === 'customer-followup' && <FollowUpModal customer={{ _id: c._id, name: c.name, phone: c.phone }} onClose={() => setDialog(null)} onChanged={changed} />}
       {followUp && <FollowUpModal policy={asPolicy({ ...followUp, customerName: c.name })} onClose={() => setFollowUp(null)} onChanged={changed} />}
+      <Modal isOpen={dialog === 'duplicates'} onClose={() => setDialog(null)} size="2xl" title="Possible duplicates" description={`Other customer records that look like ${c.name}. Nothing is merged automatically.`}
+        footer={<Button variant="outline" onClick={() => setDialog(null)}>Close</Button>}>
+        {data.duplicates.length === 0 ? <Muted>No other customer looks like this one.</Muted> : (
+          <>
+            {can('customers.delete') && <p className="text-[12.5px] text-slate-500">Merging moves the other record’s policies, claims, notes, documents and group memberships to {c.name} and removes it.</p>}
+            <ul className="divide-y divide-slate-900/[0.06]">
+              {data.duplicates.map((x) => (
+                <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-[13px]">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="flex flex-wrap items-center gap-2"><Link href={`/customers/${x.id}`} onClick={() => setDialog(null)} className="font-semibold text-primary-700 hover:underline">{x.name}</Link><CodeChip code={x.code} /><GroupChip group={x.group} link={can('familyGroups.read')} /><Badge variant={x.confidence === 'High' ? 'danger' : x.confidence === 'Medium' ? 'warning' : 'neutral'}>{x.confidence}</Badge></p>
+                    <p className="text-slate-600">{[x.phone, x.email, x.agent && `Agent ${x.agent}`].filter(Boolean).join(' · ')}</p>
+                    <p className="text-slate-600">{x.policies.length ? x.policies.slice(0, 3).join(', ') + (x.policies.length > 3 ? ` and ${x.policies.length - 3} more` : '') : 'No policies'}</p>
+                    <p className="text-slate-500">{x.reasons.join(' ')}</p>
+                  </div>
+                  {can('customers.delete') && <Button size="sm" variant="outline" onClick={() => { setDialog(null); setMerging({ id: x.id, name: x.name }); }}>Merge into this customer</Button>}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Modal>
       <ConfirmDialog isOpen={!!merging} title={`Merge ${merging?.name} into ${c.name}?`} message={<>All policies, claims, notes, documents and group memberships of <strong>{merging?.name}</strong> move to <strong>{c.name}</strong> ({c.code}), empty details are filled in, and the other record is removed. This cannot be undone.</>} confirmLabel="Merge customers" tone="danger"
         onConfirm={async () => { const r = await api.post(`/v1/app/customers/${merging!.id}/merge`, { intoId: c._id }); toast.success(`Merged: ${r.data.data.moved.policies} polic${r.data.data.moved.policies === 1 ? 'y' : 'ies'} moved.`); changed(); }} onClose={() => setMerging(null)} />
     </div>

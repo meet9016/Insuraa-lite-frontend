@@ -227,7 +227,7 @@ export interface TimelineEvent {
 
 // ---------- files ----------
 
-export const FILE_CATEGORIES = ['KYC', 'Identity', 'Policy Document', 'Policy Schedule', 'Endorsement', 'Proposal', 'Receipt', 'Medical', 'Other'] as const;
+export const FILE_CATEGORIES = ['KYC', 'Identity', 'Policy Document', 'Policy Schedule', 'Endorsement', 'Proposal', 'Receipt', 'Medical', 'Claim', 'Other'] as const;
 
 export interface CustomerFile {
   _id: string;
@@ -242,6 +242,8 @@ export interface CustomerFile {
   uploadedBy: { _id: string; name: string } | null;
   uploadedAt: string;
   mine: boolean;
+  /** Where it is kept: server (default), the agency's Google Drive, or being copied there. */
+  storage?: import('./driveStorage').StorageBadge;
 }
 
 export const uploadCustomerFile = async (customerId: string, file: File, fields: { category: string; name?: string; policyId?: string; documentDate?: string }): Promise<CustomerFile> => {

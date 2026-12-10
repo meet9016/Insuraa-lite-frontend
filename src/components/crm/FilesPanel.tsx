@@ -13,6 +13,7 @@ import { useAuth } from '../../context/AuthContext';
 import { hasRole } from '../../types';
 import { CustomerFile, FILE_CATEGORIES, openAnyFile, uploadCustomerFile } from '../../lib/crm';
 import { formatBytes } from '../../lib/customerWork';
+import { STORAGE_BADGE } from '../../lib/driveStorage';
 import { todayISO } from '../../lib/dates';
 import { formatDate } from '../../lib/utils';
 import { control } from '../../lib/ui';
@@ -30,10 +31,10 @@ import { useToast } from '../ui/Toast';
 import { NotePolicy } from './NoteModal';
 import { Section } from './parts';
 
-export const UploadFileModal = ({ customerId, policies, policyId, onClose, onSaved }: { customerId: string; policies: NotePolicy[]; policyId?: string; onClose: () => void; onSaved: () => void }) => {
+export const UploadFileModal = ({ customerId, policies, policyId, category, onClose, onSaved }: { customerId: string; policies: NotePolicy[]; policyId?: string; category?: string; onClose: () => void; onSaved: () => void }) => {
   const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
-  const [v, setV] = useState({ category: policyId ? 'Policy Schedule' : 'KYC', name: '', policyId: policyId ?? '', documentDate: '' });
+  const [v, setV] = useState({ category: category ?? (policyId ? 'Policy Schedule' : 'KYC'), name: '', policyId: policyId ?? '', documentDate: '' });
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -73,7 +74,7 @@ export const UploadFileModal = ({ customerId, policies, policyId, onClose, onSav
 
 const iconButton = 'inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40';
 
-export const FilesPanel = ({ customerId, policyId, policies, refresh = 0, onChanged, onlyCategory, title = 'Documents' }: { customerId: string; policyId?: string; policies: NotePolicy[]; refresh?: number; onChanged?: () => void; onlyCategory?: string; title?: string }) => {
+export const FilesPanel = ({ customerId, policyId, policies, refresh = 0, onChanged, onlyCategory, title = 'Documents', onLoaded }: { customerId: string; policyId?: string; policies: NotePolicy[]; refresh?: number; onChanged?: () => void; onlyCategory?: string; title?: string; onLoaded?: (files: CustomerFile[]) => void }) => {
   const { can, role } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
@@ -86,10 +87,13 @@ export const FilesPanel = ({ customerId, policyId, policies, refresh = 0, onChan
   const load = useCallback(async () => {
     setError(null);
     try {
-      setRows((await api.get(`/v1/app/customers/${customerId}/files`, { params: policyId ? { policyId } : {} })).data.data);
+      const files: CustomerFile[] = (await api.get(`/v1/app/customers/${customerId}/files`, { params: policyId ? { policyId } : {} })).data.data;
+      setRows(files);
+      onLoaded?.(files);
     } catch (err) {
       setError(getErrorMessage(err, 'The documents could not be loaded.'));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onLoaded is a callback for the parent, not an input
   }, [customerId, policyId]);
   useEffect(() => {
     load();
@@ -142,6 +146,7 @@ export const FilesPanel = ({ customerId, policyId, policies, refresh = 0, onChan
                       {f.documentDate && <span>dated {formatDate(f.documentDate)}</span>}
                       <span>{formatBytes(f.sizeBytes)}{f.pages ? `, ${f.pages} page${f.pages === 1 ? '' : 's'}` : ''}</span>
                       <span>{f.uploadedBy?.name ? `${f.uploadedBy.name}, ` : ''}{formatDate(f.uploadedAt)}</span>
+                      {f.storage && STORAGE_BADGE[f.storage] && <span title={STORAGE_BADGE[f.storage]!.hint} className={f.storage === 'copy_failed' ? 'text-amber-700' : 'text-sky-700'}>{STORAGE_BADGE[f.storage]!.label}</span>}
                     </p>
                   </div>
                   <div className="flex shrink-0">
