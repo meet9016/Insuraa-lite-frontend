@@ -58,7 +58,8 @@ export type Permission =
   | 'claims.read' | 'claims.create' | 'claims.update' | 'claims.decide'
   | 'staff.read' | 'staff.update'
   | 'team.read' | 'team.invite' | 'team.manage'
-  | 'billing.read' | 'billing.manage' | 'settings.manage';
+  | 'billing.read' | 'billing.manage' | 'settings.manage'
+  | 'storage.manage';
 
 /** The workspace the user is signed in to (from /v1/auth/me). */
 export interface CurrentTenant {

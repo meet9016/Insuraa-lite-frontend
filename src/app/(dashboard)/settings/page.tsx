@@ -1,5 +1,6 @@
 /**
  * Account settings: edit profile (name, phone) and change password (current, new, confirm).
+ * Members with storage.manage also see the agency's Google Drive storage (GoogleDriveCard).
  * After a password change it stores the new access token the backend returns, because the old one
  * stops working; the backend signs out the user's other devices.
  */
@@ -16,6 +17,7 @@ import api, { getErrorMessage } from '../../../lib/api';
 import { Card, CardHeader, CardTitle, CardContent } from '../../../components/ui/Card';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
+import { GoogleDriveCard } from '../../../components/settings/GoogleDriveCard';
 
 const passwordFormSchema = z
   .object({
@@ -29,7 +31,7 @@ const passwordFormSchema = z
 type PasswordFormData = z.infer<typeof passwordFormSchema>;
 
 export default function SettingsPage() {
-  const { user, refreshUser, applyTokens } = useAuth();
+  const { user, refreshUser, applyTokens, can } = useAuth();
   const [profileSuccess, setProfileSuccess] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState(false);
@@ -219,6 +221,7 @@ export default function SettingsPage() {
         </Card>
       </div>
 
+      {can('storage.manage') && <GoogleDriveCard />}
     </div>
   );
 }

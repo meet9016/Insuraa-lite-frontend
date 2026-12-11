@@ -86,7 +86,7 @@ export function CustomerDocumentsPanel({ customerId, customerName }: { customerI
   return (
     <Card className="p-5 space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><FileLock2 className="w-4 h-4 text-primary-600" />Documents</h2>
+        <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><FileLock2 className="w-4 h-4 text-primary-600" />Shared by the customer</h2>
         {can('documents.request') && linked && <Button size="sm" variant="outline" onClick={() => { setForm({ title: '', category: 'identity', reason: '', download: false, accessDays: '30', dueInDays: '14' }); setFormError(null); setOpen(true); }}><Plus className="w-3.5 h-3.5 mr-1" />Request a document</Button>}
       </div>
       {!linked && <p className="text-[13px] text-slate-600">{firstName} doesn’t use the Customer app yet, so documents can’t be requested here.</p>}

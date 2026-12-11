@@ -1,23 +1,26 @@
 /**
  * Policy 360 (GET /v1/app/policies/:id and /v1/app/renewals/policies/:id).
  *
- * Header with the policyholder, group, agent, policy and renewal status and the actions; key figures
- * that fit the policy type; then tabs (in the address, ?tab=):
- *   Overview       highlights, cover, renewal, customer, agent, recent activity
+ * Header with the policyholder, group, agent, policy and renewal status and the everyday actions as
+ * buttons (Edit, Add note, Follow-up, Upload document, Update renewal, Activate); key figures that fit
+ * the policy type; then tabs (in the address, ?tab=):
+ *   Overview       pending actions (each with the button that deals with it), cover, documents,
+ *                  claims, recent activity, renewal, customer, insured persons, agent
  *   Policy details the fields of this insurance type only (Motor: vehicle; Life: term, maturity; ...)
  *   Premium        premium split, payment terms, receipts and what is outstanding, instalments
  *   Renewals       the current cycle, earlier cycles, every stage change
- *   Documents, Notes & activity, History (what each edit changed, by whom)
- * Actions by permission: edit, activate (a draft; the only status change a user makes, Expired follows
- * the end date), update renewal, note, follow-up, upload, assign agent, group, commission, delete
- * (draft). Older Lapsed / Cancelled policies keep that status.
+ *   Claims         (claims.read) the claims of this policy; add, update, decide by permission
+ *   Documents      the policy's documents: preview, download, upload
+ *   Activity       notes, follow-ups, renewal updates, documents and every change (what, by whom)
+ * Menu: view customer, assign agent, group, commission, delete (draft). Activate is the only status
+ * change a user makes (Expired follows the end date); older Lapsed / Cancelled policies keep theirs.
  */
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { AlertTriangle, ArrowLeft, CalendarClock, Car, CheckCircle2, Copy, FileText, Gift, History, Info, Layers, MessageSquarePlus, MessageSquareText, Pencil, RefreshCw, ShieldCheck, Trash2, Upload, User, UserCheck, Users, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CalendarClock, Car, CheckCircle2, CircleAlert, Copy, Download, Eye, FileText, Gift, History, Info, Layers, MessageSquarePlus, MessageSquareText, Pencil, RefreshCw, ShieldCheck, Trash2, Upload, User, UserCheck, Users, Wallet } from 'lucide-react';
 import { openPolicyDocument } from '../../../../lib/insurers';
 import api, { getErrorMessage } from '../../../../lib/api';
 import { useAuth } from '../../../../context/AuthContext';
@@ -28,12 +31,13 @@ import { StatusBadge } from '../../../../components/ui/Badge';
 import { cn, formatCurrency, formatDate } from '../../../../lib/utils';
 import { fromPaise } from '../../../../lib/validation';
 import { agentLabel, indiaDateTime } from '../../../../lib/workflow';
-import { PolicyRenewal } from '../../../../lib/crm';
+import { CustomerFile, isOpenStage, openAnyFile, PolicyRenewal } from '../../../../lib/crm';
 import { ActionMenu } from '../../../../components/ui/ActionMenu';
 import { TabItem, TabPanel, Tabs, useTab } from '../../../../components/ui/Tabs';
-import { EmptyState } from '../../../../components/ui/States';
+import { EmptyState, ErrorState, LoadingBlock } from '../../../../components/ui/States';
 import { CodeChip, Detail, Figures, GroupChip, LinkButton, Muted, Section, StageBadge } from '../../../../components/crm/parts';
 import { Timeline } from '../../../../components/crm/Timeline';
+import { ClaimPolicy, ClaimRow, ClaimsPanel, isOpenClaim } from '../../../../components/crm/ClaimsPanel';
 import { FilesPanel, UploadFileModal } from '../../../../components/crm/FilesPanel';
 import { NoteModal } from '../../../../components/crm/NoteModal';
 import { StageModal } from '../../../../components/crm/StageModal';
@@ -86,26 +90,28 @@ const SHOWN_DETAILS = new Set([
   'engine_number', 'chasis_no', 'vehicle_value_idv', 'ncb_percent', 'class_of_vehicle', 'vehicle_type',
 ]);
 
+/** Card heading and fields in the same style as Section and Detail (components/crm/parts). */
 const CardTitle = ({ icon: Icon, title, right }: { icon: React.ElementType; title: string; right?: React.ReactNode }) => (
-  <div className="flex items-center justify-between gap-3 mb-4">
-    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-2"><Icon className="w-4 h-4 text-primary-600" />{title}</p>
-    {right && <span className="text-xs text-slate-500">{right}</span>}
+  <div className="mb-3 flex items-center justify-between gap-3">
+    <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><Icon className="h-4 w-4 text-primary-600" />{title}</h2>
+    {right && <span className="text-[12.5px] text-slate-500">{right}</span>}
   </div>
 );
 const Item = ({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) => (
   <div className="min-w-0">
-    <p className="text-[12px] uppercase tracking-wider text-slate-400">{label}</p>
-    <p className={cn('text-sm text-slate-900 break-words', mono && 'font-mono')}>{value === null || value === undefined || value === '' ? <span className="text-slate-400">—</span> : value}</p>
+    <p className="text-[12.5px] text-slate-500">{label}</p>
+    <p className={cn('break-words text-[13.5px] text-slate-900', mono && 'font-mono')}>{value === null || value === undefined || value === '' ? <span className="text-slate-400">—</span> : value}</p>
   </div>
 );
 const Tile = ({ label, value }: { label: string; value: React.ReactNode }) => (
-  <div className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2">
-    <p className="text-[12px] uppercase tracking-wider text-slate-400">{label}</p>
-    <p className="text-sm font-semibold text-slate-900">{value ?? '—'}</p>
+  <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
+    <p className="text-[12.5px] text-slate-500">{label}</p>
+    <p className="text-[13.5px] font-semibold text-slate-900">{value ?? '—'}</p>
   </div>
 );
+const iconButton = 'inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40';
 
-type TabKey = 'overview' | 'details' | 'premium' | 'renewals' | 'documents' | 'activity' | 'history';
+type TabKey = 'overview' | 'details' | 'premium' | 'renewals' | 'claims' | 'documents' | 'activity';
 const FREQUENCY: Record<string, string> = { Monthly: 'Monthly', Quarterly: 'Quarterly', HalfYearly: 'Half-yearly', Yearly: 'Yearly', Single: 'Single' };
 
 export default function PolicyDetailPage() {
@@ -116,6 +122,7 @@ export default function PolicyDetailPage() {
   const justSaved = useSearchParams().get('saved') === '1';
   const { can } = useAuth();
   const [policy, setPolicy] = useState<Policy | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -123,12 +130,16 @@ export default function PolicyDetailPage() {
   const [renewal, setRenewal] = useState<PolicyRenewal | null>(null);
   const [renewalError, setRenewalError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
+  /** The policy's documents and claims, for Pending actions and the Overview (null: not loaded or not allowed). */
+  const [files, setFiles] = useState<CustomerFile[] | null>(null);
+  const [claims, setClaims] = useState<ClaimRow[] | null>(null);
 
   const load = useCallback(async () => {
     try {
       setPolicy((await api.get(`/v1/app/policies/${id}`)).data.data);
+      setLoadError(null);
     } catch (err) {
-      setError(getErrorMessage(err, 'Policy not found.'));
+      setLoadError(getErrorMessage(err, 'Policy not found.'));
       return;
     }
     try {
@@ -144,23 +155,32 @@ export default function PolicyDetailPage() {
     setRefresh((n) => n + 1);
   }, [load]);
   const canActivity = can('customers.read');
+  const canClaims = can('claims.read');
   const tabs = useMemo<TabItem<TabKey>[]>(
     () => [
       { key: 'overview', label: 'Overview' },
       { key: 'details', label: 'Policy details' },
       { key: 'premium', label: 'Premium' },
       { key: 'renewals', label: 'Renewals' },
+      ...(canClaims ? [{ key: 'claims' as const, label: 'Claims', count: claims?.length || undefined }] : []),
       { key: 'documents', label: 'Documents' },
-      ...(canActivity ? [{ key: 'activity' as const, label: 'Notes & activity' }] : []),
-      { key: 'history', label: 'History' },
+      { key: 'activity', label: 'Activity' },
     ],
-    [canActivity]
+    [canClaims, claims]
   );
   const [tab, setTab] = useTab<TabKey>(tabs, 'overview');
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // Documents and claims for the Overview. A failure only hides the preview; the tabs show the error.
+  const customerId = policy?.customerId;
+  useEffect(() => {
+    if (!customerId) return;
+    if (canActivity) api.get(`/v1/app/customers/${customerId}/files`, { params: { policyId: id } }).then((r) => setFiles(r.data.data)).catch(() => setFiles(null));
+    if (canClaims) api.get('/v1/app/claims', { params: { policyId: id, limit: 100 } }).then((r) => setClaims(r.data.data)).catch(() => setClaims(null));
+  }, [id, customerId, canActivity, canClaims, refresh]);
 
   const activate = async () => {
     if (!(await confirm({ title: 'Activate this policy?', message: 'It becomes an active policy in reports and renewals. Insuraa first checks that its details are complete.', confirmLabel: 'Activate', tone: 'primary' }))) return;
@@ -189,7 +209,11 @@ export default function PolicyDetailPage() {
     }
   };
 
-  if (!policy) return <div className="text-sm text-slate-500">{error ?? 'Loading policy...'}</div>;
+  const back = <Link href="/policies" className="inline-flex items-center text-[13px] text-slate-600 hover:text-slate-900"><ArrowLeft className="mr-1 h-4 w-4" />Policies</Link>;
+  if (!policy) {
+    if (loadError) return <div className="space-y-3">{back}<ErrorState message={loadError} onRetry={load} /></div>;
+    return <div className="space-y-3">{back}<Card className="p-5"><LoadingBlock lines={5} /></Card></div>;
+  }
 
   const d = policy.details ?? {};
   const persons = policy.insuredPersons ?? [];
@@ -225,16 +249,6 @@ export default function PolicyDetailPage() {
   ].filter((b) => b.value !== null && b.value > 0) as { label: string; value: number; cls: string }[];
   const paidBy = policy.customerPaymentMode ? `${policy.customerPaymentMode}${policy.customerPaymentPrinted && policy.customerPaymentPrinted.toLowerCase() !== policy.customerPaymentMode.toLowerCase() ? ` (${policy.customerPaymentPrinted})` : ''}` : policy.customerPaymentPrinted ?? null;
 
-  const highlights: { icon: React.ElementType; text: React.ReactNode; tone?: string }[] = [];
-  if (!cancelled) {
-    if (daysLeft < 0) highlights.push({ icon: AlertTriangle, tone: 'rose', text: <>Ended {-daysLeft} days ago — a renewal call now can still win it back.</> });
-    else if (daysLeft <= 30) highlights.push({ icon: AlertTriangle, tone: 'amber', text: <>Due for renewal: {daysLeft} days left, until {formatDate(policy.endDate)}.</> });
-    else highlights.push({ icon: ShieldCheck, text: <>Covered for another <strong>{daysLeft} days</strong>, until {formatDate(policy.endDate)}.</> });
-  }
-  if (persons.length) highlights.push({ icon: Users, text: <><strong>{persons.length} {persons.length === 1 ? 'person' : 'people'}</strong> on this policy, with {compactInr(fromPaise(policy.sumInsuredPaise))} sum insured.</> });
-  if (addons.length) highlights.push({ icon: Gift, text: <><strong>{addons.length} add-on{addons.length === 1 ? '' : 's'}</strong>, including {addons[0].name}.</> });
-  if (maskedPhone) highlights.push({ icon: Info, tone: 'amber', text: <>Mobile is masked ({phone}) — complete it with Edit.</> });
-
   const notCaptured = [
     ['Issue date', policy.issueDate],
     ['Nominee', policy.nominee?.name],
@@ -248,10 +262,39 @@ export default function PolicyDetailPage() {
 
   const group = policy.familyGroup ?? policy.customerGroup ?? null;
   const canNote = canActivity && can('customers.update');
+  const canEdit = can('policies.update') && !cancelled;
   const maturity = policy.type === 'Life' && end - start > 367 * DAY;
   const months = Math.round((end - start + DAY) / (30.4375 * DAY));
   const duration = months >= 12 && months % 12 === 0 ? `${months / 12} year${months === 12 ? '' : 's'}` : months >= 1 ? `${months} month${months === 1 ? '' : 's'}` : `${Math.round((end - start) / DAY) + 1} days`;
   const dues = renewal?.premiumDates ?? [];
+  const claimPolicy: ClaimPolicy = { _id: policy._id, policyNumber: policy.policyNumber, typeName: policy.type, status: policy.effectiveStatus, startDate: policy.startDate, endDate: policy.endDate, sumInsuredPaise: policy.sumInsuredPaise };
+
+  // Documents: the customer files of this policy (with customers.read), else the policy's own PDFs.
+  const docs: { key: string; name: string; note: string; open: (download: boolean) => Promise<unknown> }[] = canActivity
+    ? (files ?? []).map((f) => ({ key: f._id, name: f.name, note: [f.category, f.documentDate ? formatDate(f.documentDate) : formatDate(f.uploadedAt)].join(' · '), open: (dl: boolean) => openAnyFile(policy.customerId, f, dl) }))
+    : (policy.documents ?? []).map((doc) => ({ key: doc.documentId, name: doc.fileName, note: `${doc.pages ? `${doc.pages} pages · ` : ''}${Math.max(1, Math.round(doc.sizeBytes / 1024))} KB`, open: () => openPolicyDocument(policy._id, doc.documentId) }));
+  const docsKnown = !canActivity || files !== null;
+  const openDoc = (x: (typeof docs)[number], download: boolean) => x.open(download).catch((err) => toast.error(getErrorMessage(err, 'The document could not be opened.')));
+
+  // Pending actions: what is wrong with this policy now, each with the button that deals with it.
+  const pending: { tone: 'danger' | 'warning'; text: React.ReactNode; action?: { label: string; onClick: () => void } }[] = [];
+  const cur = renewal?.current;
+  const renewalAction = cur && can('followups.manage') ? { label: 'Update renewal', onClick: () => setDialog('stage') } : { label: 'Open renewals', onClick: () => setTab('renewals') };
+  if (policy.effectiveStatus === 'Draft') pending.push({ tone: 'warning', text: 'Draft: not active yet. Check the details, then activate.', action: can('policies.update') ? { label: 'Activate', onClick: () => activate() } : undefined });
+  if (!cancelled && policy.effectiveStatus !== 'Draft' && cur && isOpenStage(cur.stage) && !maturity) {
+    if (daysLeft < 0) pending.push({ tone: 'danger', text: <>Renewal overdue: the policy ended {-daysLeft} day{daysLeft === -1 ? '' : 's'} ago. A call now can still win it back.</>, action: renewalAction });
+    else if (daysLeft <= 30) pending.push({ tone: 'warning', text: <>Renewal due in {daysLeft} day{daysLeft === 1 ? '' : 's'}, on {formatDate(policy.endDate)}.</>, action: renewalAction });
+  }
+  if (cur?.nextFollowUp && new Date(cur.nextFollowUp.dueAt).getTime() < Date.now()) pending.push({ tone: 'danger', text: <>Follow-up overdue since {indiaDateTime(cur.nextFollowUp.dueAt)}.</>, action: { label: 'Open renewals', onClick: () => setTab('renewals') } });
+  const overdueDues = dues.filter((x) => x.payment === 'Overdue');
+  const dueSoon = dues.filter((x) => (x.payment === 'Due' || x.payment === 'Part paid') && x.daysLeft >= 0 && x.daysLeft <= 30);
+  if (overdueDues.length) pending.push({ tone: 'danger', text: <>{overdueDues.length} premium instalment{overdueDues.length === 1 ? '' : 's'} overdue.</>, action: { label: 'Open premium', onClick: () => setTab('premium') } });
+  else if (dueSoon.length) pending.push({ tone: 'warning', text: <>Premium due on {formatDate(dueSoon[0].date)}.</>, action: { label: 'Open premium', onClick: () => setTab('premium') } });
+  if (docsKnown && docs.length === 0) pending.push({ tone: 'warning', text: 'No policy document uploaded.', action: canNote ? { label: 'Upload document', onClick: () => setDialog('upload') } : undefined });
+  if (!policy.agent && !cancelled) pending.push({ tone: 'warning', text: 'No agent assigned.', action: can('policies.assign') ? { label: 'Assign agent', onClick: () => setDialog('agent') } : undefined });
+  if (maskedPhone) pending.push({ tone: 'warning', text: <>The customer’s mobile is masked ({phone}).</>, action: canEdit ? { label: 'Edit policy', onClick: () => router.push(`/policies/${policy._id}/edit`) } : undefined });
+  const openClaims = (claims ?? []).filter((c) => isOpenClaim(c.status)).length;
+  if (openClaims) pending.push({ tone: 'warning', text: <>{openClaims} open claim{openClaims === 1 ? '' : 's'}.</>, action: { label: 'Open claims', onClick: () => setTab('claims') } });
 
   const copyNumber = async () => {
     try {
@@ -265,51 +308,50 @@ export default function PolicyDetailPage() {
 
   return (
     <div className="space-y-5">
-      <Link href="/policies" className="inline-flex items-center text-xs text-slate-500 hover:text-slate-800"><ArrowLeft className="w-4 h-4 mr-1" /> Policies</Link>
+      {back}
       {error && <div className="p-3 text-xs rounded-lg bg-rose-50 border border-rose-200 text-rose-700" role="alert">{error}</div>}
+      {loadError && <ErrorState compact message={loadError} onRetry={load} />}
       {justSaved && <div className="p-3 text-sm rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-2" role="status"><CheckCircle2 className="w-4 h-4" />Policy saved from the PDF. The PDF is on the Documents tab.</div>}
 
       {/* Header */}
       <Card className="space-y-3 p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="hidden h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary-50 text-[15px] font-bold text-primary-700 sm:grid">{initials(policy.insurer) || 'P'}</div>
-            <div className="min-w-0 space-y-1.5">
-              <h1 className="flex flex-wrap items-center gap-2 text-[22px] font-semibold tracking-tight text-slate-900 sm:text-[24px]">
-                <span className="font-mono break-all">{policy.policyNumber}</span>
-                <button type="button" aria-label="Copy policy number" onClick={copyNumber} className="text-slate-400 hover:text-primary-700"><Copy className="w-4 h-4" /></button>
-                {copied && <span className="text-xs font-normal text-emerald-700">Copied</span>}
-                <StatusBadge status={policy.effectiveStatus} />
-                {renewal?.current && renewal.current.stage !== policy.effectiveStatus && <StageBadge stage={renewal.current.stage} />}
-              </h1>
-              <p className="flex flex-wrap items-center gap-2 text-[13.5px] text-slate-700">
-                {canActivity ? <Link href={`/customers/${policy.customerId}`} className="font-semibold text-slate-900 hover:underline">{customerName}</Link> : <strong>{customerName}</strong>}
-                <CodeChip code={policy.customer?.code} title="Customer ID" />
-                <GroupChip group={group} link={can('familyGroups.read')} />
-              </p>
-              <p className="text-[12.5px] text-slate-500">{[policy.insurer, policy.type, subProduct, policy.planName, policy.planType].filter(Boolean).join(' · ')} · {policy.agent ? `Agent ${agentLabel(policy.agent)}` : 'No agent'}</p>
-            </div>
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="hidden h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary-50 text-[15px] font-bold text-primary-700 sm:grid">{initials(policy.insurer) || 'P'}</div>
+          <div className="min-w-0 space-y-1.5">
+            <h1 className="flex flex-wrap items-center gap-2 text-[22px] font-semibold tracking-tight text-slate-900 sm:text-[24px]">
+              <span className="font-mono break-all">{policy.policyNumber}</span>
+              <button type="button" aria-label="Copy policy number" onClick={copyNumber} className="text-slate-400 hover:text-primary-700"><Copy className="w-4 h-4" /></button>
+              {copied && <span className="text-xs font-normal text-emerald-700">Copied</span>}
+              <StatusBadge status={policy.effectiveStatus} />
+              {renewal?.current && renewal.current.stage !== policy.effectiveStatus && <StageBadge stage={renewal.current.stage} />}
+            </h1>
+            <p className="flex flex-wrap items-center gap-2 text-[13.5px] text-slate-700">
+              {canActivity ? <Link href={`/customers/${policy.customerId}`} className="font-semibold text-slate-900 hover:underline">{customerName}</Link> : <strong>{customerName}</strong>}
+              <CodeChip code={policy.customer?.code} title="Customer ID" />
+              <GroupChip group={group} link={can('familyGroups.read')} />
+            </p>
+            <p className="text-[12.5px] text-slate-500">{[policy.insurer, policy.type, subProduct, policy.planName, policy.planType].filter(Boolean).join(' · ')} · {policy.agent ? `Agent ${agentLabel(policy.agent)}` : 'No agent'}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {canNote && <Button size="sm" variant="outline" onClick={() => setDialog('note')}><MessageSquarePlus className="mr-1.5 h-3.5 w-3.5" />Add note</Button>}
-            {can('followups.read') && <Button size="sm" variant="outline" onClick={() => setDialog('followup')}><CalendarClock className="mr-1.5 h-3.5 w-3.5" />Follow-up</Button>}
-            {renewal?.current && can('followups.manage') && <Button size="sm" onClick={() => setDialog('stage')}><RefreshCw className="mr-1.5 h-3.5 w-3.5" />Update renewal</Button>}
-            {can('policies.update') && policy.effectiveStatus === 'Draft' && <Button size="sm" disabled={busy} onClick={activate}>Activate</Button>}
-            <ActionMenu
-              label="More actions"
-              items={[
-                can('policies.update') && !cancelled && { label: 'Edit policy', icon: Pencil, href: `/policies/${policy._id}/edit` },
-                canActivity && { label: 'View customer', icon: User, href: `/customers/${policy.customerId}` },
-                canNote && { label: 'Upload document', icon: Upload, onClick: () => setDialog('upload') },
-                can('policies.assign') && !cancelled && { label: 'Assign agent', icon: UserCheck, onClick: () => setDialog('agent') },
-                can('familyGroups.manage') && { label: 'Assign group', icon: Users, onClick: () => setDialog('family') },
-                can('commissions.read') && { label: 'Commission', icon: Wallet, onClick: () => setDialog('commission') },
-                can('policies.delete') && policy.status === 'Draft' && { label: 'Delete draft', icon: Trash2, onClick: remove, danger: true },
-              ]}
-            >
-              More
-            </ActionMenu>
-          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 border-t border-slate-900/[0.06] pt-3">
+          {can('policies.update') && policy.effectiveStatus === 'Draft' && <Button size="sm" disabled={busy} onClick={activate}><CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />Activate</Button>}
+          {renewal?.current && can('followups.manage') && <Button size="sm" onClick={() => setDialog('stage')}><RefreshCw className="mr-1.5 h-3.5 w-3.5" />Update renewal</Button>}
+          {canNote && <Button size="sm" variant="outline" onClick={() => setDialog('note')}><MessageSquarePlus className="mr-1.5 h-3.5 w-3.5" />Add note</Button>}
+          {can('followups.read') && <Button size="sm" variant="outline" onClick={() => setDialog('followup')}><CalendarClock className="mr-1.5 h-3.5 w-3.5" />Follow-up</Button>}
+          {canNote && <Button size="sm" variant="outline" onClick={() => setDialog('upload')}><Upload className="mr-1.5 h-3.5 w-3.5" />Upload document</Button>}
+          {canEdit && <Link href={`/policies/${policy._id}/edit`}><Button size="sm" variant="outline"><Pencil className="mr-1.5 h-3.5 w-3.5" />Edit</Button></Link>}
+          <ActionMenu
+            label="More actions"
+            items={[
+              canActivity && { label: 'View customer', icon: User, href: `/customers/${policy.customerId}` },
+              can('policies.assign') && !cancelled && { label: 'Assign agent', icon: UserCheck, onClick: () => setDialog('agent') },
+              can('familyGroups.manage') && { label: 'Assign group', icon: Users, onClick: () => setDialog('family') },
+              can('commissions.read') && { label: 'Commission', icon: Wallet, onClick: () => setDialog('commission') },
+              can('policies.delete') && policy.status === 'Draft' && { label: 'Delete draft', icon: Trash2, onClick: remove, danger: true },
+            ]}
+          >
+            More
+          </ActionMenu>
         </div>
       </Card>
 
@@ -317,9 +359,7 @@ export default function PolicyDetailPage() {
         items={[
           { label: policy.premiumFrequency === 'Single' ? 'Single premium' : 'Premium', value: formatCurrency(fromPaise(gross)), note: policy.premiumFrequency === 'Single' ? 'Including taxes' : FREQUENCY[policy.premiumFrequency] },
           { label: isMotor ? 'Insured value (IDV)' : policy.type === 'Life' ? 'Sum assured' : 'Sum insured', value: policy.sumInsuredPaise ? compactInr(fromPaise(policy.sumInsuredPaise)) : '—' },
-          { label: 'Start', value: formatDate(policy.startDate) },
-          { label: maturity ? 'Maturity' : 'Expiry', value: formatDate(policy.endDate), note: cancelled ? undefined : coverText, tone: cancelled ? undefined : daysLeft < 0 ? ('danger' as const) : daysLeft <= 30 ? ('warning' as const) : undefined },
-          { label: 'Duration', value: duration },
+          { label: maturity ? 'Maturity' : 'Expiry', value: formatDate(policy.endDate), note: cancelled ? `Started ${formatDate(policy.startDate)}` : `${coverText} · ${duration}`, tone: cancelled ? undefined : daysLeft < 0 ? ('danger' as const) : daysLeft <= 30 ? ('warning' as const) : undefined },
           ...(renewal?.current ? [{ label: renewal.current.stage === 'Renewed' ? 'Renewed at' : 'Renewal premium', value: formatCurrency(fromPaise(renewal.current.estimatedPremiumPaise)), note: renewal.current.workStage ? undefined : 'Same as current' }] : []),
           ...(dues[0] ? [{ label: 'Next premium date', value: formatDate(dues[0].date) }] : []),
         ]}
@@ -329,23 +369,24 @@ export default function PolicyDetailPage() {
       <TabPanel value={tab}>
       {tab === 'overview' && (
         <>
-      {/* Smart highlights */}
-      {highlights.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {highlights.map((h, i) => (
-            <span key={i} className={cn('inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs', h.tone === 'rose' ? 'bg-rose-50 border-rose-200 text-rose-800' : h.tone === 'amber' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-white border-slate-200 text-slate-700')}>
-              <h.icon className="w-3.5 h-3.5 shrink-0" />
-              <span>{h.text}</span>
-            </span>
-          ))}
-        </div>
+      {pending.length > 0 && (
+        <Section title={<>Pending actions <span className="font-normal text-slate-500">{pending.length}</span></>} icon={AlertTriangle} flush>
+          <ul className="divide-y divide-slate-900/[0.06]" aria-label="Pending actions">
+            {pending.map((x, i) => (
+              <li key={i} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-[13px]">
+                <span className={cn('flex items-center gap-2 font-medium', x.tone === 'danger' ? 'text-rose-800' : 'text-amber-900')}><CircleAlert className={cn('h-4 w-4 shrink-0', x.tone === 'danger' ? 'text-rose-600' : 'text-amber-600')} />{x.text}</span>
+                {x.action && <Button size="sm" variant="outline" disabled={busy} onClick={x.action.onClick}>{x.action.label}</Button>}
+              </li>
+            ))}
+          </ul>
+        </Section>
       )}
 
       <div className="grid gap-5 xl:grid-cols-3">
         <div className="min-w-0 space-y-5 xl:col-span-2">
         {/* Cover */}
         <Card className="p-5">
-          <CardTitle icon={ShieldCheck} title="Cover" right={`${policy.effectiveStatus}${cancelled ? '' : ` · ${coverText}`}`} />
+          <CardTitle icon={ShieldCheck} title="Cover" right={policy.effectiveStatus} />
           <p className={cn('text-2xl font-bold', coverTone === 'rose' ? 'text-rose-700' : coverTone === 'amber' ? 'text-amber-700' : 'text-slate-900')}>{coverText}</p>
           <p className="text-xs text-slate-500 mb-3">{used}% of the term gone</p>
           <div className="relative h-2 rounded-full bg-slate-100">
@@ -360,22 +401,30 @@ export default function PolicyDetailPage() {
             <Item label="Policy term" value={policy.policyTermYears ? `${policy.policyTermYears} year${policy.policyTermYears === 1 ? '' : 's'}` : null} />
             {policy.type === 'Life' && <Item label="Premium term" value={policy.premiumTermYears ? `${policy.premiumTermYears} years (until ${policy.premiumEndDate ? formatDate(policy.premiumEndDate) : '—'})` : null} />}
             {policy.type === 'Life' && <Item label="Maturity" value={[inr(policy.maturityAmountPaise), d.maturity_date ? formatDate(String(d.maturity_date)) : null].filter(Boolean).join(' on ') || null} />}
+            {addons.length > 0 && <div className="col-span-2"><Item label="Add-ons" value={addons.map((a) => a.name).join(', ')} /></div>}
           </div>
         </Card>
 
-        {/* Policy */}
-        <Card className="p-5">
-          <CardTitle icon={FileText} title="Policy" />
-          <div className="space-y-3">
-            <Item label="Product" value={policy.type.toUpperCase()} />
-            <Item label="Sub-product" value={subProduct} />
-            <Item label="Product type (plan)" value={policy.planName} />
-            {d.policy_type !== undefined && <Item label="Variant" value={String(d.policy_type)} />}
-            <Item label="Insurance company" value={policy.insurer} />
-            <Item label="TPA" value={policy.tpaName} />
-            {(d.previous_insurer !== undefined || d.previous_policy_number !== undefined) && <Item label="Previous policy" value={[d.previous_insurer, d.previous_policy_number].filter(Boolean).join(' · ')} />}
-          </div>
-        </Card>
+        {/* Documents preview */}
+        <Section title={<>Documents {docs.length > 0 && <span className="font-normal text-slate-500">{docs.length}</span>}</>} icon={FileText} action={<LinkButton onClick={() => setTab('documents')}>{docs.length > 3 ? 'All documents' : 'Open'}</LinkButton>} flush>
+          {!docsKnown ? <div className="px-5 pb-4"><LoadingBlock lines={2} /></div> : docs.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-4"><Muted>No documents for this policy yet.</Muted>{canNote && <Button size="sm" variant="outline" onClick={() => setDialog('upload')}><Upload className="mr-1.5 h-3.5 w-3.5" />Upload document</Button>}</div>
+          ) : (
+            <ul className="divide-y divide-slate-900/[0.06]">
+              {docs.slice(0, 3).map((x) => (
+                <li key={x.key} className="flex items-center justify-between gap-3 px-5 py-2 text-[13px]">
+                  <span className="flex min-w-0 items-center gap-2"><FileText className="h-4 w-4 shrink-0 text-rose-600" /><span className="min-w-0"><span className="block truncate font-medium text-slate-900">{x.name}</span><span className="block text-[12px] text-slate-500">{x.note}</span></span></span>
+                  <span className="flex shrink-0 gap-1">
+                    <button type="button" aria-label={`Preview ${x.name}`} title="Preview" className={iconButton} onClick={() => openDoc(x, false)}><Eye className="h-4 w-4" /></button>
+                    {canActivity && <button type="button" aria-label={`Download ${x.name}`} title="Download" className={iconButton} onClick={() => openDoc(x, true)}><Download className="h-4 w-4" /></button>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        {canClaims && <ClaimsPanel policyId={policy._id} policies={[claimPolicy]} refresh={refresh} onChanged={changed} limit={3} onShowAll={() => setTab('claims')} />}
 
           {canActivity && (
             <Section title="Recent activity" icon={History} action={<LinkButton onClick={() => setTab('activity')}>All activity</LinkButton>}>
@@ -406,6 +455,28 @@ export default function PolicyDetailPage() {
             <Link href={canActivity ? `/customers/${policy.customerId}?tab=policies` : `/policies?customerId=${policy.customerId}`} className="text-xs text-primary-700 hover:underline">All policies of this customer</Link>
           </div>
         </Card>
+
+        {/* Insured persons */}
+        {persons.length > 0 && (
+          <Card className="p-5">
+            <CardTitle icon={Users} title="Insured persons" right={`${persons.length} ${persons.length === 1 ? 'person' : 'people'}`} />
+            <ul className="space-y-2">
+              {persons.map((p, i) => {
+                const age = ageOn(p.dateOfBirth) ?? p.age;
+                return (
+                  <li key={i} className="flex items-center gap-3 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2">
+                    <span className="w-9 h-9 shrink-0 rounded-full bg-primary-100 text-primary-700 text-xs font-bold flex items-center justify-center">{initials(p.name)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-slate-900 truncate">{p.name}</span>
+                      <span className="block text-xs text-slate-500">{[p.gender, p.dateOfBirth ? formatDate(p.dateOfBirth) : null, age !== null && age !== undefined ? `${age} yrs` : null].filter(Boolean).join(' · ') || '—'}</span>
+                    </span>
+                    {p.relationship && <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">{p.relationship}</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        )}
 
         {/* Agent */}
         <Card className="p-5">
@@ -470,28 +541,6 @@ export default function PolicyDetailPage() {
               <Item label="Chassis no." value={d.chasis_no as string} mono />
               <Item label="IDV" value={d.vehicle_value_idv !== undefined ? formatCurrency(Number(d.vehicle_value_idv)) : null} />
             </div>
-          </Card>
-        )}
-
-        {/* Insured persons */}
-        {persons.length > 0 && (
-          <Card className="p-5">
-            <CardTitle icon={Users} title="Insured persons" right={`${persons.length} ${persons.length === 1 ? 'person' : 'people'}`} />
-            <ul className="space-y-2">
-              {persons.map((p, i) => {
-                const age = ageOn(p.dateOfBirth) ?? p.age;
-                return (
-                  <li key={i} className="flex items-center gap-3 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2">
-                    <span className="w-9 h-9 shrink-0 rounded-full bg-primary-100 text-primary-700 text-xs font-bold flex items-center justify-center">{initials(p.name)}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-slate-900 truncate">{p.name}</span>
-                      <span className="block text-xs text-slate-500">{[p.gender, p.dateOfBirth ? formatDate(p.dateOfBirth) : null, age !== null && age !== undefined ? `${age} yrs` : null].filter(Boolean).join(' · ') || '—'}</span>
-                    </span>
-                    {p.relationship && <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">{p.relationship}</span>}
-                  </li>
-                );
-              })}
-            </ul>
           </Card>
         )}
 
@@ -591,6 +640,8 @@ export default function PolicyDetailPage() {
         </RenewalTab>
       )}
 
+      {tab === 'claims' && <ClaimsPanel policyId={policy._id} policies={[claimPolicy]} refresh={refresh} onChanged={changed} />}
+
       {tab === 'documents' && (canActivity ? <FilesPanel customerId={policy.customerId} policyId={policy._id} policies={[]} refresh={refresh} onChanged={changed} /> : (
         <Card className="p-5">
           <CardTitle icon={FileText} title="Documents" />
@@ -609,24 +660,21 @@ export default function PolicyDetailPage() {
         </Card>
       ))}
 
-      {tab === 'activity' && (
-        <Section title="Notes & activity" icon={MessageSquareText} action={canNote ? <Button size="sm" onClick={() => setDialog('note')}><MessageSquarePlus className="mr-1.5 h-3.5 w-3.5" />Add note</Button> : undefined}>
-          <Timeline customerId={policy.customerId} customerName={customerName} policyId={policy._id} refresh={refresh} onChanged={changed} empty={<EmptyState icon={MessageSquareText} title="No activity yet" description="Notes, calls, follow-ups, renewal updates and documents of this policy appear here." />} />
-        </Section>
-      )}
-
-      {tab === 'history' && (canActivity ? (
-        <Section title="History" icon={History}>
-          <Timeline kinds={['policy', 'renewal']} customerId={policy.customerId} customerName={customerName} policyId={policy._id} refresh={refresh} empty={<Muted>No changes recorded.</Muted>} />
+      {tab === 'activity' && (canActivity ? (
+        <Section title="Activity" icon={MessageSquareText} action={canNote ? <Button size="sm" onClick={() => setDialog('note')}><MessageSquarePlus className="mr-1.5 h-3.5 w-3.5" />Add note</Button> : undefined}>
+          <p className="-mt-1 mb-3 text-[12.5px] text-slate-500">Notes, calls, follow-ups, renewal updates, documents and every change to this policy (what changed and by whom). Use the filter to see one kind.</p>
+          <Timeline customerId={policy.customerId} customerName={customerName} policyId={policy._id} refresh={refresh} onChanged={changed} empty={<EmptyState icon={MessageSquareText} title="No activity yet" description="Notes, calls, follow-ups, renewal updates, documents and changes of this policy appear here." />} />
         </Section>
       ) : (
         <Card className="p-5">
           <CardTitle icon={History} title="History" />
-          <ul className="space-y-2 text-xs text-slate-600">
-            {(policy.history ?? []).slice().reverse().map((h, i) => (
-              <li key={i}>{formatDate(h.at)} — {h.action === 'agent_assigned' ? 'agent changed' : h.action === 'family_group' ? (h.to ? 'added to a family group' : 'removed from its family group') : `${h.action.replace(/_/g, ' ')}${h.to ? `: ${h.from ? `${h.from} → ` : ''}${h.to}` : ''}`}</li>
-            ))}
-          </ul>
+          {(policy.history ?? []).length === 0 ? <Muted>No changes recorded.</Muted> : (
+            <ul className="space-y-2 text-[13px] text-slate-600">
+              {(policy.history ?? []).slice().reverse().map((h, i) => (
+                <li key={i}>{formatDate(h.at)} — {h.action === 'agent_assigned' ? 'agent changed' : h.action === 'family_group' ? (h.to ? 'added to a family group' : 'removed from its family group') : `${h.action.replace(/_/g, ' ')}${h.to ? `: ${h.from ? `${h.from} → ` : ''}${h.to}` : ''}`}</li>
+              ))}
+            </ul>
+          )}
         </Card>
       ))}
       </TabPanel>

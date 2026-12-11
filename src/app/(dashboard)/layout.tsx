@@ -15,6 +15,7 @@ import { Sidebar } from '../../components/layout/Sidebar';
 import { Header, TrialBanner } from '../../components/layout/Header';
 import { WorkspaceGate, USABLE_WORKSPACE } from '../../components/layout/WorkspaceGate';
 import { ExtractionStatusPill } from '../../components/policies/upload/ExtractionStatusPill';
+import { DriveSetupPrompt } from '../../components/settings/DriveSetupPrompt';
 import { canOpenPage } from '../../lib/access';
 import { Loader2, ShieldOff } from 'lucide-react';
 
@@ -66,6 +67,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         )}</main>
       </div>
       <ExtractionStatusPill />
+      {/* After setup: asks owners and admins to connect the agency's Google Drive (when available). */}
+      {!gated && <DriveSetupPrompt />}
     </div>
   );
 }

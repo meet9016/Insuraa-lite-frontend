@@ -13,11 +13,12 @@ import { Loader2, Clock, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { WorkspaceStatus } from '../../types';
 import { Card } from '../ui/Card';
+import { DriveAccountAdvice } from '../settings/DriveSetupPrompt';
 
 export const USABLE_WORKSPACE: WorkspaceStatus[] = ['READY', 'LEGACY_SHARED'];
 
 export const WorkspaceGate: React.FC = () => {
-  const { tenant, refreshSession } = useAuth();
+  const { tenant, refreshSession, can } = useAuth();
   const status = tenant?.workspaceStatus;
   const preparing = status === 'NOT_STARTED' || status === 'PENDING' || status === 'PROVISIONING';
 
@@ -36,12 +37,14 @@ export const WorkspaceGate: React.FC = () => {
       : 'Our team has been notified and will finish the setup. You can close this page; your data is safe.';
 
   return (
-    <div className="flex items-center justify-center py-16" data-testid="workspace-gate">
+    <div className="flex flex-col items-center justify-center py-16" data-testid="workspace-gate">
       <Card className="max-w-lg w-full p-8 text-center space-y-4">
         <div className="flex justify-center">{icon}</div>
         <h1 className="text-xl font-bold text-slate-900">{title}</h1>
         <p className="text-sm text-slate-600">{text}</p>
       </Card>
+      {/* Just after "Create my company": which Google account to have ready for documents, and why. */}
+      {preparing && can('storage.manage') && <DriveAccountAdvice />}
     </div>
   );
 };

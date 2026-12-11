@@ -27,6 +27,7 @@ import { useAuth } from '../../../context/AuthContext';
 import api from '../../../lib/api';
 import { AgentDashboard, Allowance, LifecycleState, Permission, PolicyCredits, PolicySummary, PolicySummaryRow } from '../../../types';
 import { CreditSummary } from '../../../components/credits/CreditSummary';
+import { DriveAccountAdvice } from '../../../components/settings/DriveSetupPrompt';
 import { blockedReason, getMyCredits, num, usableCredits } from '../../../lib/credits';
 import { StatCard } from '../../../components/ui/StatCard';
 import { StatusBadge } from '../../../components/ui/Badge';
@@ -334,7 +335,11 @@ export default function DashboardPage() {
       {canUpload && !preparing && <UploadHero credits={credits} />}
 
       {preparing && (
-        <p className="ins-card px-5 py-4 text-[13.5px] text-amber-800 bg-amber-50">Your workspace is still being prepared. This usually takes a few minutes; policies and customers open when it is ready.</p>
+        <>
+          <p className="ins-card px-5 py-4 text-[13.5px] text-amber-800 bg-amber-50">Your workspace is still being prepared. This usually takes a few minutes; policies and customers open when it is ready.</p>
+          {/* Just after "Create my company": which Google account to have ready for documents, and why. */}
+          {can('storage.manage') && <DriveAccountAdvice />}
+        </>
       )}
       {failed && <p className="ins-card px-5 py-4 text-[13.5px] text-rose-700">Could not load the policy figures right now. Reload the page to try again.</p>}
 
