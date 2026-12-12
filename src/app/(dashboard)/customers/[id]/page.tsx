@@ -17,7 +17,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { AlertTriangle, ArrowLeft, Bell, CalendarClock, CheckCircle2, CircleAlert, FilePlus2, FileText, History, IdCard, MessageSquarePlus, MessageSquareText, Pencil, RefreshCw, ShieldCheck, Upload, User, Users, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Bell, CalendarClock, CheckCircle2, CircleAlert, Download, Eye, FilePlus2, FileText, History, IdCard, MessageSquarePlus, MessageSquareText, Pencil, RefreshCw, ShieldCheck, Upload, User, Users, Wallet } from 'lucide-react';
 import api, { getErrorMessage } from '../../../../lib/api';
 import { useAuth } from '../../../../context/AuthContext';
 import { Customer, CustomerProfile, PolicyStatus } from '../../../../types';
@@ -37,6 +37,7 @@ import { ActionMenu } from '../../../../components/ui/ActionMenu';
 import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
 import { EmptyState, ErrorState, LoadingBlock } from '../../../../components/ui/States';
 import { useToast } from '../../../../components/ui/Toast';
+import { downloadPolicyDocument, openPolicyDocument, prefetchPolicyDocument } from '../../../../lib/insurers';
 import { CustomerFormModal } from '../../../../components/customers/CustomerFormModal';
 import { ClaimsPanel } from '../../../../components/crm/ClaimsPanel';
 import { AppAccessPanel } from '../../../../components/customers/AppAccessPanel';
@@ -203,8 +204,22 @@ const KycChecklist = ({ d, files, onEdit, onUpload }: { d: CustomerProfile; file
   );
 };
 
+/** View and Download of a policy's own PDF ("—" when none is attached). */
+const PolicyPdf = ({ policyId, doc, onError }: { policyId: string; doc?: { documentId: string; fileName: string; sizeBytes: number }; onError: (err: unknown) => void }) => {
+  if (!doc) return <span className="text-slate-400">—</span>;
+  const warm = () => prefetchPolicyDocument(policyId, doc.documentId, doc.sizeBytes);
+  const btn = 'inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-900/[0.1] text-slate-600 hover:bg-slate-100 hover:text-slate-900';
+  return (
+    <span className="inline-flex gap-1">
+      <button type="button" className={btn} title="View policy PDF" aria-label={`View ${doc.fileName}`} onMouseEnter={warm} onFocus={warm} onClick={() => openPolicyDocument(policyId, doc.documentId).catch(onError)}><Eye className="h-4 w-4" /></button>
+      <button type="button" className={btn} title="Download policy PDF" aria-label={`Download ${doc.fileName}`} onMouseEnter={warm} onFocus={warm} onClick={() => downloadPolicyDocument(policyId, doc.documentId, doc.fileName).catch(onError)}><Download className="h-4 w-4" /></button>
+    </span>
+  );
+};
+
 const Policies = ({ d }: { d: CustomerProfile }) => {
   const { can, role } = useAuth();
+  const toast = useToast();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [type, setType] = useState('');
@@ -225,9 +240,9 @@ const Policies = ({ d }: { d: CustomerProfile }) => {
       </div>
       <div className="overflow-x-auto">
         <table className="ins-table w-full text-left text-[13px]">
-          <thead><tr><SortTh className={th} label="Policy" sortKey="number" sort={sort} onSort={setSort} /><SortTh className={th} label="Insurer" sortKey="insurer" sort={sort} onSort={setSort} /><SortTh className={th} label="Start" sortKey="start" sort={sort} onSort={setSort} /><SortTh className={th} label="Expiry" sortKey="end" sort={sort} onSort={setSort} /><SortTh className={th} align="right" label="Premium" sortKey="premium" sort={sort} onSort={setSort} /><SortTh className={th} align="right" label="Sum insured" sortKey="sum" sort={sort} onSort={setSort} /><SortTh className={th} label="Status" sortKey="status" sort={sort} onSort={setSort} /><th className={th}>Renewal</th><th className={th}>Agent</th></tr></thead>
+          <thead><tr><SortTh className={th} label="Policy" sortKey="number" sort={sort} onSort={setSort} /><SortTh className={th} label="Insurer" sortKey="insurer" sort={sort} onSort={setSort} /><SortTh className={th} label="Start" sortKey="start" sort={sort} onSort={setSort} /><SortTh className={th} label="Expiry" sortKey="end" sort={sort} onSort={setSort} /><SortTh className={th} align="right" label="Premium" sortKey="premium" sort={sort} onSort={setSort} /><SortTh className={th} align="right" label="Sum insured" sortKey="sum" sort={sort} onSort={setSort} /><SortTh className={th} label="Status" sortKey="status" sort={sort} onSort={setSort} /><th className={th}>Renewal</th><th className={th}>Agent</th><th className={th}>Policy PDF</th></tr></thead>
           <tbody>
-            {sorted.length === 0 ? <tr><td colSpan={9} className="px-4 py-8 text-center text-slate-500">No policy matches.</td></tr> : sorted.map((p) => (
+            {sorted.length === 0 ? <tr><td colSpan={10} className="px-4 py-8 text-center text-slate-500">No policy matches.</td></tr> : sorted.map((p) => (
               <tr key={p._id}>
                 <td className="px-4 py-2.5"><Link href={`/policies/${p._id}`} className="whitespace-nowrap font-mono font-semibold text-primary-700 hover:underline">{p.policyNumber}</Link><span className="block max-w-[220px] truncate text-[12px] text-slate-500" title={p.planName ?? undefined}>{p.typeName}{p.planName ? ` · ${p.planName}` : ''}</span></td>
                 <td className="px-4 py-2.5">{p.insurer}</td>
@@ -238,6 +253,7 @@ const Policies = ({ d }: { d: CustomerProfile }) => {
                 <td className="px-4 py-2.5"><StatusBadge status={p.status} /></td>
                 <td className="px-4 py-2.5"><StageBadge stage={stageOf.get(`${p._id}:${p.endDate}`) ?? null} /></td>
                 <td className="px-4 py-2.5">{agentLabel(p.agent)}</td>
+                <td className="px-4 py-2.5"><PolicyPdf policyId={p._id} doc={p.documents?.[0]} onError={(err) => toast.error(getErrorMessage(err, 'The policy PDF could not be opened.'))} /></td>
               </tr>
             ))}
           </tbody>

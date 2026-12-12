@@ -20,6 +20,7 @@
  */
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { friendlyMessage, logErrorForDevelopers } from './errors';
+import { clearDocumentCache } from './documentCache';
 import { flash } from './flash';
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
@@ -42,11 +43,14 @@ export const getTabTenant = () => store()?.getItem(TENANT_KEY) ?? null;
 
 /** Saves this tab's access token and the organization it is bound to. */
 export const saveTabSession = (accessToken: string, tenantId: string) => {
+  // Documents opened for another organization are never kept across a switch.
+  if (getTabTenant() !== tenantId) clearDocumentCache();
   store()?.setItem(TOKEN_KEY, accessToken);
   store()?.setItem(TENANT_KEY, tenantId);
 };
 
 export const clearSession = () => {
+  clearDocumentCache();
   store()?.removeItem(TOKEN_KEY);
   store()?.removeItem(TENANT_KEY);
   store()?.removeItem(SESSION_KEY);

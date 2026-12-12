@@ -16,6 +16,7 @@
  */
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { API_BASE_URL } from './api';
+import { clearDocumentCache, fetchDocument, openPendingTab, showOrSave } from './documentCache';
 
 const KEYS = { access: 'insuraa_customer_access', refresh: 'insuraa_customer_refresh', link: 'insuraa_customer_link' } as const;
 const store = () => (typeof window === 'undefined' ? null : window.localStorage);
@@ -30,11 +31,14 @@ export const customerSession = {
     if (tokens.accessToken) s.setItem(KEYS.access, tokens.accessToken);
     if (tokens.refreshToken) s.setItem(KEYS.refresh, tokens.refreshToken);
     if (linkId !== undefined) {
+      // Another agency link: documents opened under the previous one are not kept.
+      if ((s.getItem(KEYS.link) ?? null) !== (linkId ?? null)) clearDocumentCache();
       if (linkId) s.setItem(KEYS.link, linkId);
       else s.removeItem(KEYS.link);
     }
   },
   clear() {
+    clearDocumentCache();
     const s = store();
     if (!s) return;
     Object.values(KEYS).forEach((k) => s.removeItem(k));
@@ -113,21 +117,17 @@ export const unwrap = <T>(p: Promise<{ data: { data: T } }>) => p.then((r) => r.
 export const unwrapPage = <T>(p: Promise<{ data: { data: T[]; meta?: { total?: number; totalPages?: number; page?: number } } }>) =>
   p.then((r) => ({ items: r.data.data ?? [], total: r.data.meta?.total ?? r.data.data?.length ?? 0, totalPages: r.data.meta?.totalPages ?? 1 }));
 
-/** Opens a protected file (policy PDF, vault document) in a new tab, or downloads it. */
+/**
+ * Opens a protected file (policy PDF, vault document) in a new tab, or downloads it. A file opened
+ * before in this tab is only revalidated (lib/documentCache.ts).
+ */
 export const openCustomerFile = async (url: string, opts: { download?: boolean; fileName?: string; params?: Record<string, unknown> } = {}) => {
   // Open the tab first (inside the click) so pop-up blockers allow it; fill it when the file arrives.
-  const tab = opts.download ? null : window.open('', '_blank');
+  const tab = opts.download ? null : openPendingTab();
   try {
-    const res = await capi.get(url, { responseType: 'blob', params: { disposition: opts.download ? 'attachment' : 'inline', ...opts.params } });
-    const href = URL.createObjectURL(res.data as Blob);
-    if (tab) tab.location.href = href;
-    else {
-      const a = document.createElement('a');
-      a.href = href;
-      a.download = opts.fileName ?? 'document';
-      a.click();
-    }
-    setTimeout(() => URL.revokeObjectURL(href), 60_000);
+    // disposition stays in the request: the backend checks it (a share may allow viewing only) and logs it.
+    const blob = await fetchDocument(capi, url, { params: { disposition: opts.download ? 'attachment' : 'inline', ...opts.params }, scope: `customer:${customerSession.link() ?? ''}` });
+    showOrSave(blob, opts.fileName ?? 'document', tab, !!opts.download);
   } catch (e) {
     tab?.close();
     throw e;

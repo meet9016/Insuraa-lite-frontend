@@ -4,6 +4,8 @@
  */
 import api from './api';
 import { openPolicyDocument } from './insurers';
+import { openPendingTab, showOrSave } from './documentCache';
+import { fetchStaffDocument, prefetchStaffDocument } from './staffDocuments';
 import { inr } from './workflow';
 import type { BadgeProps } from '../components/ui/Badge';
 import type { FollowUpType, PolicyStatus, PolicyType } from '../types';
@@ -253,36 +255,33 @@ export const uploadCustomerFile = async (customerId: string, file: File, fields:
   return (await api.post(`/v1/app/customers/${customerId}/files`, body, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 0 })).data.data;
 };
 
-/** Opens a file in a new tab, or downloads it (fetched with the session, never a public link). */
+const fileUrl = (customerId: string, f: Pick<CustomerFile, '_id'>) => `/v1/app/customers/${customerId}/files/${f._id}/content`;
+const policyFileUrl = (f: Pick<CustomerFile, '_id' | 'policy'>) => `/v1/app/policies/${f.policy!._id}/documents/${f._id}`;
+
+/**
+ * Opens a file in a new tab, or downloads it (fetched with the session, never a public link). A file
+ * opened before in this tab is only revalidated: no bytes move when it is unchanged (lib/documentCache.ts).
+ */
 export const openCustomerFile = async (customerId: string, f: Pick<CustomerFile, '_id' | 'name'>, download = false) => {
   // Opened before the request, so the browser still counts it as the person's click.
-  const win = download ? null : window.open('', '_blank');
+  const win = download ? null : openPendingTab();
   try {
-    const res = await api.get(`/v1/app/customers/${customerId}/files/${f._id}/content`, { params: { disposition: download ? 'attachment' : 'inline' }, responseType: 'blob' });
-    saveOrShow(res.data as Blob, f.name, win, download);
+    saveOrShow(await fetchStaffDocument(fileUrl(customerId, f), { disposition: download ? 'attachment' : 'inline' }), f.name, win, download);
   } catch (err) {
     win?.close();
     throw err;
   }
 };
-const saveOrShow = (blob: Blob, name: string, win: Window | null, download: boolean) => {
-  const url = URL.createObjectURL(blob);
-  if (!download && win) win.location.href = url;
-  else {
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-  }
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-};
+const saveOrShow = showOrSave;
 /** A listed file of either kind: an agency file, or a PDF attached to a policy. */
 export const openAnyFile = async (customerId: string, f: CustomerFile, download = false) => {
   if (f.source === 'file') return openCustomerFile(customerId, f, download);
   if (!download) return openPolicyDocument(f.policy!._id, f._id);
-  const res = await api.get(`/v1/app/policies/${f.policy!._id}/documents/${f._id}`, { responseType: 'blob' });
-  saveOrShow(res.data as Blob, f.name, null, true);
+  saveOrShow(await fetchStaffDocument(policyFileUrl(f)), f.name, null, true);
 };
+/** Starts loading a listed file the pointer rests on (small files only; as for a preview), so opening it is immediate. */
+export const prefetchAnyFile = (customerId: string, f: CustomerFile) =>
+  f.source === 'file' ? prefetchStaffDocument(fileUrl(customerId, f), f.sizeBytes, { disposition: 'inline' }) : prefetchStaffDocument(policyFileUrl(f), f.sizeBytes);
 
 // ---------- groups ----------
 

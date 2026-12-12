@@ -184,6 +184,11 @@ export const GoogleDriveCard = () => {
                 {status.documents.failed > 0 && (
                   <p className="text-[12.5px] text-slate-600">Documents whose copy failed are kept safely on the Insuraa server and open normally.</p>
                 )}
+                {(status.documents.missing ?? 0) > 0 && (
+                  <p className="text-[12.5px] text-amber-700">
+                    {status.documents.missing} document{status.documents.missing === 1 ? ' was' : 's were'} moved to the trash, deleted or changed in your Google Drive and cannot be opened in Insuraa. Restore {status.documents.missing === 1 ? 'it' : 'them'} from the Drive trash to open {status.documents.missing === 1 ? 'it' : 'them'} again.
+                  </p>
+                )}
 
                 <div className="flex flex-wrap gap-2 pt-1">
                   {a.status === 'needs_reconnect' && status.available && (

@@ -21,7 +21,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, CalendarClock, Car, CheckCircle2, CircleAlert, Copy, Download, Eye, FileText, Gift, History, Info, Layers, MessageSquarePlus, MessageSquareText, Pencil, RefreshCw, ShieldCheck, Trash2, Upload, User, UserCheck, Users, Wallet } from 'lucide-react';
-import { openPolicyDocument } from '../../../../lib/insurers';
+import { downloadPolicyDocument, openPolicyDocument, prefetchPolicyDocument } from '../../../../lib/insurers';
 import api, { getErrorMessage } from '../../../../lib/api';
 import { useAuth } from '../../../../context/AuthContext';
 import { Policy } from '../../../../types';
@@ -272,8 +272,16 @@ export default function PolicyDetailPage() {
   // Documents: the customer files of this policy (with customers.read), else the policy's own PDFs.
   const docs: { key: string; name: string; note: string; open: (download: boolean) => Promise<unknown> }[] = canActivity
     ? (files ?? []).map((f) => ({ key: f._id, name: f.name, note: [f.category, f.documentDate ? formatDate(f.documentDate) : formatDate(f.uploadedAt)].join(' · '), open: (dl: boolean) => openAnyFile(policy.customerId, f, dl) }))
-    : (policy.documents ?? []).map((doc) => ({ key: doc.documentId, name: doc.fileName, note: `${doc.pages ? `${doc.pages} pages · ` : ''}${Math.max(1, Math.round(doc.sizeBytes / 1024))} KB`, open: () => openPolicyDocument(policy._id, doc.documentId) }));
+    : (policy.documents ?? []).map((doc) => ({ key: doc.documentId, name: doc.fileName, note: `${doc.pages ? `${doc.pages} pages · ` : ''}${Math.max(1, Math.round(doc.sizeBytes / 1024))} KB`, open: (dl: boolean) => (dl ? downloadPolicyDocument(policy._id, doc.documentId, doc.fileName) : openPolicyDocument(policy._id, doc.documentId)) }));
   const docsKnown = !canActivity || files !== null;
+  // The policy's own PDF (the first attached): View and Download in the header, for everyone who can read the policy.
+  const policyPdf = policy.documents?.[0] ?? null;
+  const policyFile = (download: boolean) => {
+    if (!policyPdf) return;
+    (download ? downloadPolicyDocument(policy._id, policyPdf.documentId, policyPdf.fileName) : openPolicyDocument(policy._id, policyPdf.documentId))
+      .catch((err) => toast.error(getErrorMessage(err, 'The policy PDF could not be opened.')));
+  };
+  const warmPdf = () => { if (policyPdf) prefetchPolicyDocument(policy._id, policyPdf.documentId, policyPdf.sizeBytes); };
   const openDoc = (x: (typeof docs)[number], download: boolean) => x.open(download).catch((err) => toast.error(getErrorMessage(err, 'The document could not be opened.')));
 
   // Pending actions: what is wrong with this policy now, each with the button that deals with it.
@@ -336,6 +344,8 @@ export default function PolicyDetailPage() {
         <div className="flex flex-wrap gap-2 border-t border-slate-900/[0.06] pt-3">
           {can('policies.update') && policy.effectiveStatus === 'Draft' && <Button size="sm" disabled={busy} onClick={activate}><CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />Activate</Button>}
           {renewal?.current && can('followups.manage') && <Button size="sm" onClick={() => setDialog('stage')}><RefreshCw className="mr-1.5 h-3.5 w-3.5" />Update renewal</Button>}
+          {policyPdf && <Button size="sm" variant="outline" onMouseEnter={warmPdf} onFocus={warmPdf} onClick={() => policyFile(false)}><Eye className="mr-1.5 h-3.5 w-3.5" />View policy</Button>}
+          {policyPdf && <Button size="sm" variant="outline" onMouseEnter={warmPdf} onFocus={warmPdf} onClick={() => policyFile(true)}><Download className="mr-1.5 h-3.5 w-3.5" />Download policy</Button>}
           {canNote && <Button size="sm" variant="outline" onClick={() => setDialog('note')}><MessageSquarePlus className="mr-1.5 h-3.5 w-3.5" />Add note</Button>}
           {can('followups.read') && <Button size="sm" variant="outline" onClick={() => setDialog('followup')}><CalendarClock className="mr-1.5 h-3.5 w-3.5" />Follow-up</Button>}
           {canNote && <Button size="sm" variant="outline" onClick={() => setDialog('upload')}><Upload className="mr-1.5 h-3.5 w-3.5" />Upload document</Button>}
@@ -416,7 +426,7 @@ export default function PolicyDetailPage() {
                   <span className="flex min-w-0 items-center gap-2"><FileText className="h-4 w-4 shrink-0 text-rose-600" /><span className="min-w-0"><span className="block truncate font-medium text-slate-900">{x.name}</span><span className="block text-[12px] text-slate-500">{x.note}</span></span></span>
                   <span className="flex shrink-0 gap-1">
                     <button type="button" aria-label={`Preview ${x.name}`} title="Preview" className={iconButton} onClick={() => openDoc(x, false)}><Eye className="h-4 w-4" /></button>
-                    {canActivity && <button type="button" aria-label={`Download ${x.name}`} title="Download" className={iconButton} onClick={() => openDoc(x, true)}><Download className="h-4 w-4" /></button>}
+                    <button type="button" aria-label={`Download ${x.name}`} title="Download" className={iconButton} onClick={() => openDoc(x, true)}><Download className="h-4 w-4" /></button>
                   </span>
                 </li>
               ))}
@@ -652,7 +662,10 @@ export default function PolicyDetailPage() {
               {policy.documents!.map((doc) => (
                 <li key={doc.documentId} className="flex items-center justify-between gap-3 text-sm">
                   <span className="flex items-center gap-2 text-slate-800 min-w-0"><FileText className="w-4 h-4 text-rose-600 shrink-0" /><span className="truncate">{doc.fileName}</span><span className="text-xs text-slate-500 shrink-0">{doc.pages ? `${doc.pages} pages · ` : ''}{Math.max(1, Math.round(doc.sizeBytes / 1024))} KB</span></span>
-                  <Button size="sm" variant="outline" onClick={() => openPolicyDocument(policy._id, doc.documentId).catch((err) => setError(getErrorMessage(err, 'Could not open the PDF.')))}>Open PDF</Button>
+                  <span className="flex shrink-0 gap-2">
+                    <Button size="sm" variant="outline" onClick={() => openPolicyDocument(policy._id, doc.documentId).catch((err) => setError(getErrorMessage(err, 'Could not open the PDF.')))}><Eye className="mr-1.5 h-3.5 w-3.5" />View</Button>
+                    <Button size="sm" variant="outline" onClick={() => downloadPolicyDocument(policy._id, doc.documentId, doc.fileName).catch((err) => setError(getErrorMessage(err, 'Could not download the PDF.')))}><Download className="mr-1.5 h-3.5 w-3.5" />Download</Button>
+                  </span>
                 </li>
               ))}
             </ul>
