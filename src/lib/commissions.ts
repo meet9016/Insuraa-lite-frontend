@@ -5,6 +5,7 @@
 import api from './api';
 import { newIdempotencyKey } from './extractions';
 import { rupeesToPaise } from './workflow';
+import { fetchStaffDocument } from './staffDocuments';
 import type { AgencySettlement, AgentSettlement, CommissionPayment, CommissionPaymentStatus, CommissionSummary, EligibleCommission } from '../types';
 
 export const PAYMENT_MODES = ['NEFT', 'RTGS', 'IMPS', 'UPI', 'Cheque', 'Cash', 'Other'] as const;
@@ -117,8 +118,8 @@ export const attachToPayment = async (id: string, file: File): Promise<Commissio
   return (await api.post(`${base}/payments/${id}/attachment`, form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 0 })).data.data;
 };
 export const openPaymentAttachment = async (id: string) => {
-  const blob: Blob = (await api.get(`${base}/payments/${id}/attachment`, { responseType: 'blob' })).data;
-  const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+  const blob = await fetchStaffDocument(`${base}/payments/${id}/attachment`);
+  const url = URL.createObjectURL(blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' }));
   window.open(url, '_blank', 'noopener');
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 };

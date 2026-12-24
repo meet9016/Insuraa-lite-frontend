@@ -1,5 +1,5 @@
 /**
- * The three-dot menu of a policy row: View details, Edit, Assign agent, Assign family group,
+ * The three-dot menu of a policy row: View details, View / Download policy PDF (when one is attached), Edit, Assign agent, Assign family group,
  * Follow-up, Commission and Delete. Items appear only with the matching permission (the backend
  * enforces every one again). The menu is rendered in a portal on document.body (so the sticky table
  * cell, the scrolling table and the content below can't cover or clip it) and positioned on screen;
@@ -10,10 +10,13 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { MoreVertical, Eye, Pencil, UserCheck, Home, CalendarClock, IndianRupee, Trash2 } from 'lucide-react';
+import { MoreVertical, Eye, Download, FileText, Pencil, UserCheck, Home, CalendarClock, IndianRupee, Trash2 } from 'lucide-react';
 import { Permission, Policy } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/utils';
+import { getErrorMessage } from '../../lib/api';
+import { downloadPolicyDocument, openPolicyDocument, prefetchPolicyDocument } from '../../lib/insurers';
+import { useToast } from '../ui/Toast';
 
 export type PolicyAction = 'agent' | 'family' | 'followup' | 'commission' | 'delete';
 
@@ -23,6 +26,8 @@ interface Item {
   icon: typeof Eye;
   href?: string;
   action?: PolicyAction;
+  /** Done here in the menu (the policy PDF). */
+  run?: () => Promise<unknown>;
   permission?: Permission;
   show?: boolean;
   danger?: boolean;
@@ -35,9 +40,13 @@ export const PolicyActionsMenu = ({ policy, onAction }: { policy: Policy; onActi
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const closed = policy.status === 'Cancelled';
+  const toast = useToast();
+  const pdf = policy.documents?.[0] ?? null;
 
   const all: Item[] = [
     { key: 'view', label: 'View details', icon: Eye, href: `/policies/${policy._id}` },
+    { key: 'pdf', label: 'View policy PDF', icon: FileText, show: !!pdf, run: () => openPolicyDocument(policy._id, pdf!.documentId) },
+    { key: 'download', label: 'Download policy PDF', icon: Download, show: !!pdf, run: () => downloadPolicyDocument(policy._id, pdf!.documentId, pdf!.fileName) },
     { key: 'edit', label: 'Edit policy', icon: Pencil, href: `/policies/${policy._id}/edit`, permission: 'policies.update', show: !closed },
     { key: 'agent', label: 'Assign agent', icon: UserCheck, action: 'agent', permission: 'policies.assign', show: !closed },
     { key: 'family', label: 'Assign family group', icon: Home, action: 'family', permission: 'familyGroups.manage' },
@@ -91,6 +100,11 @@ export const PolicyActionsMenu = ({ policy, onAction }: { policy: Policy; onActi
     if (open && pos) menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
   }, [open, pos]);
 
+  // Opening the menu warms the PDF cache, so View or Download starts at once (small files only).
+  useEffect(() => {
+    if (open && pdf) prefetchPolicyDocument(policy._id, pdf.documentId, pdf.sizeBytes);
+  }, [open, pdf, policy._id]);
+
   const itemClass = (danger?: boolean) =>
     cn('flex w-full items-center gap-2.5 rounded-lg px-3 h-10 text-[13.5px] font-medium text-left outline-none', danger ? 'text-rose-700 hover:bg-rose-50 focus:bg-rose-50' : 'text-slate-800 hover:bg-slate-100 focus:bg-slate-100');
 
@@ -117,7 +131,11 @@ export const PolicyActionsMenu = ({ policy, onAction }: { policy: Policy; onActi
                 {i.label}
               </Link>
             ) : (
-              <button key={i.key} type="button" role="menuitem" className={itemClass(i.danger)} onClick={() => { setOpen(false); onAction(i.action!, policy); }}>
+              <button key={i.key} type="button" role="menuitem" className={itemClass(i.danger)} onClick={() => {
+                setOpen(false);
+                if (i.run) i.run().catch((err) => toast.error(getErrorMessage(err, 'The policy PDF could not be opened.')));
+                else onAction(i.action!, policy);
+              }}>
                 <Icon className="w-4 h-4 shrink-0 opacity-80" />
                 {i.label}
               </button>

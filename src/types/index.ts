@@ -973,6 +973,7 @@ export interface CustomerProfile {
     insuredPersons: { name: string; relationship: string | null }[];
     nominee: { name: string; relationship: string | null } | null;
     familyGroupId: string | null;
+    documents?: { documentId: string; fileName: string; sizeBytes: number }[];
   }[];
   renewals: { policyNumber: string; insurer: string; startDate: string; endDate: string; status: PolicyStatus }[];
   insuredPersons: { name: string; relationships: string[]; policies: string[] }[];

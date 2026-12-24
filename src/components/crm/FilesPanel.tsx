@@ -5,13 +5,13 @@
  */
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Download, Eye, FileText, Image as ImageIcon, Trash2, Upload } from 'lucide-react';
 import api, { getErrorMessage } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { hasRole } from '../../types';
-import { CustomerFile, FILE_CATEGORIES, openAnyFile, uploadCustomerFile } from '../../lib/crm';
+import { CustomerFile, FILE_CATEGORIES, openAnyFile, prefetchAnyFile, uploadCustomerFile } from '../../lib/crm';
 import { formatBytes } from '../../lib/customerWork';
 import { STORAGE_BADGE } from '../../lib/driveStorage';
 import { todayISO } from '../../lib/dates';
@@ -104,6 +104,17 @@ export const FilesPanel = ({ customerId, policyId, policies, refresh = 0, onChan
   const shown = inScope.filter((f) => (!category || f.category === category) && [f.name, f.category, f.policy?.policyNumber].some((t) => t?.toLowerCase().includes(search.trim().toLowerCase())));
 
   const open = (f: CustomerFile, download: boolean) => openAnyFile(customerId, f, download).catch((err) => toast.error(getErrorMessage(err, 'The document could not be opened.')));
+  // The pointer resting on Preview / Download for a moment: start loading, so the click finds it ready.
+  const intent = useRef<number | null>(null);
+  const stopIntent = () => {
+    if (intent.current !== null) window.clearTimeout(intent.current);
+    intent.current = null;
+  };
+  const startIntent = (f: CustomerFile) => {
+    stopIntent();
+    intent.current = window.setTimeout(() => prefetchAnyFile(customerId, f), 150);
+  };
+  useEffect(() => stopIntent, []);
   const remove = async (f: CustomerFile) => {
     const ok = await confirm({ title: 'Delete this document?', message: <><strong>{f.name}</strong> is removed from the customer and from any note it is attached to.</>, confirmLabel: 'Delete document', action: () => api.delete(`/v1/app/customers/${customerId}/files/${f._id}`) });
     if (!ok) return;
@@ -146,11 +157,11 @@ export const FilesPanel = ({ customerId, policyId, policies, refresh = 0, onChan
                       {f.documentDate && <span>dated {formatDate(f.documentDate)}</span>}
                       <span>{formatBytes(f.sizeBytes)}{f.pages ? `, ${f.pages} page${f.pages === 1 ? '' : 's'}` : ''}</span>
                       <span>{f.uploadedBy?.name ? `${f.uploadedBy.name}, ` : ''}{formatDate(f.uploadedAt)}</span>
-                      {f.storage && STORAGE_BADGE[f.storage] && <span title={STORAGE_BADGE[f.storage]!.hint} className={f.storage === 'copy_failed' ? 'text-amber-700' : 'text-sky-700'}>{STORAGE_BADGE[f.storage]!.label}</span>}
+                      {f.storage && STORAGE_BADGE[f.storage] && <span title={STORAGE_BADGE[f.storage]!.hint} className={f.storage === 'copy_failed' || f.storage === 'drive_missing' ? 'text-amber-700' : 'text-sky-700'}>{STORAGE_BADGE[f.storage]!.label}</span>}
                     </p>
                   </div>
                   <div className="flex shrink-0">
-                    <button type="button" aria-label={`Preview ${f.name}`} title="Preview" className={iconButton} onClick={() => open(f, false)}><Eye className="h-4 w-4" /></button>
+                    <button type="button" aria-label={`Preview ${f.name}`} title="Preview" className={iconButton} onPointerEnter={() => startIntent(f)} onPointerLeave={stopIntent} onFocus={() => startIntent(f)} onBlur={stopIntent} onClick={() => open(f, false)}><Eye className="h-4 w-4" /></button>
                     <button type="button" aria-label={`Download ${f.name}`} title="Download" className={iconButton} onClick={() => open(f, true)}><Download className="h-4 w-4" /></button>
                     {f.source === 'file' && can('customers.update') && (f.mine || hasRole(role, 'admin')) && <button type="button" aria-label={`Delete ${f.name}`} title="Delete" className={iconButton} onClick={() => remove(f)}><Trash2 className="h-4 w-4" /></button>}
                   </div>

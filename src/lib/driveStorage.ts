@@ -20,16 +20,20 @@ export interface DriveStatus {
     lastError: { code: string; at: string } | null;
     warningLevel: number | null;
   } | null;
-  /** onServer: still only on the Insuraa server (moved to Drive in the background when connected). */
-  documents: { inDrive: number; waiting: number; failed: number; onServer: number };
+  /**
+   * onServer: still only on the Insuraa server (moved to Drive in the background when connected).
+   * missing: in Drive but trashed, deleted or changed there (noticed in the background; part of inDrive).
+   */
+  documents: { inDrive: number; waiting: number; failed: number; onServer: number; missing?: number };
 }
 
 /** Where a document in a list is kept (backend driveDocuments.ts storageBadge). */
-export type StorageBadge = 'server' | 'drive' | 'copying' | 'copy_failed';
+export type StorageBadge = 'server' | 'drive' | 'drive_missing' | 'copying' | 'copy_failed';
 
 export const STORAGE_BADGE: Record<StorageBadge, { label: string; hint: string } | null> = {
   server: null,
   drive: { label: 'Google Drive', hint: "Stored in your agency's Google Drive" },
+  drive_missing: { label: 'Missing in Drive', hint: "This file was moved to the trash, deleted or changed in your agency's Google Drive. Restore it there to open it again." },
   copying: { label: 'Copying to Drive', hint: 'Kept safely on the Insuraa server until the copy to Google Drive is confirmed' },
   copy_failed: { label: 'Drive copy failed', hint: 'Kept on the Insuraa server; an admin can try again in Settings' },
 };
