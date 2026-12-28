@@ -139,6 +139,62 @@ export interface BillingOverview {
   plans: Plan[];
 }
 
+export interface BillingSubscription {
+  _id: string;
+  planId: string;
+  planSnapshot: {
+    code?: string;
+    name: string;
+    priceInPaise: number;
+    currency?: string;
+    interval: 'month' | 'year';
+    limits?: { maxUsers?: number | null; policyCredits?: number | null };
+    features?: string[];
+  };
+  status: 'active' | 'past_due' | 'cancelled' | 'expired';
+  policyCredits?: number | null;
+  currentPeriodStart: string;
+  currentPeriodEnd: string;
+  gateway: 'manual' | 'razorpay' | 'stripe';
+  gatewaySubscriptionId?: string;
+  createdAt: string;
+}
+
+export interface BillingPayment {
+  _id: string;
+  subscriptionId?: string | null;
+  amountInPaise: number;
+  currency: string;
+  status: 'pending' | 'paid' | 'failed' | 'refunded';
+  gateway: 'manual' | 'razorpay' | 'stripe';
+  gatewayPaymentId?: string;
+  gatewayOrderId?: string;
+  note?: string;
+  paidAt?: string;
+  createdAt: string;
+}
+
+export interface BillingHistory {
+  subscriptions: BillingSubscription[];
+  payments: BillingPayment[];
+}
+
+export interface RazorpayPlanPayment {
+  id: string;
+  orderId: string;
+  amount: number;
+  currency: string;
+  status: string;
+  method: string;
+  planId: string;
+  planName: string;
+  interval: string;
+  description: string;
+  errorDescription?: string;
+  verified: boolean;
+  createdAt: number;
+}
+
 export type CustomerStatus = 'Lead' | 'Active' | 'Inactive';
 
 export interface Customer {
