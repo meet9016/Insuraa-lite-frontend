@@ -274,6 +274,30 @@
   --mkt-sky-100: #d1e9ff;
   --mkt-indigo-100: #e0e7ff;
   --mkt-green-200: rgb(167 243 208 / 0.6);
+  /* Crisp cool palette for pricing cards (avoids warm beige slate bleed) */
+  --pc-card-bg: #ffffff;
+  --pc-card-border: #e4eaf3;
+  --pc-divider: #eef2f7;
+  --pc-title: #0f172a;
+  --pc-muted: #64748b;
+  --pc-label: #334155;
+  --pc-brand: #254399;
+  --pc-brand-hover: #1d3680;
+  --pc-price-box-bg: #f8faff;
+  --pc-price-box-border: #e3eaf5;
+  --pc-badge-bg: #eef3ff;
+  --pc-badge-border: #cfdcf9;
+  --pc-pill-bg: #e7efff;
+  --pc-pill-border: #ccdcfb;
+  --pc-row-bg: #ffffff;
+  --pc-row-border: #edf2f8;
+  --pc-ok-bg: #e8fbf1;
+  --pc-ok-ink: #10b981;
+  --pc-no-bg: #fdeeee;
+  --pc-no-ink: #e05252;
+  --pc-card-shadow: 0 2px 6px rgb(15 23 42 / 0.03), 0 18px 40px -24px rgb(30 58 138 / 0.16);
+  --pc-card-shadow-hover: 0 6px 14px rgb(15 23 42 / 0.04), 0 24px 48px -22px rgb(30 58 138 / 0.24);
+  --pc-row-shadow: 0 1px 3px rgb(15 23 42 / 0.03), 0 1px 1px rgb(15 23 42 / 0.02);
 }
 [data-theme='dark'] .ins-mkt {
   --mkt-navy: 165 175 248;
@@ -290,6 +314,29 @@
   --mkt-sky-100: #24395a;
   --mkt-indigo-100: #2c3060;
   --mkt-green-200: rgb(47 108 78 / 0.6);
+  --pc-card-bg: #171d1c;
+  --pc-card-border: rgb(238 241 240 / 0.1);
+  --pc-divider: rgb(238 241 240 / 0.08);
+  --pc-title: #f1f5f9;
+  --pc-muted: #a3b0ae;
+  --pc-label: #dce3e2;
+  --pc-brand: #9fb0fb;
+  --pc-brand-hover: #1d3680;
+  --pc-price-box-bg: #12171b;
+  --pc-price-box-border: rgb(165 175 248 / 0.2);
+  --pc-badge-bg: #1e2545;
+  --pc-badge-border: #334073;
+  --pc-pill-bg: #1b2747;
+  --pc-pill-border: #2e4170;
+  --pc-row-bg: #1c2322;
+  --pc-row-border: rgb(238 241 240 / 0.07);
+  --pc-ok-bg: #132d21;
+  --pc-ok-ink: #4ade80;
+  --pc-no-bg: #361e20;
+  --pc-no-ink: #f87171;
+  --pc-card-shadow: 0 2px 6px rgb(0 0 0 / 0.35), 0 18px 40px -24px rgb(0 0 0 / 0.7);
+  --pc-card-shadow-hover: 0 6px 14px rgb(0 0 0 / 0.45), 0 24px 48px -20px rgb(0 0 0 / 0.8);
+  --pc-row-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
 }
 .ins-force-light,
 [data-theme='dark'] .ins-force-light {

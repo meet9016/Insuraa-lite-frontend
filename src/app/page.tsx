@@ -3,17 +3,15 @@
  */
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
-  ShieldCheck,
   Shield,
   Star,
   BookOpen,
   Zap,
   Clock,
-  Headphones,
   Check,
   ArrowRight,
   LayoutGrid,
@@ -33,12 +31,8 @@ import {
   Instagram,
   Twitter,
   Linkedin,
-  Building,
-  Building2,
-  Lock,
-  RotateCcw,
-  Tag,
-  Percent
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -48,7 +42,80 @@ import whiteLogoImg from '@/images/brand/insuraa-logo-white.png';
 import heroImg from '@/images/hero_img.png';
 import getInTouchImg from '@/images/get_in_touch.png';
 import footerBalloonsImg from '@/images/footer_imgs.png';
-import { OptionalTag, RequiredMark } from '../components/ui/FieldLabel';
+import { RequiredMark } from '../components/ui/FieldLabel';
+
+const PAYMENT_PORTAL_URL =
+  process.env.NEXT_PUBLIC_PAYMENT_URL || 'https://minipay.insuraa.in/api/razorpay/create-order';
+
+type PricingFeature =
+  | { label: string; type: 'pill'; value: string }
+  | { label: string; type: 'boolean'; included: boolean }
+  | { label: string; type: 'text'; value: string };
+
+interface PricingPlan {
+  id: 'starter' | 'basic';
+  name: string;
+  topBadge: string;
+  subtitle: string;
+  durationLabel: string;
+  priceInRupees: number;
+  priceDisplay: string;
+  periodLabel: string;
+  audienceNote: string;
+  features: PricingFeature[];
+}
+
+const PRICING_PLANS: PricingPlan[] = [
+  {
+    id: 'starter',
+    name: 'Starter',
+    topBadge: '1 YEAR PLAN',
+    subtitle: 'Simple digital CRM and policy records for new individual advisors.',
+    durationLabel: 'Fixed 1 Year',
+    priceInRupees: 2499,
+    priceDisplay: '₹2,499',
+    periodLabel: '/ 1 Year',
+    audienceNote: 'Up to 250 customers · Single user',
+    features: [
+      { label: 'Policy Limit', type: 'pill', value: '250' },
+      { label: 'AI Credits', type: 'pill', value: '250' },
+      { label: 'Reports', type: 'boolean', included: true },
+      { label: 'Sub-Agents', type: 'boolean', included: false },
+      { label: 'Mobile Application', type: 'boolean', included: false },
+      { label: 'AI Limit Add-on', type: 'text', value: '₹1.5 per additional' },
+      { label: 'AI policy Add-on', type: 'text', value: '₹1.5 per additional' },
+    ],
+  },
+  {
+    id: 'basic',
+    name: 'Basic',
+    topBadge: 'POPULAR PLAN',
+    subtitle: 'Essential CRM & policy storage for individual advisors getting organised.',
+    durationLabel: '1 Year Plan',
+    priceInRupees: 4999,
+    priceDisplay: '₹4,999',
+    periodLabel: '/ 1 Year',
+    audienceNote: 'Up to 1000 customers · Single user',
+    features: [
+      { label: 'Policy Limit', type: 'pill', value: '1,000' },
+      { label: 'AI Credits', type: 'pill', value: '1,000' },
+      { label: 'Sub-Agents', type: 'pill', value: '10' },
+      { label: 'Reports', type: 'boolean', included: true },
+      { label: 'Mobile Application', type: 'boolean', included: true },
+      { label: 'AI Limit Add-on', type: 'text', value: '₹1.5 per additional' },
+      { label: 'AI policy Add-on', type: 'text', value: '₹1.5 per additional' },
+    ],
+  },
+];
+
+interface PaymentReturnNotice {
+  status: 'success' | 'failed' | 'cancelled';
+  paymentId?: string;
+  orderId?: string;
+  amountPaise?: number;
+  planName?: string;
+  reason?: string;
+}
 
 // WhatsApp icon component (matching official WhatsApp branding)
 function WhatsAppIcon({ className = 'w-5 h-5' }: { className?: string }) {
@@ -65,7 +132,7 @@ function WhatsAppIcon({ className = 'w-5 h-5' }: { className?: string }) {
 }
 
 export default function HomePage() {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, user, tenant } = useAuth();
 
   // Contact form state
   const [formData, setFormData] = useState({
@@ -85,96 +152,48 @@ export default function HomePage() {
   });
   const [modalSubmitted, setModalSubmitted] = useState(false);
 
-  // Checkout Modal State
-  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<'Silver' | 'Gold' | 'Platinum'>('Silver');
-  const [policyCount, setPolicyCount] = useState(50);
-  const [billingCycle, setBillingCycle] = useState<'Monthly' | 'Quarterly' | 'Yearly'>('Yearly');
-  const [couponCode, setCouponCode] = useState('');
-  const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
-  const [isPaid, setIsPaid] = useState(false);
+  // Payment redirect state
+  const [redirectingPlanId, setRedirectingPlanId] = useState<string | null>(null);
+  const [paymentNotice, setPaymentNotice] = useState<PaymentReturnNotice | null>(null);
 
-  // Form State matching screenshot
-  const [checkoutForm, setCheckoutForm] = useState({
-    fullName: 'Vala Bhavik',
-    email: 'bhavik@gmail.com',
-    companyName: 'Insuraa',
-    gstNumber: '',
-    phone: '8909928293',
-    companyAddress: '',
-    pincode: '395006',
-    city: 'Surat',
-    state: 'Gujarat',
-    country: 'India',
-  });
-
-  const openCheckoutModal = (plan: 'Silver' | 'Gold' | 'Platinum' | 'Free' = 'Silver') => {
-    if (plan === 'Free' || plan === 'Silver') {
-      setSelectedPlan('Silver');
-      setPolicyCount(50);
-    } else if (plan === 'Gold') {
-      setSelectedPlan('Gold');
-      setPolicyCount(501);
-    } else if (plan === 'Platinum') {
-      setSelectedPlan('Platinum');
-      setPolicyCount(1001);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const rawStatus = params.get('paymentStatus');
+    if (rawStatus === 'success' || rawStatus === 'failed' || rawStatus === 'cancelled') {
+      const rawAmountPaise = params.get('amountPaise');
+      const parsedAmount = rawAmountPaise ? Number(rawAmountPaise) : NaN;
+      setPaymentNotice({
+        status: rawStatus,
+        paymentId: params.get('paymentId') || undefined,
+        orderId: params.get('orderId') || undefined,
+        amountPaise: Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : undefined,
+        planName: params.get('planName') || undefined,
+        reason: params.get('reason') || undefined,
+      });
+      window.history.replaceState({}, '', `${window.location.pathname}${window.location.hash || '#pricing'}`);
     }
-    setIsCheckoutOpen(true);
-  };
+  }, []);
 
-  const handleSelectPlan = (plan: 'Silver' | 'Gold' | 'Platinum') => {
-    setSelectedPlan(plan);
-    if (plan === 'Silver' && (policyCount < 50 || policyCount > 500)) {
-      setPolicyCount(50);
-    } else if (plan === 'Gold' && (policyCount < 501 || policyCount > 1000)) {
-      setPolicyCount(501);
-    } else if (plan === 'Platinum' && policyCount < 1001) {
-      setPolicyCount(1001);
-    }
-  };
-
-  const handleDecrement = () => {
-    if (selectedPlan === 'Silver') {
-      setPolicyCount((prev) => Math.max(50, prev - 10));
-    } else if (selectedPlan === 'Gold') {
-      setPolicyCount((prev) => Math.max(501, prev - 50));
-    } else {
-      setPolicyCount((prev) => Math.max(1001, prev - 100));
-    }
-  };
-
-  const handleIncrement = () => {
-    if (selectedPlan === 'Silver') {
-      setPolicyCount((prev) => Math.min(500, prev + 10));
-    } else if (selectedPlan === 'Gold') {
-      setPolicyCount((prev) => Math.min(1000, prev + 50));
-    } else {
-      setPolicyCount((prev) => prev + 100);
-    }
-  };
-
-  const getPlanRate = (plan: 'Silver' | 'Gold' | 'Platinum') => {
-    switch (plan) {
-      case 'Silver': return 0.3;
-      case 'Gold': return 0.25;
-      case 'Platinum': return 0.2;
-    }
-  };
-
-  const rate = getPlanRate(selectedPlan);
-  const multiplier = billingCycle === 'Yearly' ? 12 : billingCycle === 'Quarterly' ? 3 : 1;
-  const baseSubtotal = policyCount * rate * multiplier;
-  const discount = appliedCoupon === 'WELCOME10' ? baseSubtotal * 0.1 : 0;
-  const subtotalAfterDiscount = baseSubtotal - discount;
-  const gst = subtotalAfterDiscount * 0.18;
-  const total = (subtotalAfterDiscount + gst).toFixed(1);
-
-  const handleApplyCoupon = (code?: string) => {
-    const c = (code || couponCode).trim().toUpperCase();
-    if (c === 'WELCOME10') {
-      setAppliedCoupon('WELCOME10');
-      setCouponCode('WELCOME10');
-    }
+  const handleOpenPayment = (plan: PricingPlan) => {
+    setRedirectingPlanId(plan.id);
+    const checkoutUrl = new URL(PAYMENT_PORTAL_URL);
+    checkoutUrl.searchParams.set('amount', String(plan.priceInRupees));
+    checkoutUrl.searchParams.set('currency', 'INR');
+    checkoutUrl.searchParams.set('planId', plan.id);
+    checkoutUrl.searchParams.set('planName', plan.name);
+    checkoutUrl.searchParams.set('interval', 'year');
+    checkoutUrl.searchParams.set(
+      'description',
+      `${plan.name} plan (1 Year)${tenant?.name ? ` - ${tenant.name}` : ''}`
+    );
+    if (tenant?.id) checkoutUrl.searchParams.set('tenantId', tenant.id);
+    if (tenant?.name) checkoutUrl.searchParams.set('tenantName', tenant.name);
+    if (user?.name) checkoutUrl.searchParams.set('name', user.name);
+    if (user?.email) checkoutUrl.searchParams.set('email', user.email);
+    if (user?.phone) checkoutUrl.searchParams.set('phone', user.phone);
+    checkoutUrl.searchParams.set('returnUrl', `${window.location.origin}/#pricing`);
+    window.location.assign(checkoutUrl.toString());
   };
 
   const handleModalSubmit = (e: React.FormEvent) => {
@@ -364,22 +383,6 @@ export default function HomePage() {
             />
           </Link>
 
-          {/* Nav Links */}
-          <nav className="hidden md:flex items-center space-x-9 text-md font-medium text-slate-600">
-            <a href="#features" className="hover:text-slate-900 transition-colors">
-              Features
-            </a>
-            <a href="#solutions" className="hover:text-slate-900 transition-colors">
-              Solutions
-            </a>
-            <a href="#pricing" className="hover:text-slate-900 transition-colors">
-              Pricing
-            </a>
-            <a href="#contact" className="hover:text-slate-900 transition-colors">
-              Contact Us
-            </a>
-          </nav>
-
           {/* Right Action Buttons */}
           <div className="flex items-center space-x-3">
             {!loading && isAuthenticated ? (
@@ -392,12 +395,6 @@ export default function HomePage() {
               </Link>
             ) : (
               <>
-                <Link
-                  href="/customer/login"
-                  className="hidden sm:inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-900 rounded-xl transition-all"
-                >
-                  <span>Customer Login</span>
-                </Link>
                 <Link
                   href="/login"
                   className="inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-semibold text-[rgb(var(--mkt-indigo))] bg-[var(--mkt-indigo-50)] hover:bg-[var(--mkt-indigo-100)] border border-[var(--mkt-indigo-100)] rounded-xl transition-all shadow-sm"
@@ -623,892 +620,221 @@ export default function HomePage() {
           PRICING SECTION ("Choose The Best Plan, For Your Agency")
          ========================================================================= */}
       <section id="pricing" className="py-20 bg-white relative">
-        <div className="max-w-[1540px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           {/* Pill Badge */}
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] border border-[rgb(var(--mkt-navy)/0.20)] text-[rgb(var(--mkt-navy))] text-xs font-medium tracking-wide mb-4">
             <Sparkles className="w-3.5 h-3.5 text-[rgb(var(--mkt-navy))]" />
-            <span>INSURAA CORE FEATURES</span>
+            <span>INSURAA PRICING PLANS</span>
           </div>
 
           {/* Heading */}
           <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">
             Choose The Best Plan, <span className="text-[rgb(var(--mkt-navy))]">For Your Agency</span>
           </h2>
-          <p className="mt-3 text-slate-500 text-xs sm:text-sm  flex items-center justify-center flex-wrap gap-1 font-normal">
+          <p className="mt-3 text-slate-500 text-xs sm:text-sm flex items-center justify-center flex-wrap gap-1 font-normal">
             <span>Start your</span>
             <span className="px-2.5 py-0.5 rounded-md bg-[rgb(var(--mkt-navy)/0.1)] text-[rgb(var(--mkt-navy))] font-medium border border-[rgb(var(--mkt-navy)/0.25)] text-xs">
-              7-day free trial
+              1-year plan
             </span>
-            <span>and experience all the features risk-free.</span>
+            <span>and manage your insurance business effortlessly.</span>
           </p>
 
-          {/* 4 Pricing Cards (Wider width, clean semi-bold typography, #2d3591 theme) */}
-          <div className="mt-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 xl:gap-7 items-stretch">
-            {/* 1. Free */}
-            <div className="bg-white rounded-[24px] p-7 sm:p-8 border border-slate-200/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] flex flex-col justify-between hover:border-slate-300 transition-all text-left">
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-xl font-bold text-slate-900">Free</h3>
-                  <span className="text-xs font-medium text-slate-500 bg-slate-100/90 px-3 py-1 rounded-full">
-                    + policies
-                  </span>
-                </div>
-
-                <div className="mb-1">
-                  <span className="text-4xl font-bold text-slate-900">₹0</span>
-                  <span className="text-sm text-slate-400 font-normal ml-1.5">/policy/mo</span>
-                </div>
-                <p className="text-xs text-slate-500 mb-6 font-normal">Starts at ₹0/mo for + policies</p>
-
-                <div className="space-y-3.5 text-[14px] text-slate-700 border-t border-slate-100 pt-5 font-medium">
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Leads &amp; Clients</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Policy Renewal Tracking</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Health, Motor &amp; Life Quotes</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>WhatsApp Alert Support</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Multiple Insurance Companies</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Policy Document Management</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Secure Document Storage</span>
-                  </div>
-                </div>
-
-                <div className="text-right text-xs text-slate-500 font-semibold mt-5">
-                  + 5 More
+          {/* Payment Return Notice */}
+          {paymentNotice && (
+            <div
+              role={paymentNotice.status === 'failed' ? 'alert' : 'status'}
+              className={`mt-8 max-w-2xl mx-auto p-4 rounded-2xl border text-xs text-left flex items-start justify-between gap-3 ${
+                paymentNotice.status === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : paymentNotice.status === 'failed'
+                    ? 'bg-rose-50 border-rose-200 text-rose-900'
+                    : 'bg-amber-50 border-amber-200 text-amber-900'
+              }`}
+            >
+              <div className="flex items-start gap-2.5">
+                {paymentNotice.status === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                ) : (
+                  <AlertCircle
+                    className={`w-4 h-4 mt-0.5 shrink-0 ${
+                      paymentNotice.status === 'failed' ? 'text-rose-600' : 'text-amber-600'
+                    }`}
+                  />
+                )}
+                <div className="space-y-0.5">
+                  {paymentNotice.status === 'success' && (
+                    <>
+                      <p className="font-semibold">
+                        Payment successful{paymentNotice.planName ? ` for ${paymentNotice.planName}` : ''}
+                        {paymentNotice.amountPaise
+                          ? ` (${new Intl.NumberFormat('en-IN', {
+                              style: 'currency',
+                              currency: 'INR',
+                              maximumFractionDigits: 0,
+                            }).format(paymentNotice.amountPaise / 100)})`
+                          : ''}.
+                      </p>
+                      {(paymentNotice.paymentId || paymentNotice.orderId) && (
+                        <p className="text-[11px] opacity-90">
+                          {paymentNotice.paymentId ? (
+                            <>Payment ID: <span className="font-mono">{paymentNotice.paymentId}</span></>
+                          ) : null}
+                          {paymentNotice.paymentId && paymentNotice.orderId ? ' · ' : null}
+                          {paymentNotice.orderId ? (
+                            <>Order ID: <span className="font-mono">{paymentNotice.orderId}</span></>
+                          ) : null}
+                        </p>
+                      )}
+                    </>
+                  )}
+                  {paymentNotice.status === 'failed' && (
+                    <>
+                      <p className="font-semibold">
+                        Payment failed{paymentNotice.planName ? ` for ${paymentNotice.planName}` : ''}.
+                      </p>
+                      <p className="text-[11px] opacity-90">
+                        {paymentNotice.reason || 'Please try again.'}
+                      </p>
+                    </>
+                  )}
+                  {paymentNotice.status === 'cancelled' && (
+                    <p className="font-semibold">
+                      Payment was cancelled{paymentNotice.planName ? ` for ${paymentNotice.planName}` : ''}. You can retry anytime below.
+                    </p>
+                  )}
                 </div>
               </div>
-
-              <div className="pt-7">
-                <button
-                  type="button"
-                  onClick={() => openCheckoutModal('Free')}
-                  className="w-full inline-flex items-center justify-center py-3 px-4 rounded-xl bg-[rgb(var(--mkt-navy)/0.1)] hover:bg-[rgb(var(--mkt-navy)/0.15)] text-[rgb(var(--mkt-navy))] text-sm font-semibold transition-all border border-[rgb(var(--mkt-navy)/0.25)] shadow-sm active:scale-[0.99] cursor-pointer"
-                >
-                  Get Started
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setPaymentNotice(null)}
+                className="p-0.5 rounded hover:bg-black/5 shrink-0"
+                aria-label="Dismiss payment notice"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
+          )}
 
-            {/* 2. Silver */}
-            <div className="bg-white rounded-[24px] p-7 sm:p-8 border border-slate-200/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] flex flex-col justify-between hover:border-slate-300 transition-all text-left">
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-xl font-bold text-slate-900">Silver</h3>
-                  <span className="text-xs font-medium text-slate-500 bg-slate-100/90 px-3 py-1 rounded-full">
-                    50 - 500 policies
-                  </span>
-                </div>
-
-                <div className="mb-1">
-                  <span className="text-4xl font-bold text-slate-900">₹0.3</span>
-                  <span className="text-sm text-slate-400 font-normal ml-1.5">/policy/mo</span>
-                </div>
-                <p className="text-xs text-slate-500 mb-6 font-normal">₹15 - ₹150/mo based on policies</p>
-
-                <div className="space-y-3.5 text-[14px] text-slate-700 border-t border-slate-100 pt-5 font-medium">
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Leads &amp; Clients</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Policy Renewal Tracking</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Health, Motor &amp; Life Quotes</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>WhatsApp Alert Support</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Multiple Insurance Companies</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Policy Document Management</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Secure Document Storage</span>
-                  </div>
-                </div>
-
-                <div className="text-right text-xs text-slate-500 font-semibold mt-5">
-                  + 5 More
-                </div>
-              </div>
-
-              <div className="pt-7">
-                <button
-                  type="button"
-                  onClick={() => openCheckoutModal('Silver')}
-                  className="w-full inline-flex items-center justify-center py-3 px-4 rounded-xl bg-[rgb(var(--mkt-navy)/0.1)] hover:bg-[rgb(var(--mkt-navy)/0.15)] text-[rgb(var(--mkt-navy))] text-sm font-semibold transition-all border border-[rgb(var(--mkt-navy)/0.25)] shadow-sm active:scale-[0.99] cursor-pointer"
+          {/* 2 Pricing Cards matching reference design (Starter & Basic) */}
+          <div className="mt-12 sm:mt-14 max-w-[960px] mx-auto grid grid-cols-1 md:grid-cols-2 gap-7 lg:gap-8 items-stretch">
+            {PRICING_PLANS.map((plan) => {
+              const isRedirecting = redirectingPlanId === plan.id;
+              return (
+                <div
+                  key={plan.id}
+                  className="group rounded-[20px] border border-[var(--pc-card-border)] bg-[var(--pc-card-bg)] shadow-[var(--pc-card-shadow)] hover:shadow-[var(--pc-card-shadow-hover)] hover:-translate-y-0.5 flex flex-col overflow-hidden text-left transition-all duration-300"
                 >
-                  Get Started
-                </button>
-              </div>
-            </div>
+                  {/* Card Top Header */}
+                  <div className="px-7 pt-7 pb-6 border-b border-[var(--pc-divider)]">
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-[22px] font-bold text-[var(--pc-title)] tracking-[-0.015em]">
+                        {plan.name}
+                      </h3>
+                      <span className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-[var(--pc-badge-bg)] border border-[var(--pc-badge-border)] text-[var(--pc-brand)] text-[10.5px] font-bold uppercase tracking-[0.06em] whitespace-nowrap leading-none">
+                        {plan.topBadge}
+                      </span>
+                    </div>
+                    <p className="mt-3 text-[13.5px] text-[var(--pc-muted)] leading-[1.55] min-h-[42px]">
+                      {plan.subtitle}
+                    </p>
+                  </div>
 
-            {/* 3. Gold (Featured / Most Popular) */}
-            <div className="ins-force-light bg-[#18214d] text-white rounded-[24px] p-7 sm:p-8 shadow-2xl shadow-indigo-950/25 flex flex-col justify-between relative transform lg:-translate-y-2 border-2 border-indigo-400/40 text-left">
-              {/* Best Match Top Badge */}
-              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-white text-[rgb(var(--mkt-navy))] text-[11px] font-bold uppercase tracking-wider px-4 py-1 rounded-full shadow-md border border-slate-100">
-                BEST MATCH
-              </div>
+                  {/* Card Body */}
+                  <div className="px-7 pt-6 pb-7 flex-1 flex flex-col">
+                    {/* Inner Price Highlight Box */}
+                    <div className="rounded-[16px] bg-[var(--pc-price-box-bg)] border border-[var(--pc-price-box-border)] px-5 py-5 shadow-[0_1px_4px_rgba(15,23,42,0.025)]">
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--pc-card-bg)] border border-[var(--pc-badge-border)] text-[var(--pc-brand)] text-[11.5px] font-semibold leading-none shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                        <Calendar className="w-3.5 h-3.5 text-[var(--pc-brand)] shrink-0" />
+                        <span>{plan.durationLabel}</span>
+                      </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-3 mt-1">
-                  <h3 className="text-xl font-bold text-white">Gold</h3>
-                  <span className="text-xs font-semibold text-indigo-200 bg-indigo-900/80 border border-indigo-500/40 px-3 py-1 rounded-full">
-                    501 - 1,000 policies
-                  </span>
-                </div>
+                      <div className="mt-4 flex items-baseline gap-1.5">
+                        <span className="text-[40px] sm:text-[42px] font-extrabold text-[var(--pc-brand)] leading-none tracking-[-0.025em] tabular-nums">
+                          {plan.priceDisplay}
+                        </span>
+                        <span className="text-[13px] font-medium text-[var(--pc-muted)] whitespace-nowrap">
+                          {plan.periodLabel}
+                        </span>
+                      </div>
 
-                <div className="mb-1">
-                  <span className="text-4xl font-bold text-white">₹0.25</span>
-                  <span className="text-sm text-indigo-200/80 font-normal ml-1.5">/policy/mo</span>
-                </div>
-                <p className="text-xs text-indigo-200/80 mb-6 font-normal">₹125 - ₹250/mo based on policies</p>
+                      <div className="mt-3.5 flex items-center gap-2 text-[13px] font-semibold text-[var(--pc-brand)]">
+                        <span className="w-2 h-2 rounded-full bg-[#10b981] shrink-0" />
+                        <span>{plan.audienceNote}</span>
+                      </div>
+                    </div>
 
-                <div className="space-y-3.5 text-[14px] text-indigo-100 border-t border-indigo-800/60 pt-5 font-medium">
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-indigo-900/90 border border-indigo-400/40 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-indigo-200 stroke-[2.5]" />
-                    </div>
-                    <span>Leads &amp; Clients</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-indigo-900/90 border border-indigo-400/40 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-indigo-200 stroke-[2.5]" />
-                    </div>
-                    <span>Policy Renewal Tracking</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-indigo-900/90 border border-indigo-400/40 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-indigo-200 stroke-[2.5]" />
-                    </div>
-                    <span>Health, Motor &amp; Life Quotes</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-indigo-900/90 border border-indigo-400/40 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-indigo-200 stroke-[2.5]" />
-                    </div>
-                    <span>WhatsApp Alert Support</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-indigo-900/90 border border-indigo-400/40 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-indigo-200 stroke-[2.5]" />
-                    </div>
-                    <span>Multiple Insurance Companies</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-indigo-900/90 border border-indigo-400/40 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-indigo-200 stroke-[2.5]" />
-                    </div>
-                    <span>Policy Document Management</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-indigo-900/90 border border-indigo-400/40 flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-indigo-200 stroke-[2.5]" />
-                    </div>
-                    <span>Secure Document Storage</span>
-                  </div>
-                </div>
+                    {/* Features Section */}
+                    <div className="border-t border-[var(--pc-divider)] mt-6 pt-5 flex-1 flex flex-col">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--pc-muted)] mb-3.5">
+                        What&apos;s Included
+                      </p>
 
-                <div className="text-right text-xs text-cyan-300 font-semibold mt-5">
-                  + 5 More
-                </div>
-              </div>
+                      {/* Feature Rows */}
+                      <div className="space-y-2.5 flex-1">
+                        {plan.features.map((feature) => (
+                          <div
+                            key={feature.label}
+                            className="flex items-center justify-between gap-3 px-4 py-[11px] rounded-[12px] bg-[var(--pc-row-bg)] border border-[var(--pc-row-border)] shadow-[var(--pc-row-shadow)]"
+                          >
+                            <span className="text-[13.5px] font-medium text-[var(--pc-label)]">
+                              {feature.label}
+                            </span>
 
-              <div className="pt-7">
-                <button
-                  type="button"
-                  onClick={() => openCheckoutModal('Gold')}
-                  className="w-full inline-flex items-center justify-center py-3 px-4 rounded-xl bg-white hover:bg-slate-100 text-[rgb(var(--mkt-navy))] text-sm font-bold shadow-md transition-all active:scale-[0.99] cursor-pointer"
-                >
-                  Get Started
-                </button>
-              </div>
-            </div>
+                            {feature.type === 'pill' && (
+                              <span className="inline-flex items-center justify-center min-w-[58px] px-3 py-1 rounded-full bg-[var(--pc-pill-bg)] border border-[var(--pc-pill-border)] text-[var(--pc-brand)] text-[12.5px] font-bold leading-none whitespace-nowrap tabular-nums">
+                                {feature.value}
+                              </span>
+                            )}
 
-            {/* 4. Platinum */}
-            <div className="bg-white rounded-[24px] p-7 sm:p-8 border border-slate-200/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] flex flex-col justify-between hover:border-slate-300 transition-all text-left">
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-xl font-bold text-slate-900">Platinum</h3>
-                  <span className="text-xs font-medium text-slate-500 bg-slate-100/90 px-3 py-1 rounded-full">
-                    1,001+ policies
-                  </span>
-                </div>
+                            {feature.type === 'boolean' && feature.included && (
+                              <span
+                                className="w-7 h-7 rounded-full bg-[var(--pc-ok-bg)] text-[var(--pc-ok-ink)] flex items-center justify-center shrink-0"
+                                aria-label="Included"
+                              >
+                                <Check className="w-3.5 h-3.5 stroke-[2.75]" />
+                              </span>
+                            )}
 
-                <div className="mb-1">
-                  <span className="text-4xl font-bold text-slate-900">₹0.2</span>
-                  <span className="text-sm text-slate-400 font-normal ml-1.5">/policy/mo</span>
-                </div>
-                <p className="text-xs text-slate-500 mb-6 font-normal">Starts at ₹200/mo for 1001+ policies</p>
+                            {feature.type === 'boolean' && !feature.included && (
+                              <span
+                                className="w-7 h-7 rounded-full bg-[var(--pc-no-bg)] text-[var(--pc-no-ink)] flex items-center justify-center shrink-0"
+                                aria-label="Not included"
+                              >
+                                <X className="w-3.5 h-3.5 stroke-[2.5]" />
+                              </span>
+                            )}
 
-                <div className="space-y-3.5 text-[14px] text-slate-700 border-t border-slate-100 pt-5 font-medium">
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
+                            {feature.type === 'text' && (
+                              <span className="text-[13px] font-medium text-[var(--pc-label)] whitespace-nowrap">
+                                {feature.value}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                    <span>Leads &amp; Clients</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
+
+                    {/* CTA Button - opens Razorpay payment */}
+                    <div className="mt-9">
+                      <button
+                        type="button"
+                        disabled={redirectingPlanId !== null}
+                        onClick={() => handleOpenPayment(plan)}
+                        className="w-full h-[52px] inline-flex items-center justify-center gap-3 px-6 rounded-full ins-force-light bg-[#27469f] hover:bg-[#1e3884] text-white text-[14.5px] font-bold shadow-[0_10px_22px_-8px_rgba(39,70,159,0.55)] hover:shadow-[0_14px_26px_-8px_rgba(39,70,159,0.65)] transition-all duration-200 active:scale-[0.985] disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <span>{isRedirecting ? 'Opening Payment...' : 'Get Started'}</span>
+                        <span className="w-6 h-6 rounded-full bg-[#0f766e]/45 border border-teal-300/20 flex items-center justify-center shrink-0">
+                          <ArrowRight className="w-3.5 h-3.5 text-[#2dd4bf] stroke-[2.5]" />
+                        </span>
+                      </button>
                     </div>
-                    <span>Policy Renewal Tracking</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Health, Motor &amp; Life Quotes</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>WhatsApp Alert Support</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Multiple Insurance Companies</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Policy Document Management</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[rgb(var(--mkt-navy)/0.1)] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 text-[rgb(var(--mkt-navy))] stroke-[2.5]" />
-                    </div>
-                    <span>Secure Document Storage</span>
                   </div>
                 </div>
-
-                <div className="text-right text-xs text-slate-500 font-semibold mt-5">
-                  + 5 More
-                </div>
-              </div>
-
-              <div className="pt-7">
-                <button
-                  type="button"
-                  onClick={() => openCheckoutModal('Platinum')}
-                  className="w-full inline-flex items-center justify-center py-3 px-4 rounded-xl bg-[rgb(var(--mkt-navy)/0.1)] hover:bg-[rgb(var(--mkt-navy)/0.15)] text-[rgb(var(--mkt-navy))] text-sm font-semibold transition-all border border-[rgb(var(--mkt-navy)/0.25)] shadow-sm active:scale-[0.99] cursor-pointer"
-                >
-                  Get Started
-                </button>
-              </div>
-            </div>
+              );
+            })}
           </div>
         </div>
       </section>
-
-      {/* =========================================================================
-          CHECKOUT PLAN MODAL (Matches media_1793265666997_9350badb.jpg)
-         ========================================================================= */}
-      {isCheckoutOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setIsCheckoutOpen(false);
-          }}
-        >
-          <div className="relative bg-white rounded-[26px] sm:rounded-[30px] p-5 sm:p-8 max-w-5xl w-full shadow-2xl border border-slate-100 my-6 max-h-[92vh] overflow-y-auto text-left">
-            {/* Close Button Top Right */}
-            <button
-              type="button"
-              onClick={() => setIsCheckoutOpen(false)}
-              className="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors z-10"
-              aria-label="Close checkout modal"
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            {/* Grid layout: Left Column (7 cols), Right Column (5 cols) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-              {/* LEFT COLUMN: Steps 1 & 2 */}
-              <div className="lg:col-span-7 space-y-6">
-                {/* ---------------- 1 Select Your Plan ---------------- */}
-                <div>
-                  <div className="flex items-center gap-2.5 mb-3.5">
-                    <div className="w-6 h-6 rounded-full ins-force-light bg-[#1e2653] text-white text-xs font-bold flex items-center justify-center shrink-0">
-                      1
-                    </div>
-                    <h3 className="text-base font-bold text-slate-900">Select Your Plan</h3>
-                  </div>
-
-                  {/* 3 Plans Selection */}
-                  <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-                    {/* Silver Plan Card */}
-                    <div
-                      onClick={() => handleSelectPlan('Silver')}
-                      className={`cursor-pointer rounded-2xl p-3 sm:p-3.5 transition-all flex items-center justify-between border ${selectedPlan === 'Silver'
-                          ? 'border-2 border-[rgb(var(--mkt-navy))] bg-blue-50/25 shadow-sm'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
-                        }`}
-                    >
-                      <div>
-                        <h4 className="text-xs sm:text-sm font-bold text-slate-900">Silver</h4>
-                        <p className="text-[10px] sm:text-[11px] text-slate-500">50 - 500 policies</p>
-                      </div>
-                      <div
-                        className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${selectedPlan === 'Silver'
-                            ? 'ins-force-light bg-[#2d3591] text-white'
-                            : 'border border-slate-300'
-                          }`}
-                      >
-                        {selectedPlan === 'Silver' && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                      </div>
-                    </div>
-
-                    {/* Gold Plan Card */}
-                    <div
-                      onClick={() => handleSelectPlan('Gold')}
-                      className={`cursor-pointer rounded-2xl p-3 sm:p-3.5 transition-all flex items-center justify-between border ${selectedPlan === 'Gold'
-                          ? 'border-2 border-[rgb(var(--mkt-navy))] bg-blue-50/25 shadow-sm'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
-                        }`}
-                    >
-                      <div>
-                        <h4 className="text-xs sm:text-sm font-bold text-slate-900">Gold</h4>
-                        <p className="text-[10px] sm:text-[11px] text-slate-500">501 - 1,000 policies</p>
-                      </div>
-                      <div
-                        className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${selectedPlan === 'Gold'
-                            ? 'ins-force-light bg-[#2d3591] text-white'
-                            : 'border border-slate-300'
-                          }`}
-                      >
-                        {selectedPlan === 'Gold' && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                      </div>
-                    </div>
-
-                    {/* Platinum Plan Card */}
-                    <div
-                      onClick={() => handleSelectPlan('Platinum')}
-                      className={`cursor-pointer rounded-2xl p-3 sm:p-3.5 transition-all flex items-center justify-between border ${selectedPlan === 'Platinum'
-                          ? 'border-2 border-[rgb(var(--mkt-navy))] bg-blue-50/25 shadow-sm'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
-                        }`}
-                    >
-                      <div>
-                        <h4 className="text-xs sm:text-sm font-bold text-slate-900">Platinum</h4>
-                        <p className="text-[10px] sm:text-[11px] text-slate-500">1,001+ policies</p>
-                      </div>
-                      <div
-                        className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${selectedPlan === 'Platinum'
-                            ? 'ins-force-light bg-[#2d3591] text-white'
-                            : 'border border-slate-300'
-                          }`}
-                      >
-                        {selectedPlan === 'Platinum' && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Number of Policies & Billing Cycle Row */}
-                  <div className="mt-4 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    {/* Number of policies */}
-                    <div>
-                      <div className="flex items-center gap-2 mb-1.5">
-                        <label className="text-xs font-semibold text-slate-700">Number of Policies</label>
-                        <span className="text-[11px] text-slate-500 font-medium">₹{rate}/policy/mo</span>
-                      </div>
-                      <div className="flex items-center">
-                        <div className="inline-flex items-center border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden">
-                          <button
-                            type="button"
-                            onClick={handleDecrement}
-                            className="w-8 h-8 flex items-center justify-center text-slate-600 hover:bg-slate-50 active:bg-slate-100 font-bold transition-colors text-sm"
-                          >
-                            −
-                          </button>
-                          <input
-                            type="number"
-                            value={policyCount}
-                            onChange={(e) => {
-                              const val = parseInt(e.target.value) || 0;
-                              setPolicyCount(val);
-                            }}
-                            className="w-16 h-8 text-center text-xs sm:text-sm font-bold text-slate-900 border-x border-slate-200 focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={handleIncrement}
-                            className="w-8 h-8 flex items-center justify-center text-slate-600 hover:bg-slate-50 active:bg-slate-100 font-bold transition-colors text-sm"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5 mt-2 text-[11px] text-emerald-600 font-medium">
-                        <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
-                        <span>Includes {policyCount} free AI OCR credits</span>
-                      </div>
-                    </div>
-
-                    {/* Billing Cycle Tabs */}
-                    <div>
-                      <label className="text-xs font-semibold text-slate-700 block mb-1.5">Billing Cycle</label>
-                      <div className="inline-flex items-center p-1 rounded-xl bg-slate-100/90 border border-slate-200 text-xs font-medium">
-                        <button
-                          type="button"
-                          onClick={() => setBillingCycle('Monthly')}
-                          className={`px-3 py-1.5 rounded-lg transition-all ${billingCycle === 'Monthly'
-                              ? 'ins-force-light bg-[#1e2653] text-white font-bold shadow-sm'
-                              : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                        >
-                          Monthly
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setBillingCycle('Quarterly')}
-                          className={`px-3 py-1.5 rounded-lg transition-all ${billingCycle === 'Quarterly'
-                              ? 'ins-force-light bg-[#1e2653] text-white font-bold shadow-sm'
-                              : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                        >
-                          Quarterly
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setBillingCycle('Yearly')}
-                          className={`px-3 py-1.5 rounded-lg transition-all ${billingCycle === 'Yearly'
-                              ? 'ins-force-light bg-[#1e2653] text-white font-bold shadow-sm'
-                              : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                        >
-                          Yearly
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* ---------------- 2 Billing Details ---------------- */}
-                <div className="pt-2">
-                  <div className="flex items-center gap-2.5 mb-3.5">
-                    <div className="w-6 h-6 rounded-full ins-force-light bg-[#1e2653] text-white text-xs font-bold flex items-center justify-center shrink-0">
-                      2
-                    </div>
-                    <h3 className="text-base font-bold text-slate-900">Billing Details</h3>
-                  </div>
-
-                  <div className="space-y-3.5">
-                    {/* Row 1: Full Name & Email */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Full Name <RequiredMark />
-                        </label>
-                        <div className="relative">
-                          <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            type="text"
-                            required
-                            value={checkoutForm.fullName}
-                            onChange={(e) => setCheckoutForm({ ...checkoutForm, fullName: e.target.value })}
-                            placeholder="Vala Bhavik"
-                            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Email <RequiredMark />
-                        </label>
-                        <div className="relative">
-                          <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            type="email"
-                            required
-                            value={checkoutForm.email}
-                            onChange={(e) => setCheckoutForm({ ...checkoutForm, email: e.target.value })}
-                            placeholder="bhavik@gmail.com"
-                            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Row 2: Company Name & GST Number */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Company Name <RequiredMark />
-                        </label>
-                        <div className="relative">
-                          <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            type="text"
-                            required
-                            value={checkoutForm.companyName}
-                            onChange={(e) => setCheckoutForm({ ...checkoutForm, companyName: e.target.value })}
-                            placeholder="Insuraa"
-                            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          GST Number <OptionalTag />
-                        </label>
-                        <div className="relative">
-                          <FileText className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            type="text"
-                            value={checkoutForm.gstNumber}
-                            onChange={(e) => setCheckoutForm({ ...checkoutForm, gstNumber: e.target.value })}
-                            placeholder="E.G. 24BAGPV9685P2ZG"
-                            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all uppercase"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Row 3: Phone Number */}
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-semibold text-slate-700">
-                          Phone Number <RequiredMark />
-                        </label>
-                      </div>
-                      <div className="relative flex items-center">
-                        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 border-r border-slate-200 pr-2">
-                          +91
-                        </div>
-                        <input
-                          type="tel"
-                          required
-                          value={checkoutForm.phone}
-                          onChange={(e) => setCheckoutForm({ ...checkoutForm, phone: e.target.value })}
-                          placeholder="8909928293"
-                          className="w-full pl-14 pr-4 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Row 4: Company Address */}
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Company Address <RequiredMark />
-                      </label>
-                      <div className="relative">
-                        <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type="text"
-                          required
-                          value={checkoutForm.companyAddress}
-                          onChange={(e) => setCheckoutForm({ ...checkoutForm, companyAddress: e.target.value })}
-                          placeholder="Enter Company Address"
-                          className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Row 5: Pincode & City */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Pincode <RequiredMark />
-                        </label>
-                        <div className="relative">
-                          <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            type="text"
-                            required
-                            value={checkoutForm.pincode}
-                            onChange={(e) => setCheckoutForm({ ...checkoutForm, pincode: e.target.value })}
-                            placeholder="e.g. 395006"
-                            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          City <RequiredMark />
-                        </label>
-                        <div className="relative">
-                          <Building className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            type="text"
-                            required
-                            value={checkoutForm.city}
-                            onChange={(e) => setCheckoutForm({ ...checkoutForm, city: e.target.value })}
-                            placeholder="e.g. Surat"
-                            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Row 6: State & Country */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          State <RequiredMark />
-                        </label>
-                        <div className="relative">
-                          <Globe className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            type="text"
-                            required
-                            value={checkoutForm.state}
-                            onChange={(e) => setCheckoutForm({ ...checkoutForm, state: e.target.value })}
-                            placeholder="e.g. Gujarat"
-                            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Country <RequiredMark />
-                        </label>
-                        <div className="relative">
-                          <Globe className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            type="text"
-                            required
-                            value={checkoutForm.country}
-                            onChange={(e) => setCheckoutForm({ ...checkoutForm, country: e.target.value })}
-                            placeholder="India"
-                            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* RIGHT COLUMN: Price Details & Payment */}
-              <div className="lg:col-span-5 bg-slate-50/70 rounded-2xl p-4 sm:p-5 border border-slate-200/90 space-y-4">
-                {/* Header */}
-                <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
-                  <FileText className="w-4 h-4 text-blue-600" />
-                  <span>Price Details</span>
-                </div>
-
-                {/* Plan Badge */}
-                <div>
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
-                    <span>👑</span>
-                    <span>{selectedPlan} - {policyCount} Policies - {billingCycle}</span>
-                  </div>
-                </div>
-
-                {/* Breakdown List */}
-                <div className="space-y-2 text-xs text-slate-600 pt-1 font-medium">
-                  <div className="flex items-center justify-between">
-                    <span>{policyCount} policies × ₹{rate} × {multiplier} mo</span>
-                    <span className="font-semibold text-slate-800">Rs.{baseSubtotal}</span>
-                  </div>
-                  {appliedCoupon && (
-                    <div className="flex items-center justify-between text-emerald-600 font-semibold">
-                      <span>Coupon Discount (10%)</span>
-                      <span>- Rs.{discount.toFixed(1)}</span>
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between">
-                    <span>GST (18%)</span>
-                    <span className="font-semibold text-slate-800">Rs.{gst.toFixed(1)}</span>
-                  </div>
-                  <div className="flex items-center justify-between pt-1 border-t border-slate-200 text-slate-500">
-                    <span>Subtotal</span>
-                    <span className="font-semibold text-slate-700">Rs.{subtotalAfterDiscount}</span>
-                  </div>
-                </div>
-
-                {/* Total */}
-                <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
-                  <span className="text-base font-bold text-slate-900">Total</span>
-                  <span className="text-xl font-extrabold text-[rgb(var(--mkt-navy))]">Rs.{total}</span>
-                </div>
-
-                {/* Coupon Code Section */}
-                <div className="pt-1">
-                  <label className="text-xs font-semibold text-slate-700 flex items-center gap-1 mb-1.5">
-                    <Percent className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Have a coupon code?</span>
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={couponCode}
-                      onChange={(e) => setCouponCode(e.target.value)}
-                      placeholder="Enter coupon code (e.g. WELCOME10)"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 uppercase"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleApplyCoupon()}
-                      className="px-4 py-2 rounded-xl ins-force-light bg-[#1e2653] hover:bg-[#28336d] text-white text-xs font-bold transition-colors"
-                    >
-                      Apply
-                    </button>
-                  </div>
-
-                  {/* Available Coupon Card */}
-                  <div className="mt-2.5 p-2.5 rounded-xl border border-blue-200/80 bg-blue-50/60 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Tag className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                      <div>
-                        <div className="text-xs font-bold text-blue-900">WELCOME10</div>
-                        <div className="text-[11px] text-blue-600 font-medium">10% off on your plan quote</div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleApplyCoupon('WELCOME10')}
-                      className="text-xs font-bold text-blue-700 hover:text-blue-900"
-                    >
-                      {appliedCoupon === 'WELCOME10' ? '✓ Applied' : 'Apply'}
-                    </button>
-                  </div>
-                </div>
-
-                {/* 100% Secure Payment Badge */}
-                <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex items-start gap-2.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <div>
-                    <h5 className="text-xs font-bold text-emerald-900">100% Secure Payment</h5>
-                    <p className="text-[11px] text-emerald-700 font-normal">
-                      Your payment details are encrypted and safe.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Pay Now Button */}
-                <button
-                  type="button"
-                  onClick={() => setIsPaid(true)}
-                  className="w-full py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all ins-force-light bg-[#1e2653] hover:bg-[#28336d] text-white cursor-pointer active:scale-[0.99]"
-                >
-                  <Lock className="w-4 h-4" />
-                  <span>{isPaid ? 'Payment Successful ✓' : `Pay Now — Rs.${total}`}</span>
-                </button>
-
-                {/* Security notice below Pay Now */}
-                <div className="space-y-1 text-center">
-                  <p className="text-[11px] text-slate-400 font-medium flex items-center justify-center gap-1">
-                    <span>🔒</span>
-                    <span>Secured by SSL + Razorpay</span>
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom Trust Badges (4 items matching bottom of image) */}
-            <div className="mt-6 pt-5 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-              {/* 1. Secure & Encrypted */}
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-4 h-4" />
-                </div>
-                <div>
-                  <h6 className="text-xs font-bold text-slate-800">Secure &amp; Encrypted</h6>
-                  <p className="text-[11px] text-slate-500">Your data is 100% secure</p>
-                </div>
-              </div>
-
-              {/* 2. Instant Activation */}
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                  <Zap className="w-4 h-4" />
-                </div>
-                <div>
-                  <h6 className="text-xs font-bold text-slate-800">Instant Activation</h6>
-                  <p className="text-[11px] text-slate-500">Get started immediately</p>
-                </div>
-              </div>
-
-              {/* 3. 24/7 Support */}
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                  <Headphones className="w-4 h-4" />
-                </div>
-                <div>
-                  <h6 className="text-xs font-bold text-slate-800">24/7 Support</h6>
-                  <p className="text-[11px] text-slate-500">We&apos;re here to help</p>
-                </div>
-              </div>
-
-              {/* 4. Money Back Guarantee */}
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                  <RotateCcw className="w-4 h-4" />
-                </div>
-                <div>
-                  <h6 className="text-xs font-bold text-slate-800">Money Back Guarantee</h6>
-                  <p className="text-[11px] text-slate-500">7-day money back guarantee</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* =========================================================================
           GET IN TOUCH WITH OUR TEAM
