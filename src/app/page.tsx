@@ -43,6 +43,8 @@ import heroImg from '@/images/hero_img.png';
 import getInTouchImg from '@/images/get_in_touch.png';
 import footerBalloonsImg from '@/images/footer_imgs.png';
 import { RequiredMark } from '../components/ui/FieldLabel';
+import { CheckoutRegistrationModal } from '../components/pricing/CheckoutRegistrationModal';
+import { RegisterFormData } from '../lib/validation';
 
 const PAYMENT_PORTAL_URL =
   process.env.NEXT_PUBLIC_PAYMENT_URL || 'https://minipay.insuraa.in/api/razorpay/create-order';
@@ -154,7 +156,14 @@ export default function HomePage() {
 
   // Payment redirect state
   const [redirectingPlanId, setRedirectingPlanId] = useState<string | null>(null);
+  const [registrationPlan, setRegistrationPlan] = useState<PricingPlan | null>(null);
   const [paymentNotice, setPaymentNotice] = useState<PaymentReturnNotice | null>(null);
+
+  useEffect(() => {
+    const resetRedirect = () => setRedirectingPlanId(null);
+    window.addEventListener('pageshow', resetRedirect);
+    return () => window.removeEventListener('pageshow', resetRedirect);
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -175,9 +184,14 @@ export default function HomePage() {
     }
   }, []);
 
-  const handleOpenPayment = (plan: PricingPlan) => {
+  const redirectToPayment = (
+    plan: PricingPlan,
+    details?: RegisterFormData
+  ) => {
+    if (redirectingPlanId !== null) return;
     setRedirectingPlanId(plan.id);
     const checkoutUrl = new URL(PAYMENT_PORTAL_URL);
+    const companyName = details?.companyName || tenant?.name || '';
     checkoutUrl.searchParams.set('amount', String(plan.priceInRupees));
     checkoutUrl.searchParams.set('currency', 'INR');
     checkoutUrl.searchParams.set('planId', plan.id);
@@ -185,15 +199,45 @@ export default function HomePage() {
     checkoutUrl.searchParams.set('interval', 'year');
     checkoutUrl.searchParams.set(
       'description',
-      `${plan.name} plan (1 Year)${tenant?.name ? ` - ${tenant.name}` : ''}`
+      `${plan.name} plan (1 Year)${companyName ? ` - ${companyName}` : ''}`
     );
-    if (tenant?.id) checkoutUrl.searchParams.set('tenantId', tenant.id);
-    if (tenant?.name) checkoutUrl.searchParams.set('tenantName', tenant.name);
-    if (user?.name) checkoutUrl.searchParams.set('name', user.name);
-    if (user?.email) checkoutUrl.searchParams.set('email', user.email);
-    if (user?.phone) checkoutUrl.searchParams.set('phone', user.phone);
+    if (tenant?.id && !details) checkoutUrl.searchParams.set('tenantId', tenant.id);
+    if (companyName) checkoutUrl.searchParams.set('tenantName', companyName);
+    const resolvedName = details?.fullName || user?.name || '';
+    const resolvedEmail = details?.email || user?.email || '';
+    const resolvedPhone = details?.phone || user?.phone || '';
+    if (resolvedName) checkoutUrl.searchParams.set('name', resolvedName);
+    if (resolvedEmail) checkoutUrl.searchParams.set('email', resolvedEmail);
+    if (resolvedPhone) checkoutUrl.searchParams.set('phone', resolvedPhone);
+    if (details?.gstNumber?.trim()) {
+      checkoutUrl.searchParams.set('gstNumber', details.gstNumber.trim().toUpperCase());
+    }
+    if (details?.address) {
+      const addrParts = [
+        details.address.line1,
+        details.address.line2,
+        details.address.city,
+        details.address.state,
+        details.address.pincode,
+      ]
+        .map((part) => (part || '').trim())
+        .filter(Boolean);
+      if (addrParts.length > 0) {
+        checkoutUrl.searchParams.set('companyAddress', addrParts.join(', '));
+      }
+    }
     checkoutUrl.searchParams.set('returnUrl', `${window.location.origin}/#pricing`);
     window.location.assign(checkoutUrl.toString());
+  };
+
+  const handleOpenPayment = (plan: PricingPlan) => {
+    // Already signed-in users go straight to payment with their account details.
+    if (isAuthenticated && user) {
+      redirectToPayment(plan);
+      return;
+    }
+    // First-time / new buyers enter the same registration details before paying.
+    setRegistrationPlan(plan);
   };
 
   const handleModalSubmit = (e: React.FormEvent) => {
@@ -818,7 +862,7 @@ export default function HomePage() {
                     <div className="mt-9">
                       <button
                         type="button"
-                        disabled={redirectingPlanId !== null}
+                        disabled={isRedirecting}
                         onClick={() => handleOpenPayment(plan)}
                         className="w-full h-[52px] inline-flex items-center justify-center gap-3 px-6 rounded-full ins-force-light bg-[#27469f] hover:bg-[#1e3884] text-white text-[14.5px] font-bold shadow-[0_10px_22px_-8px_rgba(39,70,159,0.55)] hover:shadow-[0_14px_26px_-8px_rgba(39,70,159,0.65)] transition-all duration-200 active:scale-[0.985] disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
                       >
@@ -835,6 +879,17 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <CheckoutRegistrationModal
+        plan={registrationPlan}
+        submitting={registrationPlan !== null && redirectingPlanId === registrationPlan.id}
+        onClose={() => setRegistrationPlan(null)}
+        onProceed={(data) => {
+          if (registrationPlan) {
+            redirectToPayment(registrationPlan, data);
+          }
+        }}
+      />
 
       {/* =========================================================================
           GET IN TOUCH WITH OUR TEAM
