@@ -9,7 +9,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CreditCard, Check, RefreshCw, CheckCircle2, AlertCircle, X, ExternalLink, History } from 'lucide-react';
+import { CreditCard, Check, RefreshCw, CheckCircle2, AlertCircle, X, ExternalLink, History, Sparkles, Plus, Minus, FilePlus2 } from 'lucide-react';
 import api from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
 import {
@@ -34,8 +34,33 @@ const getPaymentApiOrigin = () => {
   }
 };
 
+const EXTRA_CREDIT_PRICE_PAISE = 150; // ₹1.50 per additional policy credit / AI credit limit
+const CREDIT_PRESETS = [50, 100, 250, 500, 1000] as const;
+const MAX_CREDIT_PURCHASE = 50000;
+
+const parseAddonQty = (raw: string) => {
+  const trimmed = raw.trim();
+  if (trimmed === '') return 0;
+  if (!/^\d+$/.test(trimmed)) return -1;
+  const n = Number(trimmed);
+  return Number.isInteger(n) && n >= 0 && n <= MAX_CREDIT_PURCHASE ? n : -1;
+};
+
 const rupees = (paise: number) =>
-  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(paise / 100);
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: paise % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(paise / 100);
+
+const formatInterval = (interval?: string) => {
+  if (!interval) return '';
+  if (interval === 'year') return 'Yearly';
+  if (interval === 'month') return 'Monthly';
+  if (interval === 'addon') return 'One-time add-on';
+  return interval;
+};
 
 const STATUS_TEXT: Record<string, { label: string; variant: 'success' | 'info' | 'warning' | 'danger' | 'neutral' }> = {
   ACTIVE_TRIAL: { label: 'Free trial', variant: 'info' },
@@ -91,6 +116,8 @@ export default function BillingPage() {
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [redirectingPlanId, setRedirectingPlanId] = useState<string | null>(null);
+  const [policyAddonQty, setPolicyAddonQty] = useState<string>('100');
+  const [aiLimitAddonQty, setAiLimitAddonQty] = useState<string>('100');
   const [notice, setNotice] = useState<PaymentReturnNotice | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
@@ -234,8 +261,17 @@ export default function BillingPage() {
     return rows.sort((a, b) => new Date(b.dateIso).getTime() - new Date(a.dateIso).getTime());
   }, [history, razorpayPayments]);
 
-  const handleChoosePlan = (plan: Plan) => {
-    if (!data) return;
+  useEffect(() => {
+    const resetRedirect = () => setRedirectingPlanId(null);
+    window.addEventListener('pageshow', resetRedirect);
+    return () => window.removeEventListener('pageshow', resetRedirect);
+  }, []);
+
+  const getPlanKey = (plan: Plan, index: number) =>
+    String(plan._id || (plan as Plan & { id?: string }).id || plan.code || `${plan.name}-${plan.interval}-${index}`);
+
+  const handleChoosePlan = (plan: Plan, planKey: string) => {
+    if (!data || redirectingPlanId !== null) return;
     setInfoMessage(null);
 
     if (plan.priceInPaise <= 0) {
@@ -243,17 +279,67 @@ export default function BillingPage() {
       return;
     }
 
-    setRedirectingPlanId(plan._id);
+    setRedirectingPlanId(planKey);
 
     const checkoutUrl = new URL(PAYMENT_PORTAL_URL);
     checkoutUrl.searchParams.set('amount', String(plan.priceInPaise / 100));
     checkoutUrl.searchParams.set('currency', 'INR');
-    checkoutUrl.searchParams.set('planId', plan._id);
+    checkoutUrl.searchParams.set('planId', plan._id || plan.code || planKey);
     checkoutUrl.searchParams.set('planName', plan.name);
     checkoutUrl.searchParams.set('interval', plan.interval);
     checkoutUrl.searchParams.set('tenantId', data.tenant.id);
     checkoutUrl.searchParams.set('tenantName', data.tenant.name);
     checkoutUrl.searchParams.set('description', `${plan.name} plan (${plan.interval}) - ${data.tenant.name}`);
+    if (user?.name) checkoutUrl.searchParams.set('name', user.name);
+    if (user?.email) checkoutUrl.searchParams.set('email', user.email);
+    if (user?.phone) checkoutUrl.searchParams.set('phone', user.phone);
+    checkoutUrl.searchParams.set('returnUrl', `${window.location.origin}/billing`);
+
+    window.location.assign(checkoutUrl.toString());
+  };
+
+  const parsedPolicyQty = parseAddonQty(policyAddonQty);
+  const parsedAiLimitQty = parseAddonQty(aiLimitAddonQty);
+  const hasInvalidAddonQty = parsedPolicyQty < 0 || parsedAiLimitQty < 0;
+  const policyQty = parsedPolicyQty > 0 ? parsedPolicyQty : 0;
+  const aiLimitQty = parsedAiLimitQty > 0 ? parsedAiLimitQty : 0;
+  const policySubtotalPaise = policyQty * EXTRA_CREDIT_PRICE_PAISE;
+  const aiLimitSubtotalPaise = aiLimitQty * EXTRA_CREDIT_PRICE_PAISE;
+  const addonTotalPaise = policySubtotalPaise + aiLimitSubtotalPaise;
+  const isBuyingBoth = policyQty > 0 && aiLimitQty > 0;
+  const canBuyAddons = !hasInvalidAddonQty && (policyQty > 0 || aiLimitQty > 0);
+
+  const handleBuyAddons = () => {
+    if (!data || !canBuyAddons || redirectingPlanId !== null) return;
+    setInfoMessage(null);
+    setRedirectingPlanId('addon_checkout');
+
+    const policyLabel = policyQty.toLocaleString('en-IN');
+    const aiLabel = aiLimitQty.toLocaleString('en-IN');
+
+    let planId = 'addon_bundle';
+    let planName = `Policy Credits (${policyLabel}) + AI Limit (${aiLabel})`;
+    let description = `${policyLabel} extra policy ${policyQty === 1 ? 'credit' : 'credits'} + ${aiLabel} AI credit limit @ ₹1.50 each - ${data.tenant.name}`;
+
+    if (policyQty > 0 && aiLimitQty === 0) {
+      planId = 'addon_policy_credits';
+      planName = `Extra Policy Credits (${policyLabel})`;
+      description = `${policyLabel} extra policy ${policyQty === 1 ? 'credit' : 'credits'} @ ₹1.50/policy - ${data.tenant.name}`;
+    } else if (aiLimitQty > 0 && policyQty === 0) {
+      planId = 'addon_ai_credit_limit';
+      planName = `AI Credit Limit (${aiLabel})`;
+      description = `${aiLabel} extra AI credit limit @ ₹1.50/credit - ${data.tenant.name}`;
+    }
+
+    const checkoutUrl = new URL(PAYMENT_PORTAL_URL);
+    checkoutUrl.searchParams.set('amount', (addonTotalPaise / 100).toFixed(2));
+    checkoutUrl.searchParams.set('currency', 'INR');
+    checkoutUrl.searchParams.set('planId', planId);
+    checkoutUrl.searchParams.set('planName', planName);
+    checkoutUrl.searchParams.set('interval', 'addon');
+    checkoutUrl.searchParams.set('tenantId', data.tenant.id);
+    checkoutUrl.searchParams.set('tenantName', data.tenant.name);
+    checkoutUrl.searchParams.set('description', description);
     if (user?.name) checkoutUrl.searchParams.set('name', user.name);
     if (user?.email) checkoutUrl.searchParams.set('email', user.email);
     if (user?.phone) checkoutUrl.searchParams.set('phone', user.phone);
@@ -371,10 +457,11 @@ export default function BillingPage() {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {plans.map((p) => {
-          const isRedirecting = redirectingPlanId === p._id;
+        {plans.map((p, index) => {
+          const planKey = getPlanKey(p, index);
+          const isRedirecting = redirectingPlanId === planKey;
           return (
-            <Card key={p._id} className="p-5 flex flex-col">
+            <Card key={planKey} className="p-5 flex flex-col">
               <h3 className="text-base font-semibold text-slate-900">{p.name}</h3>
               <p className="text-2xl font-bold text-slate-900 mt-2">
                 {rupees(p.priceInPaise)}<span className="text-xs font-medium text-slate-500"> / {p.interval}</span>
@@ -389,8 +476,8 @@ export default function BillingPage() {
               {hasRole(role, 'admin') && (
                 <button
                   type="button"
-                  disabled={redirectingPlanId !== null}
-                  onClick={() => handleChoosePlan(p)}
+                  disabled={isRedirecting}
+                  onClick={() => handleChoosePlan(p, planKey)}
                   className="mt-4 w-full rounded-lg bg-primary-600 px-3 py-2 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5"
                 >
                   <span>{isRedirecting ? 'Redirecting to payment...' : `Pay & Choose ${p.name}`}</span>
@@ -408,6 +495,230 @@ export default function BillingPage() {
         </div>
       )}
       {!hasRole(role, 'admin') && <p className="text-xs text-slate-500">Only the owner or an admin can change the plan.</p>}
+
+      {/* Combined Add-ons Section (₹1.50 each): Buy Policy Credits, AI Credit Limit, or both together */}
+      <Card className="p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">Buy Add-ons (Policy &amp; AI Credit Limit)</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Purchase <strong className="text-slate-700">Extra Policy Credits</strong>,{' '}
+              <strong className="text-slate-700">AI Credit Limit</strong>, or <strong className="text-slate-700">both together</strong> in a single Razorpay payment at ₹1.50 per unit. Set either one to 0 to skip it.
+            </p>
+          </div>
+          <Badge variant="info">₹1.50 / unit</Badge>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {([
+            {
+              id: 'policy_addon',
+              title: 'Extra Policy Credits',
+              badgeLabel: '₹1.50 / policy',
+              description: 'Add extra policy limit / upload slots to your current plan.',
+              unitPlural: 'policies',
+              icon: 'policy' as const,
+              value: policyAddonQty,
+              parsed: parsedPolicyQty,
+              qty: policyQty,
+              subtotalPaise: policySubtotalPaise,
+              setValue: setPolicyAddonQty,
+              alreadyUnlimited: tenant.entitlements?.policies?.assigned === null,
+              unlimitedNote: 'Your current plan already includes unlimited policies.',
+            },
+            {
+              id: 'ai_limit_addon',
+              title: 'AI Credit Limit',
+              badgeLabel: '₹1.50 / credit',
+              description: 'Increase your AI policy reading credit limit anytime.',
+              unitPlural: 'credits',
+              icon: 'ai' as const,
+              value: aiLimitAddonQty,
+              parsed: parsedAiLimitQty,
+              qty: aiLimitQty,
+              subtotalPaise: aiLimitSubtotalPaise,
+              setValue: setAiLimitAddonQty,
+              alreadyUnlimited: tenant.entitlements?.aiCredits?.assigned === null,
+              unlimitedNote: 'Your current plan already includes unlimited AI credits.',
+            },
+          ]).map((item) => {
+            const adjust = (delta: number) => {
+              const base = item.parsed >= 0 ? item.parsed : 0;
+              const next = Math.min(MAX_CREDIT_PURCHASE, Math.max(0, base + delta));
+              item.setValue(String(next));
+            };
+
+            return (
+              <div
+                key={item.id}
+                className={`rounded-xl border p-4 space-y-3 transition-colors ${
+                  item.qty > 0
+                    ? 'bg-primary-50/30 border-primary-200'
+                    : 'bg-slate-50/70 border-slate-200'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    {item.icon === 'policy' ? (
+                      <FilePlus2 className="w-4 h-4 text-primary-600 shrink-0" />
+                    ) : (
+                      <Sparkles className="w-4 h-4 text-primary-600 shrink-0" />
+                    )}
+                    <h3 className="text-sm font-semibold text-slate-900">{item.title}</h3>
+                  </div>
+                  <Badge variant={item.qty > 0 ? 'success' : 'neutral'}>
+                    {item.qty > 0 ? item.badgeLabel : 'Skipped'}
+                  </Badge>
+                </div>
+
+                <p className="text-xs text-slate-500">{item.description}</p>
+
+                {item.alreadyUnlimited && (
+                  <p className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1 inline-block">
+                    {item.unlimitedNote}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[0, ...CREDIT_PRESETS].map((preset) => {
+                    const active = item.parsed === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => item.setValue(String(preset))}
+                        className={`rounded-full px-2.5 py-1 text-xs font-semibold border transition-colors ${
+                          active
+                            ? 'bg-primary-600 border-primary-600 text-white'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-primary-300 hover:bg-primary-50/60'
+                        }`}
+                      >
+                        {preset === 0 ? '0' : `+${preset.toLocaleString('en-IN')}`}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-3">
+                  <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => adjust(-10)}
+                      aria-label={`Decrease ${item.title} by 10`}
+                      className="w-8 h-8 flex items-center justify-center text-slate-600 hover:bg-slate-50 active:bg-slate-100"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <input
+                      id={`${item.id}-qty`}
+                      aria-label={`${item.title} quantity (${item.unitPlural})`}
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={MAX_CREDIT_PURCHASE}
+                      step={1}
+                      value={item.value}
+                      onChange={(e) => item.setValue(e.target.value)}
+                      className="w-20 h-8 text-center text-xs font-semibold text-slate-900 border-x border-slate-200 focus:outline-none tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => adjust(10)}
+                      aria-label={`Increase ${item.title} by 10`}
+                      className="w-8 h-8 flex items-center justify-center text-slate-600 hover:bg-slate-50 active:bg-slate-100"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="text-right">
+                    <p className="text-[11px] text-slate-500">
+                      {item.parsed < 0
+                        ? 'Invalid'
+                        : item.qty > 0
+                          ? `${item.qty.toLocaleString('en-IN')} × ₹1.50`
+                          : 'Not included'}
+                    </p>
+                    <p className="text-sm font-bold text-slate-900 tabular-nums">
+                      {item.parsed < 0 ? '—' : rupees(item.subtotalPaise)}
+                    </p>
+                  </div>
+                </div>
+
+                {item.parsed < 0 && (
+                  <p className="text-[11px] text-rose-600">
+                    Enter a whole number between 0 and {MAX_CREDIT_PURCHASE.toLocaleString('en-IN')}.
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Combined Summary & Single Checkout CTA */}
+        <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1 text-xs text-slate-600">
+            {policyQty > 0 && (
+              <p>
+                Extra Policy Credits:{' '}
+                <strong className="text-slate-900 tabular-nums">
+                  {policyQty.toLocaleString('en-IN')} × ₹1.50 = {rupees(policySubtotalPaise)}
+                </strong>
+              </p>
+            )}
+            {aiLimitQty > 0 && (
+              <p>
+                AI Credit Limit:{' '}
+                <strong className="text-slate-900 tabular-nums">
+                  {aiLimitQty.toLocaleString('en-IN')} × ₹1.50 = {rupees(aiLimitSubtotalPaise)}
+                </strong>
+              </p>
+            )}
+            {!canBuyAddons && (
+              <p className="text-slate-500">
+                {hasInvalidAddonQty
+                  ? `Enter valid whole numbers between 0 and ${MAX_CREDIT_PURCHASE.toLocaleString('en-IN')}.`
+                  : 'Select at least 1 policy credit or AI credit limit to continue.'}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 shrink-0">
+            <div className="text-left sm:text-right">
+              <p className="text-[11px] font-medium text-slate-500">Combined Total</p>
+              <p className="text-xl font-bold text-slate-900 tabular-nums leading-tight">
+                {canBuyAddons ? rupees(addonTotalPaise) : '₹0'}
+              </p>
+            </div>
+
+            {hasRole(role, 'admin') ? (
+              <button
+                type="button"
+                disabled={!canBuyAddons || redirectingPlanId === 'addon_checkout'}
+                onClick={handleBuyAddons}
+                className="rounded-lg bg-primary-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              >
+                <span>
+                  {redirectingPlanId === 'addon_checkout'
+                    ? 'Redirecting to payment...'
+                    : !canBuyAddons
+                      ? 'Buy Add-ons'
+                      : isBuyingBoth
+                        ? `Buy Both Add-ons — ${rupees(addonTotalPaise)}`
+                        : policyQty > 0
+                          ? `Buy ${policyQty.toLocaleString('en-IN')} ${policyQty === 1 ? 'Policy' : 'Policies'} — ${rupees(addonTotalPaise)}`
+                          : `Buy ${aiLimitQty.toLocaleString('en-IN')} AI ${aiLimitQty === 1 ? 'Credit' : 'Credits'} — ${rupees(addonTotalPaise)}`}
+                </span>
+                {redirectingPlanId !== 'addon_checkout' && <ExternalLink className="w-3.5 h-3.5" />}
+              </button>
+            ) : (
+              <p className="text-[11px] text-slate-500">
+                Only the owner or an admin can buy add-ons.
+              </p>
+            )}
+          </div>
+        </div>
+      </Card>
 
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -465,8 +776,8 @@ export default function BillingPage() {
                       <td className="px-4 py-3">
                         <div className="font-semibold text-slate-900">{row.planName}</div>
                         {row.interval && (
-                          <div className="text-[11px] text-slate-500 capitalize">
-                            {row.interval === 'year' ? 'Yearly' : 'Monthly'}
+                          <div className="text-[11px] text-slate-500">
+                            {formatInterval(row.interval)}
                           </div>
                         )}
                       </td>
